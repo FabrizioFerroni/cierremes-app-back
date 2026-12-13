@@ -4,6 +4,7 @@ const { readFileSync } = require('fs');
 const { join } = require('path');
 const { hash } = require('bcrypt');
 const { Client } = require('pg');
+require('dotenv').config({ path: `.env.${process.env.NODE_ENV}.local` });
 
 const env = process.env.NODE_ENV;
 const que = process.argv[2];
@@ -17,6 +18,8 @@ async function main() {
   }
   if (!['development', 'stage', 'test'].includes(env)) {
     throw new Error('Producción requiere confirmación y no usa este script');
+  } else {
+    console.log(`Aplicando ${que} en ${env}...`);
   }
   if (que === 'seeds' && !process.env.SEED_PASSWORD) {
     throw new Error('Definir SEED_PASSWORD: clave de los usuarios de prueba');
@@ -29,6 +32,10 @@ async function main() {
     password: process.env.DATABASE_PASSWORD,
     database: process.env.DATABASE_BASEDATOS,
   });
+
+  console.log(
+    `Conectando a ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}...`,
+  );
   await client.connect();
   try {
     if (que === 'seeds') {
