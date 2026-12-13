@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { TipoCuenta } from '../utils/cuentas.enum';
@@ -47,6 +48,7 @@ export class EditarCuentaDto {
 
   @IsString()
   @IsOptional()
+  @Matches(/\d/, { message: 'El número de cuenta debe tener dígitos' })
   @ApiProperty()
   nro_cuenta: string;
 

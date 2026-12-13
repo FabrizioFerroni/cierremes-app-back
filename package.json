@@ -25,7 +25,10 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "NODE_ENV=test jest --config ./test/jest-e2e.json --detectOpenHandles --no-cache --forceExit"
+    "test:e2e": "NODE_ENV=test jest --config ./test/jest-e2e.json --detectOpenHandles --no-cache --forceExit",
+    "test:integration": "jest --config ./test/jest-integration.json --runInBand --forceExit",
+    "db:esquema": "node database/aplicar.js esquema",
+    "db:seeds": "node database/aplicar.js seeds"
   },
   "dependencies": {
     "@nestjs/axios": "^3.0.2",
@@ -48,11 +51,11 @@
     "class-validator": "^0.14.1",
     "country-data": "^0.0.31",
     "express": "^4.19.2",
-    "mysql2": "^3.9.4",
     "node-forge": "^1.3.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.0",
@@ -78,6 +81,7 @@
     "@types/supertest": "^6.0.0",
     "@typescript-eslint/eslint-plugin": "^6.18.1",
     "@typescript-eslint/parser": "^6.18.1",
+    "embedded-postgres": "^16.16.0-beta.19",
     "eslint": "^8.42.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
@@ -117,5 +121,9 @@
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@utils/(.*)$": "<rootDir>/src/shared/utils/$1"
     }
+  },
+  "allowScripts": {
+    "bcrypt@5.1.1": true,
+    "@embedded-postgres/linux-arm64@16.16.0-beta.19": true
   }
 }

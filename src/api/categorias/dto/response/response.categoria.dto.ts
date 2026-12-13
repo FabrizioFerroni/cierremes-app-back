@@ -22,7 +22,7 @@ export class ResponseCategoriaDto {
   @Expose()
   tipo: Tipos;
 
-  @Expose()
+  @Exclude()
   usuario: UsuarioEntity;
 
   @Exclude()

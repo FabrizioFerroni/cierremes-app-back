@@ -19,6 +19,9 @@ export class ResponseUsuarioDto {
   password: string;
 
   @Expose()
+  rol: string;
+
+  @Expose()
   active: boolean;
 
   @Expose()

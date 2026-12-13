@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -103,7 +104,7 @@ export class MovimientosController {
   @ApiOperation({ summary: 'Buscar un movimietno por el id' })
   async findOne(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return await this.movimientoService.getById(id, usuario_id);
   }
@@ -171,7 +172,7 @@ export class MovimientosController {
   @ApiOperation({ summary: 'Editar un movimiento por su id' })
   async update(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: EditarMovimientoDto,
   ) {
     return await this.movimientoService.update(id, dto, usuario_id);
@@ -204,8 +205,11 @@ export class MovimientosController {
     description: 'Hubo un error interno en el servidor',
   })
   @ApiOperation({ summary: 'Elimina un movimiento por el id' })
-  async remove(@Param('id') id: string) {
-    return await this.movimientoService.remove(id);
+  async remove(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.movimientoService.remove(id, usuario_id);
   }
 
   @Post(':id')
@@ -236,7 +240,10 @@ export class MovimientosController {
   })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restaura un movimiento por el id' })
-  async recover(@Param('id') id: string) {
-    return await this.movimientoService.recover(id);
+  async recover(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.movimientoService.recover(id, usuario_id);
   }
 }

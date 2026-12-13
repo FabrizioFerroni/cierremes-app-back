@@ -7,18 +7,16 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 
 @Entity({ name: 'categorias' })
-@Unique(['nombre', 'usuario'])
 export class CategoriaEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 80 })
   nombre: string;
 
   @Column('text', { nullable: true })
@@ -30,12 +28,7 @@ export class CategoriaEntity {
   @Column({ nullable: true })
   icono: string;
 
-  @Column({
-    nullable: true,
-    type: 'enum',
-    enum: Tipos,
-    default: Tipos.EGRESO,
-  })
+  @Column({ type: 'varchar', length: 10, default: Tipos.EGRESO })
   tipo: Tipos;
 
   @ManyToOne(() => UsuarioEntity, {
@@ -45,12 +38,12 @@ export class CategoriaEntity {
   @JoinColumn({ name: 'usuario_id' })
   usuario: UsuarioEntity;
 
-  @CreateDateColumn({ name: 'created_at', select: false })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', select: false })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz', select: false })
   updatedAt!: Date;
 
-  @DeleteDateColumn({ name: 'deleted_at', select: false })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', select: false })
   deletedAt!: Date;
 }

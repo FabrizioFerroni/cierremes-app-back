@@ -1,3 +1,4 @@
+import { sinMayusculas } from '@/config/database/sin-mayusculas';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CuentaEntity } from '../entity/cuenta.entity';
 import { CuentaInterfaceRepository } from './cuenta.interface.repository';
@@ -61,7 +62,7 @@ export class CuentaRepository
       skip: skip,
       take: take,
       where: {
-        usuario: usuario,
+        usuario: { id: usuario.id },
       },
     };
 
@@ -79,7 +80,7 @@ export class CuentaRepository
     const options = {
       where: {
         id: String(id),
-        usuario: usuario,
+        usuario: { id: usuario.id },
       },
     };
 
@@ -132,7 +133,7 @@ export class CuentaRepository
   ): Promise<boolean> {
     const options: any = {
       where: {
-        nombre: nombre,
+        nombre: sinMayusculas(nombre),
         usuario: { id: usuario.id },
       },
       relations: ['usuario'],
@@ -141,6 +142,8 @@ export class CuentaRepository
     if (id) {
       options.where.id = Not(id);
     }
+
+    if (!nombre) return false;
 
     const result = await this.findByCondition(options);
     return !!result;
@@ -179,15 +182,15 @@ export class CuentaRepository
     return !!result;
   }
 
-  async existeRegistro(id: string, deleted?: boolean): Promise<boolean> {
-    const options = {
-      where: {
-        id: id,
-      },
+  async existeRegistro(
+    id: string,
+    usuarioId: string,
+    deleted?: boolean,
+  ): Promise<boolean> {
+    return await this.exists({
+      where: { id, usuario: { id: usuarioId } },
       withDeleted: deleted,
-    };
-
-    return await this.exists(options);
+    });
   }
 
   async restaurar(id: string): Promise<UpdateResult> {

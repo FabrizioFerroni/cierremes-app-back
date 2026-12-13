@@ -1,3 +1,6 @@
+import { MovimientoEntity } from '@/api/movimientos/entity/movimientos.entity';
+import { sinMayusculas } from '@/config/database/sin-mayusculas';
+import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CategoriaInterfaceRepository } from './categoria.interface.repository';
 import { CategoriaEntity } from '../entity/categoria.entyty';
@@ -30,7 +33,7 @@ export class CategoriaRepository
       skip: skip,
       take: take,
       where: {
-        usuario: usuario,
+        usuario: { id: usuario.id },
       },
     };
 
@@ -39,6 +42,15 @@ export class CategoriaRepository
 
   async obtenerPorId(id: string): Promise<CategoriaEntity> {
     return await this.findOneById(id);
+  }
+
+  async obtenerPorIdYUsuarioId(
+    id: string,
+    usuarioId: string,
+  ): Promise<CategoriaEntity> {
+    return await this.findByCondition({
+      where: { id, usuario: { id: usuarioId } },
+    });
   }
 
   async obtenerPorIdRel(id: string): Promise<CategoriaEntity> {
@@ -78,10 +90,14 @@ export class CategoriaRepository
     nombre: string,
     id?: string,
     usuario?: UsuarioEntity,
+    tipo?: Tipos,
   ): Promise<boolean> {
+    if (!nombre) return false;
+
     const options: any = {
       where: {
-        nombre: nombre,
+        nombre: sinMayusculas(nombre),
+        tipo,
         usuario: { id: usuario.id },
       },
       relations: ['usuario'],
@@ -95,15 +111,22 @@ export class CategoriaRepository
     return !!result;
   }
 
-  async existeRegistro(id: string, deleted?: boolean): Promise<boolean> {
-    const options = {
-      where: {
-        id: id,
-      },
-      withDeleted: deleted,
-    };
+  async tieneMovimientos(id: string): Promise<boolean> {
+    return await this.repository.manager.exists(MovimientoEntity, {
+      where: { categoria: { id } },
+      withDeleted: true,
+    });
+  }
 
-    return await this.exists(options);
+  async existeRegistro(
+    id: string,
+    usuarioId: string,
+    deleted?: boolean,
+  ): Promise<boolean> {
+    return await this.exists({
+      where: { id, usuario: { id: usuarioId } },
+      withDeleted: deleted,
+    });
   }
 
   async restaurar(id: string): Promise<UpdateResult> {

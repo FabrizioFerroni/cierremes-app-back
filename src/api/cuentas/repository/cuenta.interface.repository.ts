@@ -36,6 +36,10 @@ export abstract class CuentaInterfaceRepository extends BaseAbstractRepository<C
     id?: string,
     usuario?: UsuarioEntity,
   ): Promise<boolean>;
-  abstract existeRegistro(id: string, deleted?: boolean): Promise<boolean>;
+  abstract existeRegistro(
+    id: string,
+    usuarioId: string,
+    deleted?: boolean,
+  ): Promise<boolean>;
   abstract restaurar(id: string): Promise<UpdateResult>;
 }

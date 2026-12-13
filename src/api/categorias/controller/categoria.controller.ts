@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -110,8 +111,11 @@ export class CategoriaController {
     description: 'Hubo un error interno en el servidor',
   })
   @ApiOperation({ summary: 'Buscar una categoria por el id' })
-  async findOne(@Param('id') id: string) {
-    return await this.categoriaService.getById(id);
+  async findOne(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.categoriaService.getById(id, usuario_id);
   }
 
   @Post()
@@ -176,7 +180,7 @@ export class CategoriaController {
   })
   @ApiOperation({ summary: 'Editar categoria' })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @User() { id: usuario_id }: UsuarioEntity,
     @Body() dto: EditarCategoriaDto,
   ) {
@@ -210,8 +214,11 @@ export class CategoriaController {
     description: 'Hubo un error interno en el servidor',
   })
   @ApiOperation({ summary: 'Elimina una categoria por el id' })
-  async remove(@Param('id') id: string) {
-    return await this.categoriaService.remove(id);
+  async remove(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.categoriaService.remove(id, usuario_id);
   }
 
   @Post(':id')
@@ -242,7 +249,10 @@ export class CategoriaController {
   })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restaura una categoria por el id' })
-  async recover(@Param('id') id: string) {
-    return await this.categoriaService.recover(id);
+  async recover(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.categoriaService.recover(id, usuario_id);
   }
 }

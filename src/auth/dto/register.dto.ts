@@ -1,5 +1,5 @@
 import { UserMessagesError } from '@/api/usuario/errors/error-messages';
-import { PasswordVerify } from '@/api/usuario/validations /passwordverify.validation';
+import { PasswordVerify } from '@/api/usuario/validations/passwordverify.validation';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEmail,

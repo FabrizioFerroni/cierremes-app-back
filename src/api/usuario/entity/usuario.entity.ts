@@ -6,27 +6,28 @@ import {
   Entity,
   OneToMany,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 
 @Entity({ name: 'usuarios' })
-@Unique(['email'])
 export class UsuarioEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 100 })
   nombre: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 100 })
   apellido: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 320 })
   email: string;
 
-  @Column({ select: true })
+  @Column({ name: 'password_hash', type: 'text', select: false })
   password: string;
+
+  @Column({ type: 'varchar', length: 20, default: 'Usuario' })
+  rol: string;
 
   @Column({ default: false, select: true })
   active: boolean;
@@ -37,7 +38,7 @@ export class UsuarioEntity {
   @Column({ nullable: true, select: false })
   token: string;
 
-  @Column({ nullable: true, select: false })
+  @Column({ type: 'timestamptz', nullable: true, select: false })
   expiration_token: Date;
 
   @Column({ nullable: true })
@@ -46,13 +47,13 @@ export class UsuarioEntity {
   @Column({ name: 'localizacion', nullable: true })
   geoLocalizacion: string;
 
-  @CreateDateColumn({ name: 'created_at', select: false })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', select: false })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz', select: false })
   updatedAt!: Date;
 
-  @DeleteDateColumn({ name: 'deleted_at', select: false })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', select: false })
   deletedAt?: Date;
 
   @OneToMany(() => CuentaEntity, (cuenta) => cuenta.usuario)

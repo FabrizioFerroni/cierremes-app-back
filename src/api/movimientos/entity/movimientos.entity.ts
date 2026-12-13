@@ -1,3 +1,4 @@
+import { numericTransformer } from '@/config/database/transformers';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
@@ -18,15 +19,11 @@ export class MovimientoEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({
-    nullable: false,
-    type: 'enum',
-    enum: Tipos,
-  })
+  @Column({ type: 'varchar', length: 10 })
   tipo: Tipos;
 
   @Column({
-    type: 'tinyint',
+    type: 'smallint',
     nullable: false,
   })
   estado: number;
@@ -38,11 +35,11 @@ export class MovimientoEntity {
   concepto: string;
 
   @Column({
-    type: 'decimal',
-    nullable: false,
-    precision: 16,
+    name: 'importe',
+    type: 'numeric',
+    precision: 18,
     scale: 2,
-    default: 0,
+    transformer: numericTransformer,
   })
   movimiento: number;
 
@@ -67,12 +64,12 @@ export class MovimientoEntity {
   @JoinColumn({ name: 'usuario_id' })
   usuario: UsuarioEntity;
 
-  @CreateDateColumn({ name: 'created_at', select: false })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', select: false })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz', select: false })
   updatedAt!: Date;
 
-  @DeleteDateColumn({ name: 'deleted_at', select: false })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', select: false })
   deletedAt!: Date;
 }

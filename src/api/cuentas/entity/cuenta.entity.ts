@@ -1,3 +1,4 @@
+import { numericTransformer } from '@/config/database/transformers';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import {
   Column,
@@ -7,42 +8,51 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { TipoCuenta } from '../utils/cuentas.enum';
 
 @Entity({ name: 'cuentas' })
-@Unique(['nombre', 'nroCuenta'])
 export class CuentaEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ type: 'varchar', length: 80 })
   nombre: string;
 
   @Column('text', { nullable: true })
   descripcion: string;
 
-  @Column('decimal', { precision: 16, scale: 2, nullable: false, default: 0 })
+  @Column({
+    name: 'saldo_inicial',
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    default: 0,
+    transformer: numericTransformer,
+  })
+  saldoInicial: number;
+
+  /** Caché que mantiene un disparador de la base: la API no lo escribe. */
+  @Column({
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    default: 0,
+    transformer: numericTransformer,
+  })
   saldo: number;
 
   @Column({ nullable: true })
   icono: string;
 
-  @Column({ nullable: false })
+  @Column({ type: 'char', length: 3 })
   moneda: string;
 
-  @Column({
-    nullable: true,
-    type: 'enum',
-    enum: TipoCuenta,
-    default: TipoCuenta.EFECTIVO,
-  })
+  @Column({ type: 'varchar', length: 30, default: TipoCuenta.EFECTIVO })
   tipo: TipoCuenta;
 
-  // TODO: nroCuenta tambien debe de ser unico
-  @Column({ name: 'nro_cuenta', nullable: true })
+  @Column({ name: 'nro_cuenta', type: 'varchar', length: 4, nullable: true })
   nroCuenta: string;
 
   @ManyToOne(() => UsuarioEntity, (usuario) => usuario.cuentas, {
@@ -52,12 +62,12 @@ export class CuentaEntity {
   @JoinColumn({ name: 'usuario_id' })
   usuario: UsuarioEntity;
 
-  @CreateDateColumn({ name: 'created_at', select: false })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: 'updated_at', select: false })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz', select: false })
   updatedAt!: Date;
 
-  @DeleteDateColumn({ name: 'deleted_at', select: false })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', select: false })
   deletedAt!: Date;
 }

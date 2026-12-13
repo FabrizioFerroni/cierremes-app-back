@@ -111,8 +111,6 @@ export class UsuarioService {
 
   async findOne(id: string) {
     const user = await this.usuarioRepository.obtenerPorId(id);
-    delete user.password;
-
     if (!user) {
       this.logger.warn(
         `No se ha encontrado un usuario con el id: ${id} en nuestra base de datos`,
@@ -154,7 +152,7 @@ export class UsuarioService {
     if (data.old_password) {
       const samePassword = await validatePassword(
         data.old_password,
-        user.password,
+        await this.usuarioRepository.obtenerPassword(id),
       );
 
       if (!samePassword)

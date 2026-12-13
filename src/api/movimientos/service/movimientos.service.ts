@@ -9,28 +9,22 @@ import { MovimientoInterfaceRepository } from '../repository/movimiento.interfac
 import { TransformDto } from '@/shared/utils';
 import { MovimientoEntity } from '../entity/movimientos.entity';
 import { ResponseMovimientoDto } from '../dto/response/response.movimiento.dto';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
 import { PaginationService } from '@/core/services/pagination.service';
 import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
-import { PaginationMeta } from '@/core/interfaces/pagination-meta.interface';
-import { CuentaService } from '@/api/cuentas/service/cuenta.service';
-import { CategoriaService } from '@/api/categorias/service/categoria.service';
 import {
   MovimientoErrorMensaje,
   MovimientoMensaje,
 } from '../messages/movimientos.messages';
 import { AgregarMovimientoDto } from '../dto/create.dto';
-import { plainToInstance } from 'class-transformer';
 import { EditarMovimientoDto } from '../dto/update.dto';
-import { Tipos } from '@/shared/utils/enums/tipos.enum';
-import { EditarCuentaDto } from '@/api/cuentas/dto/update.cuenta.dto';
-import { separateUUIDUser } from '@/shared/utils/functions/separate-uuid';
 
-const KEY: string = 'movimientos';
-const KEY_USER: string = 'movimientos';
+import {
+  DatosMovimiento,
+  TransaccionMovimientos,
+  UnidadDeTrabajoMovimientos,
+} from '../repository/movimientos.unit-of-work';
 
 @Injectable()
 export class MovimientosService {
@@ -46,15 +40,10 @@ export class MovimientosService {
       MovimientoEntity,
       ResponseMovimientoDto
     >,
-    @Inject(CACHE_MANAGER)
-    private readonly cacheManager: Cache,
-    @Inject(CuentaService)
-    private readonly cuentaServicio: CuentaService,
-    @Inject(CategoriaService)
-    private readonly categoriaServicio: CategoriaService,
     @Inject(UsuarioService)
     private readonly usuarioServicio: UsuarioService,
     private readonly paginationService: PaginationService,
+    private readonly unidadDeTrabajo: UnidadDeTrabajoMovimientos,
   ) {}
 
   async findAll(usuario_id: string, param: PaginationDto) {
@@ -63,55 +52,33 @@ export class MovimientosService {
     const take = limit ?? DefaultPageSize.MOVEMENT;
     const skip = this.paginationService.calculateOffset(limit, page);
 
-    const cacheKey = `${KEY_USER}_${separateUUIDUser(usuario_id)}-${page}-${limit}`;
-
-    const usuario = await this.usuarioServicio.findOne(usuario_id);
-
-    const movimientosCache = await this.cacheManager.get<{
-      movimientos: MovimientoEntity[];
-      meta: PaginationMeta;
-    }>(cacheKey);
+    await this.usuarioServicio.findOne(usuario_id);
 
     const [data, count] =
       await this.movimientoRepository.obtenerTodosPorUsuario(
-        usuario,
+        usuario_id,
         skip,
         take,
       );
 
-    const movimientos: MovimientoEntity[] = this.transform.transformDtoArray(
+    const movimientos = this.transform.transformDtoArray(
       data,
       ResponseMovimientoDto,
     );
 
     const meta = this.paginationService.createMeta(limit, page, count);
 
-    if (movimientosCache) {
-      const respMovimientos = this.transform.transformDtoArray(
-        movimientosCache.movimientos,
-        ResponseMovimientoDto,
-      );
-
-      return { movimientos: respMovimientos, meta: movimientosCache.meta };
-    }
-
-    const response = { movimientos, meta };
-    await this.cacheManager.set(cacheKey, response);
-
-    return response;
+    return { movimientos, meta };
   }
 
   async getById(id: string, usuario_id: string) {
-    const usuario = await this.usuarioServicio.findOne(usuario_id);
     const movimiento = await this.movimientoRepository.obtenerPorIdYUserId(
       id,
-      usuario,
+      usuario_id,
     );
 
     if (!movimiento) {
-      this.logger.warn(
-        `No se ha encontrado un movimiento con el id: ${id} en nuestra base de datos para el usuario ${usuario.nombre} ${usuario.apellido}`,
-      );
+      this.logger.warn(`Movimiento ${id} no encontrado para ${usuario_id}`);
       throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
     }
 
@@ -119,167 +86,113 @@ export class MovimientosService {
   }
 
   async create(dto: AgregarMovimientoDto, usuario_id: string) {
-    const {
-      tipo,
-      estado,
-      fecha,
-      concepto,
-      movimiento,
-      categoria_id,
-      cuenta_id,
-    } = dto;
-
-    const cuenta = await this.cuentaServicio.getByIdRel(cuenta_id);
-
-    if (cuenta.usuario.id !== usuario_id) {
-      throw new BadRequestException(
-        'La cuenta a la que quieres agregar un movimiento no pertenece a tu usuario',
-      );
-    }
-
-    const categoria = await this.categoriaServicio.getByIdRel(categoria_id);
-
-    if (categoria.usuario.id !== usuario_id) {
-      throw new BadRequestException(
-        'La categoria a la que quieres agregar un movimiento no pertenece a tu usuario',
-      );
-    }
-
-    if (tipo !== categoria.tipo) {
-      throw new BadRequestException(
-        'El tipo de movimiento que estas queriendo agregar no se corresponde al tipo de la categoria. Por favor ingresa otra',
-      );
-    }
-
-    const newMovement = {
-      tipo,
-      estado,
-      fecha,
-      concepto,
-      movimiento,
-      categoria: categoria_id,
-      cuenta: cuenta_id,
-      usuario: usuario_id,
+    const { categoria_id, cuenta_id, ...resto } = dto;
+    const datos = {
+      ...resto,
+      categoriaId: categoria_id,
+      cuentaId: cuenta_id,
     };
 
-    const data = plainToInstance(MovimientoEntity, newMovement);
-
-    const movementSaved = await this.movimientoRepository.guardar(data);
-
-    if (!movementSaved) {
-      throw new BadRequestException(MovimientoErrorMensaje.MOVEMENT_NOT_SAVED);
-    }
-
-    this.invalidateAllCacheKeys();
-
-    // *OK: Dependiendo del tipo de ingreso restar saldo a la cuenta o sumar. ( Esto dependera del tipo de cuenta)
-    const saldoCuenta = cuenta.saldo;
-    let newSaldo = 0;
-
-    switch (tipo) {
-      case Tipos.INGRESO: {
-        newSaldo = saldoCuenta + movimiento;
-        break;
-      }
-
-      case Tipos.EGRESO: {
-        newSaldo = saldoCuenta - movimiento;
-        break;
-      }
-
-      default: {
-        break;
-      }
-    }
-
-    await this.cuentaServicio.incrementAndDecrementSaldo(cuenta.id, newSaldo);
+    await this.unidadDeTrabajo.ejecutar(async (tx) => {
+      await this.validar(tx, datos, usuario_id);
+      await tx.crear(usuario_id, datos);
+    });
 
     return MovimientoMensaje.MOVEMENT_OK;
   }
 
   async update(id: string, dto: EditarMovimientoDto, usuario_id: string) {
-    const cuenta = await this.movimientoRepository.obtenerPorId(id);
+    await this.unidadDeTrabajo.ejecutar(async (tx) => {
+      const actual = await tx.bloquearMovimiento(id, usuario_id);
 
-    if (!cuenta)
-      throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
-
-    const movementToUpdated: Partial<MovimientoEntity> = {};
-
-    for (const key in dto) {
-      if (dto[key] !== undefined && dto[key] !== null) {
-        movementToUpdated[key] = dto[key];
+      if (!actual || actual.borrado) {
+        throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
       }
-    }
 
-    // movementToUpdated.usuario = usuario_id;
+      const antes: DatosMovimiento = actual;
+      const despues: DatosMovimiento = {
+        tipo: dto.tipo ?? antes.tipo,
+        estado: dto.estado ?? antes.estado,
+        fecha: dto.fecha ?? antes.fecha,
+        concepto: dto.concepto ?? antes.concepto,
+        movimiento: dto.movimiento ?? antes.movimiento,
+        categoriaId: dto.categoria_id ?? antes.categoriaId,
+        cuentaId: dto.cuenta_id ?? antes.cuentaId,
+      };
 
-    // TODO: Ver como editar usuario ? ( no entendí que quise decir )
-    delete movementToUpdated['cuenta_id'];
-    delete movementToUpdated['categoria_id'];
-    delete movementToUpdated['usuario_id'];
-
-    const cuentaUpdated = await this.movimientoRepository.actualizar(
-      id,
-      movementToUpdated as MovimientoEntity,
-    );
-
-    if (!cuentaUpdated) {
-      return MovimientoErrorMensaje.MOVEMENT_NOT_SAVED;
-    }
-
-    this.invalidateAllCacheKeys();
+      await this.validar(tx, despues, usuario_id, antes);
+      await tx.actualizar(id, despues);
+    });
 
     return MovimientoMensaje.MOVEMENT_UPDATED;
   }
 
-  async remove(id: string) {
-    const movimiento = await this.movimientoRepository.existeRegistro(id);
+  async remove(id: string, usuario_id: string) {
+    await this.unidadDeTrabajo.ejecutar(async (tx) => {
+      const actual = await tx.bloquearMovimiento(id, usuario_id);
 
-    if (!movimiento)
-      throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
+      if (!actual || actual.borrado) {
+        throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
+      }
 
-    const deleted = await this.movimientoRepository.borrar(id);
-
-    if (!deleted.affected) {
-      throw new BadRequestException(
-        MovimientoErrorMensaje.MOVEMENT_NOT_DELETED,
-      );
-    }
-
-    this.invalidateAllCacheKeys();
+      await tx.borrar(id);
+    });
 
     return MovimientoMensaje.MOVEMENT_DELETED;
   }
 
-  async recover(id: string) {
-    const movimiento = await this.movimientoRepository.existeRegistro(id, true);
+  async recover(id: string, usuario_id: string) {
+    await this.unidadDeTrabajo.ejecutar(async (tx) => {
+      const actual = await tx.bloquearMovimiento(id, usuario_id);
 
-    if (!movimiento)
-      throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
+      if (!actual) {
+        throw new NotFoundException(MovimientoErrorMensaje.MOVEMENT_NOT_FOUND);
+      }
 
-    const restore = await this.movimientoRepository.restaurar(id);
+      if (!actual.borrado) {
+        throw new BadRequestException(
+          MovimientoErrorMensaje.MOVEMENT_NOT_RESTORED,
+        );
+      }
 
-    if (!restore.affected) {
-      throw new BadRequestException(
-        MovimientoErrorMensaje.MOVEMENT_NOT_RESTORED,
-      );
-    }
-
-    this.invalidateAllCacheKeys();
+      // Sin `antes`: la cuenta y la categoría tienen que seguir vigentes.
+      await this.validar(tx, actual, usuario_id);
+      await tx.restaurar(id);
+    });
 
     return MovimientoMensaje.MOVEMENT_RESTORED;
   }
 
-  async invalidateAllCacheKeys() {
-    const keys = await this.cacheManager.store.keys(`${KEY}-*`);
-    const keys_user = await this.cacheManager.store.keys(`${KEY_USER}-*`);
+  /**
+   * La cuenta y la categoría deben ser del usuario. Las borradas solo valen si
+   * el movimiento ya las usaba.
+   */
+  private async validar(
+    tx: TransaccionMovimientos,
+    datos: DatosMovimiento,
+    usuarioId: string,
+    antes?: DatosMovimiento,
+  ) {
+    const cuentaValida = await tx.existeCuenta(
+      datos.cuentaId,
+      usuarioId,
+      datos.cuentaId === antes?.cuentaId,
+    );
 
-    for (const key of keys) {
-      await this.cacheManager.del(key);
-    }
+    if (!cuentaValida) throw new NotFoundException('Cuenta no encontrada');
 
-    for (const key of keys_user) {
-      await this.cacheManager.del(key);
+    const tipo = await tx.tipoDeCategoria(
+      datos.categoriaId,
+      usuarioId,
+      datos.categoriaId === antes?.categoriaId,
+    );
+
+    if (!tipo) throw new NotFoundException('Categoría no encontrada');
+
+    if (tipo !== datos.tipo) {
+      throw new BadRequestException(
+        'El tipo de movimiento no se corresponde al tipo de la categoria',
+      );
     }
   }
 }

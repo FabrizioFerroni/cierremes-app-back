@@ -19,7 +19,7 @@ import { TokenEntity } from '@/api/token/entity/token.entity';
     // DATABASE_TYPE
     TypeOrmModule.forRootAsync({
       useFactory: async () => ({
-        type: 'mysql',
+        type: 'postgres',
         host: configApp().database.host,
         port: configApp().database.port,
         username: configApp().database.username,
@@ -32,12 +32,8 @@ import { TokenEntity } from '@/api/token/entity/token.entity';
           MovimientoEntity,
           TokenEntity,
         ],
-        synchronize:
-          configApp().env === 'development'
-            ? true
-            : configApp().env === 'test'
-              ? true
-              : false,
+        // El esquema solo cambia por migraciones.
+        synchronize: false,
         verboseRetryLog: true,
         logging:
           configApp().env === 'development'

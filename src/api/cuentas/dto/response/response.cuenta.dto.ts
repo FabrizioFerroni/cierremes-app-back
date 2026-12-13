@@ -14,6 +14,9 @@ export class ResponseCuentaDto {
   descripcion: string;
 
   @Expose()
+  saldoInicial: number;
+
+  @Expose()
   saldo: number;
 
   @Expose()
@@ -28,7 +31,7 @@ export class ResponseCuentaDto {
   @Expose()
   nroCuenta: string;
 
-  @Expose()
+  @Exclude()
   usuario: UsuarioEntity;
 
   @Exclude()

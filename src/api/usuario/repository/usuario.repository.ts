@@ -72,28 +72,21 @@ export class UsuarioRepository
   }
 
   async usuarioYaExiste(email: string, id?: string): Promise<boolean> {
-    let result: UsuarioEntity;
+    const query = this.repository
+      .createQueryBuilder('u')
+      .where('lower(u.email) = lower(:email)', { email: String(email) });
 
-    if (!id) {
-      const options = {
-        where: {
-          email: String(email),
-        },
-      };
+    if (id) query.andWhere('u.id != :id', { id });
 
-      result = await this.findByCondition(options);
-    } else {
-      const options = {
-        where: {
-          email: String(email),
-          id: Not(id),
-        },
-      };
+    return await query.getExists();
+  }
 
-      result = await this.findByCondition(options);
-    }
-
-    return !!result;
+  async obtenerPassword(id: string): Promise<string> {
+    const user = await this.repository.findOne({
+      where: { id },
+      select: { id: true, password: true },
+    });
+    return user?.password;
   }
 
   async existeReg(id: string, deleted?: boolean) {

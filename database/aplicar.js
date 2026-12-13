@@ -1,0 +1,50 @@
+// Aplica el esquema (y en desarrollo, los seeds) usando las variables DATABASE_*.
+// Uso: node database/aplicar.js esquema | seeds
+const { readFileSync } = require('fs');
+const { join } = require('path');
+const { hash } = require('bcrypt');
+const { Client } = require('pg');
+
+const env = process.env.NODE_ENV;
+const que = process.argv[2];
+const archivos = { esquema: '001_init.sql', seeds: 'seeds/002_seed_dev.sql' };
+
+async function main() {
+  if (!archivos[que]) throw new Error('Indicar "esquema" o "seeds"');
+  // Los seeds crean usuarios de prueba: solo desarrollo.
+  if (que === 'seeds' && env !== 'development') {
+    throw new Error('Los seeds solo se aplican con NODE_ENV=development');
+  }
+  if (!['development', 'stage', 'test'].includes(env)) {
+    throw new Error('Producción requiere confirmación y no usa este script');
+  }
+  if (que === 'seeds' && !process.env.SEED_PASSWORD) {
+    throw new Error('Definir SEED_PASSWORD: clave de los usuarios de prueba');
+  }
+
+  const client = new Client({
+    host: process.env.DATABASE_HOST,
+    port: Number(process.env.DATABASE_PORT) || 5432,
+    user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD,
+    database: process.env.DATABASE_BASEDATOS,
+  });
+  await client.connect();
+  try {
+    if (que === 'seeds') {
+      await client.query(
+        "SELECT set_config('cierremes.seed_password_hash', $1, false)",
+        [await hash(process.env.SEED_PASSWORD, 10)],
+      );
+    }
+    await client.query(readFileSync(join(__dirname, archivos[que]), 'utf8'));
+    console.log(`Aplicado: ${archivos[que]}`);
+  } finally {
+    await client.end();
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

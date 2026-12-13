@@ -1,0 +1,47 @@
+import { Tipos } from '@/shared/utils/enums/tipos.enum';
+
+export interface DatosMovimiento {
+  tipo: Tipos;
+  estado: number;
+  fecha: Date;
+  concepto: string;
+  movimiento: number;
+  categoriaId: string;
+  cuentaId: string;
+}
+
+export interface MovimientoRegistrado extends DatosMovimiento {
+  borrado: boolean;
+}
+
+/**
+ * Operaciones que comparten una misma transacción. El saldo de las cuentas lo
+ * mantiene un disparador de la base (database/001_init.sql).
+ */
+export abstract class TransaccionMovimientos {
+  /** Incluye los borrados y bloquea la fila hasta el fin de la transacción. */
+  abstract bloquearMovimiento(
+    id: string,
+    usuarioId: string,
+  ): Promise<MovimientoRegistrado | null>;
+  abstract existeCuenta(
+    id: string,
+    usuarioId: string,
+    incluirBorradas: boolean,
+  ): Promise<boolean>;
+  abstract tipoDeCategoria(
+    id: string,
+    usuarioId: string,
+    incluirBorradas: boolean,
+  ): Promise<Tipos | null>;
+  abstract crear(usuarioId: string, datos: DatosMovimiento): Promise<void>;
+  abstract actualizar(id: string, datos: DatosMovimiento): Promise<void>;
+  abstract borrar(id: string): Promise<void>;
+  abstract restaurar(id: string): Promise<void>;
+}
+
+export abstract class UnidadDeTrabajoMovimientos {
+  abstract ejecutar<T>(
+    trabajo: (tx: TransaccionMovimientos) => Promise<T>,
+  ): Promise<T>;
+}

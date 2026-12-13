@@ -16,18 +16,12 @@ export class AuthRepository
   }
 
   async obtenerPorEmail(email: string): Promise<UsuarioEntity> {
-    const options = {
-      where: {
-        email: String(email),
-      },
-    };
+    const user = await this.repository
+      .createQueryBuilder('u')
+      .addSelect('u.password')
+      .where('lower(u.email) = lower(:email)', { email: String(email) })
+      .getOne();
 
-    const user = await this.findByCondition(options);
-
-    if (!user) {
-      return null;
-    }
-
-    return user;
+    return user ?? null;
   }
 }

@@ -12,6 +12,7 @@ export abstract class UsuarioInterfaceRepository extends BaseAbstractRepository<
     take?: number,
   ): Promise<UsuarioEntity[]>;
   abstract obtenerPorId(id: string, deleted?: boolean): Promise<UsuarioEntity>;
+  abstract obtenerPassword(id: string): Promise<string>;
   abstract borrar(id: string): Promise<UpdateResult>;
   abstract actualizar(id: string, data: UsuarioEntity): Promise<UpdateResult>;
   abstract obtenerRelaciones(): Promise<UsuarioEntity[]>;

@@ -1,3 +1,4 @@
+import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import {
   BadRequestException,
   Inject,
@@ -10,12 +11,9 @@ import { TransformDto } from '@/shared/utils';
 import { CategoriaEntity } from '../entity/categoria.entyty';
 import { ResponseCategoriaDto } from '../dto/response/response.categoria.dto';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { PaginationService } from '@/core/services/pagination.service';
 import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
-import { PaginationMeta } from '@/core/interfaces/pagination-meta.interface';
 import {
   CategoriaErrorMensaje,
   CategoriaMensaje,
@@ -23,9 +21,6 @@ import {
 import { AgregarCategoriaDto } from '../dto/create.categoria';
 import { plainToInstance } from 'class-transformer';
 import { EditarCategoriaDto } from '../dto/update.categoria';
-import { separateUUIDUser } from '@/shared/utils/functions/separate-uuid';
-
-const KEY: string = 'categorias';
 
 @Injectable()
 export class CategoriaService {
@@ -41,8 +36,6 @@ export class CategoriaService {
       CategoriaEntity,
       ResponseCategoriaDto
     >,
-    @Inject(CACHE_MANAGER)
-    private cacheManager: Cache,
     @Inject(UsuarioService)
     private readonly usuarioServicio: UsuarioService,
     private readonly paginationService: PaginationService,
@@ -54,14 +47,7 @@ export class CategoriaService {
     const take = limit ?? DefaultPageSize.CATEGORY;
     const skip = this.paginationService.calculateOffset(limit, page);
 
-    const cacheKey = `${KEY}_${separateUUIDUser(usuario_id)}-p${page}-l${limit}`;
-
     const usuario = await this.usuarioServicio.findOne(usuario_id);
-
-    const categoriasCache = await this.cacheManager.get<{
-      categorias: CategoriaEntity[];
-      meta: PaginationMeta;
-    }>(cacheKey);
 
     const [data, count] = await this.categoriaRepository.obtenerTodos(
       usuario,
@@ -76,34 +62,15 @@ export class CategoriaService {
 
     const meta = this.paginationService.createMeta(limit, page, count);
 
-    if (categoriasCache) {
-      const respCuenta = this.transform.transformDtoArray(
-        categoriasCache.categorias,
-        ResponseCategoriaDto,
-      );
-
-      return { categorias: respCuenta, meta: categoriasCache.meta };
-    }
-
     const response = { categorias, meta };
-    await this.cacheManager.set(cacheKey, response);
-
     return response;
   }
 
-  async getById(id: string) {
-    const categoria = await this.categoriaRepository.obtenerPorId(id);
-
-    if (!categoria) {
-      this.logger.warn(CategoriaErrorMensaje.CATEGORY_NOT_FOUND_LOG);
-      throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
-    }
-
-    return this.transform.transformDtoObject(categoria, ResponseCategoriaDto);
-  }
-
-  async getByIdRel(id: string) {
-    const categoria = await this.categoriaRepository.obtenerPorIdRel(id);
+  async getById(id: string, usuario_id: string) {
+    const categoria = await this.categoriaRepository.obtenerPorIdYUsuarioId(
+      id,
+      usuario_id,
+    );
 
     if (!categoria) {
       this.logger.warn(CategoriaErrorMensaje.CATEGORY_NOT_FOUND_LOG);
@@ -116,7 +83,7 @@ export class CategoriaService {
   async create(dto: AgregarCategoriaDto, usuario_id?: string) {
     const { nombre, descripcion, color, icono, tipo } = dto;
 
-    await this.validateNombreBD(nombre, null, usuario_id);
+    await this.validateNombreBD(nombre, null, usuario_id, tipo ?? Tipos.EGRESO);
 
     const newCategory = {
       nombre,
@@ -134,21 +101,37 @@ export class CategoriaService {
     if (!accountSaved) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_SAVED);
     }
-
-    this.invalidateAllCacheKeys();
-
     return CategoriaMensaje.CATEGORY_OK;
   }
 
   async update(id: string, dto: EditarCategoriaDto, usuario_id: string) {
     const { nombre } = dto;
 
-    const categoria = await this.categoriaRepository.obtenerPorId(id);
+    const categoria = await this.categoriaRepository.obtenerPorIdYUsuarioId(
+      id,
+      usuario_id,
+    );
 
     if (!categoria)
       throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
 
-    await this.validateNombreBD(nombre, id, usuario_id);
+    const tipo = dto.tipo ?? categoria.tipo;
+
+    if (
+      tipo !== categoria.tipo &&
+      (await this.categoriaRepository.tieneMovimientos(id))
+    ) {
+      throw new BadRequestException(
+        'No se puede cambiar el tipo de una categoría con movimientos',
+      );
+    }
+
+    await this.validateNombreBD(
+      nombre ?? categoria.nombre,
+      id,
+      usuario_id,
+      tipo,
+    );
 
     const categoriaToUpdate: Partial<CategoriaEntity> = {};
 
@@ -169,14 +152,14 @@ export class CategoriaService {
     if (!cuentaUpdated) {
       return CategoriaErrorMensaje.CATEGORY_NOT_SAVED;
     }
-
-    this.invalidateAllCacheKeys();
-
     return CategoriaMensaje.CATEGORY_UPDATED;
   }
 
-  async remove(id: string) {
-    const categoria = await this.categoriaRepository.existeRegistro(id);
+  async remove(id: string, usuario_id: string) {
+    const categoria = await this.categoriaRepository.existeRegistro(
+      id,
+      usuario_id,
+    );
 
     if (!categoria)
       throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
@@ -186,14 +169,15 @@ export class CategoriaService {
     if (!deleted.affected) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_DELETED);
     }
-
-    this.invalidateAllCacheKeys();
-
     return CategoriaMensaje.CATEGORY_DELETED;
   }
 
-  async recover(id: string) {
-    const categoria = await this.categoriaRepository.existeRegistro(id, true);
+  async recover(id: string, usuario_id: string) {
+    const categoria = await this.categoriaRepository.existeRegistro(
+      id,
+      usuario_id,
+      true,
+    );
 
     if (!categoria)
       throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
@@ -205,19 +189,22 @@ export class CategoriaService {
         CategoriaErrorMensaje.CATEGORY_NOT_RESTORED,
       );
     }
-
-    this.invalidateAllCacheKeys();
-
     return CategoriaMensaje.CATEGORY_RESTORED;
   }
 
-  async validateNombreBD(nombre: string, id?: string, usuario_id?: string) {
+  async validateNombreBD(
+    nombre: string,
+    id?: string,
+    usuario_id?: string,
+    tipo?: Tipos,
+  ) {
     const usuario = await this.usuarioServicio.findOneNewUser(usuario_id);
 
     const existInBD = await this.categoriaRepository.categoriaYaExiste(
       nombre,
       id,
       usuario,
+      tipo,
     );
 
     if (existInBD) {
@@ -225,14 +212,6 @@ export class CategoriaService {
       throw new BadRequestException(
         CategoriaErrorMensaje.CATEGORY_NOMBRE_EXIST,
       );
-    }
-  }
-
-  async invalidateAllCacheKeys() {
-    const keys = await this.cacheManager.store.keys(`${KEY}_*`);
-
-    for (const key of keys) {
-      await this.cacheManager.del(key);
     }
   }
 }

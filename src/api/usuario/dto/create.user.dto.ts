@@ -8,7 +8,7 @@ import {
   IsOptional,
 } from 'class-validator';
 import { UserMessagesError } from '../errors/error-messages';
-import { PasswordVerify } from '../validations /passwordverify.validation';
+import { PasswordVerify } from '../validations/passwordverify.validation';
 
 export class AgregarUsuarioDto {
   @IsString()

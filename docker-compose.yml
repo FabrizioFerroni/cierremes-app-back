@@ -3,7 +3,7 @@ version: '3.9'
 services:
   api-db:
     container_name: db_misgastosapp
-    image: postgres:14-alpine
+    image: postgres:16-alpine
     restart: always
     ports:
       - 54322:5432
@@ -20,7 +20,7 @@ services:
     image: redis:6.2-alpine
     restart: always
     depends_on:
-      - postgres
+      - api-db
     ports:
       - '6379:6379'
     command: redis-server --save 20 1 --loglevel warning --requirepass eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81

@@ -7,7 +7,7 @@ import {
 } from 'class-validator';
 import { AuthMessagesError } from '../errors/error-messages';
 import { UserMessagesError } from '@/api/usuario/errors/error-messages';
-import { PasswordVerify } from '@/api/usuario/validations /passwordverify.validation';
+import { PasswordVerify } from '@/api/usuario/validations/passwordverify.validation';
 
 export class ChangePasswordDto {
   @IsEmail({}, { message: AuthMessagesError.USER_EMAIL_VALID })

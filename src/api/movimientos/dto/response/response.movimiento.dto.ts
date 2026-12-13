@@ -30,7 +30,7 @@ export class ResponseMovimientoDto {
   @Expose()
   cuenta: CuentaEntity;
 
-  @Expose()
+  @Exclude()
   usuario: UsuarioEntity;
 
   @Exclude()

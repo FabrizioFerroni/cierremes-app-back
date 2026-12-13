@@ -2,6 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsDate,
   IsEnum,
+  IsIn,
+  IsPositive,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -17,7 +19,7 @@ export class EditarMovimientoDto {
   @ApiProperty()
   tipo: Tipos;
 
-  @IsNumber()
+  @IsIn([0, 1])
   @IsOptional()
   @ApiProperty()
   estado: number;
@@ -34,6 +36,7 @@ export class EditarMovimientoDto {
   concepto: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
   @IsOptional()
   @ApiProperty()
   movimiento: number;

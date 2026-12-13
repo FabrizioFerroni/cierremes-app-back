@@ -7,17 +7,16 @@ import { TransformDto } from '@/shared/utils';
 import { MovimientoInterfaceRepository } from './repository/movimiento.interface.repository';
 import { MovimientoRepository } from './repository/movimiento.repository';
 import { MovimientosService } from './service/movimientos.service';
-import { CuentasModule } from '../cuentas/cuentas.module';
-import { CategoriasModule } from '../categorias/categorias.module';
 import { MovimientosController } from './controller/movimientos.controller';
+
+import { UnidadDeTrabajoMovimientos } from './repository/movimientos.unit-of-work';
+import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimientos.unit-of-work';
 
 @Module({
   controllers: [MovimientosController],
   imports: [
     TypeOrmModule.forFeature([MovimientoEntity]),
     UsuarioModule,
-    CuentasModule,
-    CategoriasModule,
     CoreModule,
   ],
   providers: [
@@ -25,6 +24,10 @@ import { MovimientosController } from './controller/movimientos.controller';
     {
       provide: MovimientoInterfaceRepository,
       useClass: MovimientoRepository,
+    },
+    {
+      provide: UnidadDeTrabajoMovimientos,
+      useClass: TypeOrmUnidadDeTrabajoMovimientos,
     },
     TransformDto,
   ],
