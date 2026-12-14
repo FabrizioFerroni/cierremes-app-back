@@ -88,9 +88,7 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
 }
 
 @Injectable()
-export class TypeOrmUnidadDeTrabajoMovimientos
-  implements UnidadDeTrabajoMovimientos
-{
+export class TypeOrmUnidadDeTrabajoMovimientos implements UnidadDeTrabajoMovimientos {
   constructor(private readonly dataSource: DataSource) {}
 
   ejecutar<T>(trabajo: (tx: TransaccionMovimientos) => Promise<T>): Promise<T> {
