@@ -1,29 +1,19 @@
-version: '3.9'
-
+# La API usa una base PostgreSQL externa: sus datos se leen de .env (ver .env.example).
+# Redis propio es opcional: docker compose --profile redis up -d
 services:
-  api-db:
-    container_name: db_misgastosapp
-    image: postgres:16-alpine
-    restart: always
-    ports:
-      - 54322:5432
-    volumes:
-      - psql_dev:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_PASSWORD=postgre1234
-      - POSTGRES_USER=postgre
-      - POSTGRES_DB=MISGASTOSAPP
-    networks:
-      - misgastosapp-network
-
   cache:
     image: redis:6.2-alpine
+    profiles: ['redis']
     restart: always
-    depends_on:
-      - api-db
     ports:
-      - '6379:6379'
-    command: redis-server --save 20 1 --loglevel warning --requirepass eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81
+      - '127.0.0.1:6379:6379'
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    # Sin REDIS_PASSWORD no arranca: nunca queda un Redis sin clave.
+    command:
+      - sh
+      - -c
+      - exec redis-server --save 20 1 --loglevel warning --requirepass "$${REDIS_PASSWORD:?definir REDIS_PASSWORD en .env}"
     volumes:
       - cache:/data
     networks:
@@ -35,19 +25,23 @@ services:
       context: .
       dockerfile: Dockerfile
     depends_on:
-      - api-db
+      cache:
+        condition: service_started
+        required: false
     restart: always
-    environment:
-      - DATABASE_HOST=api-db
-      - DATABASE_USER=postgre
-      - DATABASE_PASSWORD=postgre1234
-      - DATABASE_NAME=MISGASTOSAPP
-      - DATABASE_PORT=5432
+    env_file:
+      - .env
+    ports:
+      - '${API_PORT:-8080}:${API_PORT:-8080}'
+    # Permite DATABASE_HOST=host.docker.internal (base en la misma máquina).
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     networks:
       - misgastosapp-network
 
 volumes:
   cache:
     driver: local
-  psql_dev:
-    driver: local
+
+networks:
+  misgastosapp-network:

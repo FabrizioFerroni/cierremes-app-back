@@ -1,2 +1,14 @@
 Dockerfile
 README.md
+
+# Nada de secretos ni archivos locales dentro de la imagen
+.env
+.env.*
+!.env.example
+keys
+keys.json
+sonar.properties
+.git
+node_modules
+dist
+logs
