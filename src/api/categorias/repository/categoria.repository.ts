@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { CategoriaInterfaceRepository } from './categoria.interface.repository';
 import { CategoriaEntity } from '../entity/categoria.entyty';
 import { Logger } from '@nestjs/common';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { Not, Repository, UpdateResult } from 'typeorm';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 

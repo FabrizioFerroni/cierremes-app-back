@@ -3,7 +3,7 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository, UpdateResult } from 'typeorm';
 import { UsuarioEntity } from '../entity/usuario.entity';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { UsuarioInterfaceRepository } from './usuario.interface.repository';
 import { plainToInstance } from 'class-transformer';
 import { BadRequestException, Inject } from '@nestjs/common';

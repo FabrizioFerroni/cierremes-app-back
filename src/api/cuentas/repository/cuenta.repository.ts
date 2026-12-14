@@ -2,7 +2,7 @@ import { sinMayusculas } from '@/config/database/sin-mayusculas';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CuentaEntity } from '../entity/cuenta.entity';
 import { CuentaInterfaceRepository } from './cuenta.interface.repository';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { Not, Repository, UpdateResult } from 'typeorm';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';

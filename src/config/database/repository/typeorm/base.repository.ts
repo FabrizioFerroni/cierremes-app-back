@@ -8,16 +8,16 @@ import {
   SelectQueryBuilder,
   UpdateResult,
 } from 'typeorm';
-import { BaseInterfaceRepository } from './mysql.base.interface.repository';
+import { BaseInterfaceRepository } from '../base.interface.repository';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 interface HasId {
   id: string;
 }
 
-export abstract class BaseAbstractRepository<T extends HasId>
-  implements BaseInterfaceRepository<T>
-{
+export abstract class BaseAbstractRepository<
+  T extends HasId,
+> implements BaseInterfaceRepository<T> {
   private entity: Repository<T>;
 
   protected constructor(entity: Repository<T>) {

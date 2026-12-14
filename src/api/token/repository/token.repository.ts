@@ -1,4 +1,4 @@
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { TokenInterfaceRepository } from './token.interface.repository';
 import { TokenEntity } from '../entity/token.entity';
 import { InjectRepository } from '@nestjs/typeorm';

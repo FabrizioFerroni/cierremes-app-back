@@ -1,5 +1,5 @@
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { AuthInterfaceRepository } from './auth.interface.repository';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';

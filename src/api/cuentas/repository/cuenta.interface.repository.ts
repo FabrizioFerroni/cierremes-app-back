@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { UpdateResult } from 'typeorm';
 import { CuentaEntity } from '../entity/cuenta.entity';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';

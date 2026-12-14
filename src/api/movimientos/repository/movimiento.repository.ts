@@ -5,7 +5,7 @@ import { ResponseMovimientoDto } from '../dto/response/response.movimiento.dto';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';
 import { MovimientoInterfaceRepository } from './movimiento.interface.repository';
-import { BaseAbstractRepository } from '@/config/database/mysql/mysql.base.repository';
+import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 
 export class MovimientoRepository
   extends BaseAbstractRepository<MovimientoEntity>
