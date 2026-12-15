@@ -1,0 +1,696 @@
+name: CD Backend
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - dev
+      - stg
+      - prod
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Entorno destino (promoción o rollback de una imagen :sha ya construida en dev)'
+        required: true
+        type: choice
+        options:
+          - dev
+          - stg
+          - prod
+      image_sha:
+        description: 'SHA completo (40 hex) de la imagen ghcr.io ya aprobada y escaneada'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-backend-${{ github.event.inputs.environment || github.event.pull_request.base.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/fabrizioferroni/cierremes-app-back
+
+jobs:
+  gate:
+    name: Validar PR aprobado y entorno destino
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      environment: ${{ steps.resolve.outputs.environment }}
+      deploy_sha: ${{ steps.resolve.outputs.deploy_sha }}
+      source_sha: ${{ steps.resolve.outputs.source_sha }}
+      should_build: ${{ steps.resolve.outputs.should_build }}
+    steps:
+      - name: Verificar aprobación del PR y resolver SHA inmutable
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          INPUT_ENV: ${{ github.event.inputs.environment }}
+          INPUT_SHA: ${{ github.event.inputs.image_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+
+          async function main() {
+            const event = process.env.EVENT_NAME;
+            let environment = '';
+            let deploySha = '';
+            let sourceSha = '';
+            let shouldBuild = 'false';
+
+            if (event === 'pull_request') {
+              environment = process.env.BASE_REF;
+              deploySha = process.env.MERGE_SHA;
+              sourceSha = process.env.HEAD_SHA;
+              shouldBuild = environment === 'dev' ? 'true' : 'false';
+
+              const url = `https://api.github.com/repos/${process.env.REPO}/pulls/${process.env.PR_NUMBER}/reviews?per_page=100`;
+              const res = await fetch(url, {
+                headers: {
+                  Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                  Accept: 'application/vnd.github+json',
+                  'User-Agent': 'cierremes-cd-gate',
+                },
+              });
+              if (!res.ok) {
+                throw new Error(`No se pudieron consultar las revisiones del PR #${process.env.PR_NUMBER} (HTTP ${res.status})`);
+              }
+              const reviews = await res.json();
+              const latestByUser = new Map();
+              for (const r of reviews) {
+                if (!r.user || !r.state || r.state === 'COMMENTED' || r.state === 'PENDING') continue;
+                latestByUser.set(r.user.login, r.state);
+              }
+              const states = [...latestByUser.values()];
+              const approvals = states.filter((s) => s === 'APPROVED').length;
+              const changesRequested = states.filter((s) => s === 'CHANGES_REQUESTED').length;
+
+              if (approvals < 1 || changesRequested > 0) {
+                throw new Error(
+                  `Despliegue bloqueado por política: el PR #${process.env.PR_NUMBER} requiere al menos 1 aprobación activa y 0 cambios pendientes (aprobaciones=${approvals}, cambios_pedidos=${changesRequested}).`
+                );
+              }
+              console.log(`PR #${process.env.PR_NUMBER} verificado con ${approvals} aprobación(es) hacia ${environment}.`);
+            } else {
+              environment = process.env.INPUT_ENV;
+              deploySha = (process.env.INPUT_SHA || '').trim().toLowerCase();
+              sourceSha = deploySha;
+              shouldBuild = 'false';
+              if (!/^[0-9a-f]{40}$/.test(deploySha)) {
+                throw new Error('image_sha debe ser un hash SHA-1 completo de 40 caracteres hexadecimales.');
+              }
+            }
+
+            const out = [
+              `environment=${environment}`,
+              `deploy_sha=${deploySha}`,
+              `source_sha=${sourceSha}`,
+              `should_build=${shouldBuild}`,
+            ].join('\n') + '\n';
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
+          }
+
+          main().catch((err) => {
+            console.error(err.message || err);
+            process.exit(1);
+          });
+          EOF
+
+  build-arch:
+    name: Build Docker (${{ matrix.slug }})
+    needs: gate
+    if: needs.gate.outputs.should_build == 'true'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux/amd64
+            slug: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            slug: arm64
+    steps:
+      - name: Checkout del commit aprobado en dev
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.deploy_sha }}
+
+      - name: Verificar que no viajen secretos ni claves en el contexto Docker
+        run: |
+          for pattern in ".env" ".env.*" "*.pem" "*.key" "keys"; do
+            if ! grep -qxF "$pattern" .dockerignore; then
+              echo "Falta excluir '$pattern' en .dockerignore" >&2
+              exit 1
+            fi
+          done
+
+      - name: Asegurar lockfile para npm clean-install en Dockerfile
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Generar package-lock.json efímero si aún no está versionado
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Autenticar en GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y subir digest por arquitectura con caché de capas
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.gate.outputs.deploy_sha }}
+          outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=backend-${{ matrix.slug }}
+          cache-to: type=gha,mode=max,scope=backend-${{ matrix.slug }}
+
+      - name: Exportar digest ${{ matrix.slug }}
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+
+      - name: Subir artefacto de digest (${{ matrix.slug }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.slug }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-and-scan:
+    name: Publicar manifiesto multi-arch :sha y escanear con Trivy
+    needs: [gate, build-arch]
+    if: needs.gate.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.manifest.outputs.image_tag }}
+    steps:
+      - name: Descargar digests amd64 y arm64
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Autenticar en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unir manifiesto multi-arquitectura etiquetado por :sha
+        id: manifest
+        working-directory: /tmp/digests
+        run: |
+          DEPLOY_TAG="${IMAGE_NAME}:sha-${{ needs.gate.outputs.deploy_sha }}"
+          SOURCE_TAG="${IMAGE_NAME}:sha-${{ needs.gate.outputs.source_sha }}"
+          docker buildx imagetools create \
+            -t "${DEPLOY_TAG}" \
+            -t "${SOURCE_TAG}" \
+            $(printf "${IMAGE_NAME}@sha256:%s " *)
+          echo "image_tag=${DEPLOY_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Escaneo de vulnerabilidades críticas y secretos en capas (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.manifest.outputs.image_tag }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          scanners: 'vuln,secret'
+          severity: 'CRITICAL'
+
+  verify-promoted-image:
+    name: Verificar imagen :sha existente para promoción sin rebuild
+    needs: gate
+    if: needs.gate.outputs.should_build == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.check.outputs.image_tag }}
+    steps:
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Autenticar en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Comprobar manifiesto inmutable construido en dev (cero rebuild)
+        id: check
+        run: |
+          SOURCE_TAG="${IMAGE_NAME}:sha-${{ needs.gate.outputs.source_sha }}"
+          DEPLOY_TAG="${IMAGE_NAME}:sha-${{ needs.gate.outputs.deploy_sha }}"
+
+          if docker buildx imagetools inspect "${DEPLOY_TAG}" >/dev/null 2>&1; then
+            echo "Imagen inmutable verificada: ${DEPLOY_TAG}"
+            echo "image_tag=${DEPLOY_TAG}" >> "$GITHUB_OUTPUT"
+          elif docker buildx imagetools inspect "${SOURCE_TAG}" >/dev/null 2>&1; then
+            echo "Promoviendo manifiesto verificado ${SOURCE_TAG} -> ${DEPLOY_TAG} sin reconstruir capas"
+            docker buildx imagetools create -t "${DEPLOY_TAG}" "${SOURCE_TAG}"
+            echo "image_tag=${DEPLOY_TAG}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Error: no existe en GHCR ninguna imagen previa para ${SOURCE_TAG} ni ${DEPLOY_TAG}. Todo cambio debe pasar primero por dev." >&2
+            exit 1
+          fi
+
+  deploy:
+    name: Desplegar imagen inmutable en ${{ needs.gate.outputs.environment }}
+    needs: [gate, publish-and-scan, verify-promoted-image]
+    if: >-
+      always() &&
+      needs.gate.result == 'success' &&
+      (needs.publish-and-scan.result == 'success' || needs.verify-promoted-image.result == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.gate.outputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    env:
+      TARGET_ENV: ${{ needs.gate.outputs.environment }}
+      IMAGE_REF: ${{ needs.publish-and-scan.outputs.image_tag || needs.verify-promoted-image.outputs.image_tag }}
+    steps:
+      - name: Instalar Infisical CLI
+        if: ${{ vars.INFISICAL_PROJECT_ID != '' && secrets.INFISICAL_MACHINE_IDENTITY_ID != '' }}
+        run: |
+          curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
+          sudo apt-get update && sudo apt-get install -y infisical
+
+      - name: Autenticar en Infisical por OIDC y ejecutar ensure-rsa-keys (${{ needs.gate.outputs.environment }})
+        id: infisical
+        env:
+          INFISICAL_SITE_URL: ${{ vars.INFISICAL_SITE_URL || 'https://app.infisical.com' }}
+          INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
+          INFISICAL_MACHINE_IDENTITY_ID: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          FALLBACK_SECRET_JWT: ${{ secrets.SECRET_JWT }}
+          FALLBACK_SECRET_JWT_REFRESH: ${{ secrets.SECRET_JWT_REFRESH }}
+          FALLBACK_SECRET_JWT_REGISTER: ${{ secrets.SECRET_JWT_REGISTER }}
+          FALLBACK_PATH_PRIVATE_KEY: ${{ secrets.PATH_PRIVATE_KEY }}
+          FALLBACK_PASSWORD_PRIVATE_KEY: ${{ secrets.PASSWORD_PRIVATE_KEY }}
+          FALLBACK_AUTH_RSA_PRIVATE_KEY_B64: ${{ secrets.AUTH_RSA_PRIVATE_KEY_B64 }}
+          FALLBACK_JWT_EXPIRES_IN: ${{ secrets.JWT_EXPIRES_IN || vars.JWT_EXPIRES_IN }}
+          FALLBACK_JWT_REFRESH_EXPIRES_IN: ${{ secrets.JWT_REFRESH_EXPIRES_IN || vars.JWT_REFRESH_EXPIRES_IN }}
+          FALLBACK_JWT_REGISTER_EXPIRES_IN: ${{ secrets.JWT_REGISTER_EXPIRES_IN || vars.JWT_REGISTER_EXPIRES_IN }}
+          FALLBACK_JWT_RECOVERY_EXPIRES_IN: ${{ secrets.JWT_RECOVERY_EXPIRES_IN || vars.JWT_RECOVERY_EXPIRES_IN }}
+          FALLBACK_ENCRYPTION_ENABLED: ${{ vars.ENCRYPTION_ENABLED }}
+          FALLBACK_DATABASE_HOST: ${{ secrets.DATABASE_HOST }}
+          FALLBACK_DATABASE_PORT: ${{ secrets.DATABASE_PORT || vars.DATABASE_PORT }}
+          FALLBACK_DATABASE_USER: ${{ secrets.DATABASE_USER }}
+          FALLBACK_DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          FALLBACK_DATABASE_BASEDATOS: ${{ secrets.DATABASE_BASEDATOS }}
+          FALLBACK_REDIS_HOST: ${{ secrets.REDIS_HOST }}
+          FALLBACK_REDIS_PORT: ${{ secrets.REDIS_PORT || vars.REDIS_PORT }}
+          FALLBACK_REDIS_USERNAME: ${{ secrets.REDIS_USERNAME }}
+          FALLBACK_REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          FALLBACK_URL_MAIL_SERVICE: ${{ secrets.URL_MAIL_SERVICE }}
+          FALLBACK_FRONT_HOST: ${{ vars.FRONT_HOST }}
+          FALLBACK_HOST_ALLOWED_HEADERS: ${{ vars.HOST_ALLOWED_HEADERS }}
+          FALLBACK_API_PORT: ${{ vars.API_PORT || '8080' }}
+        run: |
+          set -euo pipefail
+          install -m 0700 -d /dev/shm/cierremes-cd
+
+          if [ -n "${INFISICAL_PROJECT_ID:-}" ] && [ -n "${INFISICAL_MACHINE_IDENTITY_ID:-}" ]; then
+            INFISICAL_TOKEN="$(infisical login --method=oidc-auth --machine-identity-id="${INFISICAL_MACHINE_IDENTITY_ID}" --domain="${INFISICAL_SITE_URL}/api" --silent --plain)"
+            echo "::add-mask::${INFISICAL_TOKEN}"
+            export INFISICAL_TOKEN
+
+            infisical export \
+              --projectId="${INFISICAL_PROJECT_ID}" \
+              --env="${TARGET_ENV}" \
+              --domain="${INFISICAL_SITE_URL}/api" \
+              --format=json > /dev/shm/cierremes-cd/raw.json
+          else
+            echo "[]" > /dev/shm/cierremes-cd/raw.json
+          fi
+
+          node <<'EOF'
+          const fs = require('fs');
+          const { execFileSync } = require('child_process');
+          const {
+            createHash,
+            createPrivateKey,
+            createPublicKey,
+            generateKeyPairSync,
+            randomBytes,
+          } = require('crypto');
+
+          const envName = process.env.TARGET_ENV;
+          const entries = JSON.parse(fs.readFileSync('/dev/shm/cierremes-cd/raw.json', 'utf8'));
+          const secretsMap = {};
+          for (const item of entries) {
+            if (item && item.key && item.value !== undefined && item.value !== '') {
+              secretsMap[item.key] = String(item.value);
+            }
+          }
+
+          // Fallback desde GitHub Environment Secrets/Vars cuando un valor no viene de Infisical
+          const fallbackKeys = [
+            'SECRET_JWT',
+            'SECRET_JWT_REFRESH',
+            'SECRET_JWT_REGISTER',
+            'PATH_PRIVATE_KEY',
+            'PASSWORD_PRIVATE_KEY',
+            'AUTH_RSA_PRIVATE_KEY_B64',
+            'JWT_EXPIRES_IN',
+            'JWT_REFRESH_EXPIRES_IN',
+            'JWT_REGISTER_EXPIRES_IN',
+            'JWT_RECOVERY_EXPIRES_IN',
+            'ENCRYPTION_ENABLED',
+            'DATABASE_HOST',
+            'DATABASE_PORT',
+            'DATABASE_USER',
+            'DATABASE_PASSWORD',
+            'DATABASE_BASEDATOS',
+            'REDIS_HOST',
+            'REDIS_PORT',
+            'REDIS_USERNAME',
+            'REDIS_PASSWORD',
+            'URL_MAIL_SERVICE',
+            'FRONT_HOST',
+            'HOST_ALLOWED_HEADERS',
+            'API_PORT',
+          ];
+          for (const key of fallbackKeys) {
+            if (!secretsMap[key] && process.env[`FALLBACK_${key}`]) {
+              secretsMap[key] = process.env[`FALLBACK_${key}`];
+            }
+          }
+
+          // ensure-rsa-keys: si el entorno aún no tiene par RSA en Infisical, se genera en RAM y se guarda
+          const hasInfisical = Boolean(process.env.INFISICAL_PROJECT_ID && process.env.INFISICAL_TOKEN);
+          if (!secretsMap.AUTH_RSA_PRIVATE_KEY_B64 || !secretsMap.PASSWORD_PRIVATE_KEY) {
+            if (!hasInfisical) {
+              throw new Error(
+                `Faltan AUTH_RSA_PRIVATE_KEY_B64 / PASSWORD_PRIVATE_KEY en '${envName}' y Infisical OIDC no está configurado para autogenerarlas.`
+              );
+            }
+            console.log(`[ensure-rsa-keys] Generando par RSA inicial para el entorno '${envName}' en memoria...`);
+            const passphrase = secretsMap.PASSWORD_PRIVATE_KEY || randomBytes(32).toString('hex');
+            const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+              modulusLength: 2048,
+              publicKeyEncoding: { type: 'spki', format: 'pem' },
+              privateKeyEncoding: {
+                type: 'pkcs8',
+                format: 'pem',
+                cipher: 'aes-256-cbc',
+                passphrase,
+              },
+            });
+            const privB64 = Buffer.from(privateKey, 'utf8').toString('base64');
+            const pubB64 = Buffer.from(publicKey, 'utf8').toString('base64');
+            const kid = createHash('sha256').update(publicKey).digest('hex').slice(0, 16);
+            const keyPath = secretsMap.PATH_PRIVATE_KEY || '/run/secrets/auth_private.pem';
+
+            console.log(`::add-mask::${passphrase}`);
+            console.log(`::add-mask::${privB64}`);
+
+            execFileSync(
+              'infisical',
+              [
+                'secrets',
+                'set',
+                `AUTH_RSA_PRIVATE_KEY_B64=${privB64}`,
+                `AUTH_RSA_PUBLIC_KEY_B64=${pubB64}`,
+                `AUTH_RSA_KID=${kid}`,
+                `PASSWORD_PRIVATE_KEY=${passphrase}`,
+                `PATH_PRIVATE_KEY=${keyPath}`,
+                `--projectId=${process.env.INFISICAL_PROJECT_ID}`,
+                `--env=${envName}`,
+                `--domain=${process.env.INFISICAL_SITE_URL}/api`,
+              ],
+              { stdio: ['ignore', 'ignore', 'inherit'] }
+            );
+
+            secretsMap.AUTH_RSA_PRIVATE_KEY_B64 = privB64;
+            secretsMap.AUTH_RSA_PUBLIC_KEY_B64 = pubB64;
+            secretsMap.AUTH_RSA_KID = kid;
+            secretsMap.PASSWORD_PRIVATE_KEY = passphrase;
+            secretsMap.PATH_PRIVATE_KEY = keyPath;
+          }
+
+          if (!secretsMap.PATH_PRIVATE_KEY) {
+            secretsMap.PATH_PRIVATE_KEY = '/run/secrets/auth_private.pem';
+          }
+
+          // Validación estricta de todos los secretos exigidos por el backend al arrancar
+          const requiredSecrets = [
+            'SECRET_JWT',
+            'SECRET_JWT_REFRESH',
+            'SECRET_JWT_REGISTER',
+            'PATH_PRIVATE_KEY',
+            'PASSWORD_PRIVATE_KEY',
+            'AUTH_RSA_PRIVATE_KEY_B64',
+            'JWT_EXPIRES_IN',
+            'JWT_REFRESH_EXPIRES_IN',
+            'JWT_REGISTER_EXPIRES_IN',
+            'JWT_RECOVERY_EXPIRES_IN',
+            'DATABASE_HOST',
+            'DATABASE_PORT',
+            'DATABASE_USER',
+            'DATABASE_PASSWORD',
+            'DATABASE_BASEDATOS',
+            'REDIS_HOST',
+            'REDIS_PORT',
+            'REDIS_PASSWORD',
+          ];
+
+          const missing = requiredSecrets.filter((k) => !secretsMap[k] || !String(secretsMap[k]).trim());
+          if (missing.length > 0) {
+            throw new Error(
+              `[Entorno ${envName}] Faltan secretos/variables obligatorias para arrancar el backend: ${missing.join(', ')}`
+            );
+          }
+
+          // Misma regla que src/config/app/validar-entorno.ts: número + unidad [smhd]
+          const durationRegex = /^[1-9]\d*[smhd]$/;
+          for (const expKey of [
+            'JWT_EXPIRES_IN',
+            'JWT_REFRESH_EXPIRES_IN',
+            'JWT_REGISTER_EXPIRES_IN',
+            'JWT_RECOVERY_EXPIRES_IN',
+          ]) {
+            if (!durationRegex.test(secretsMap[expKey])) {
+              throw new Error(
+                `[Entorno ${envName}] ${expKey} tiene formato inválido (debe ser número + unidad s/m/h/d, ej. 10m, 1h, 24h).`
+              );
+            }
+          }
+
+          // La clave privada nunca debe montarse fuera de tmpfs en RAM (/run/secrets/)
+          if (!secretsMap.PATH_PRIVATE_KEY.startsWith('/run/secrets/')) {
+            throw new Error(
+              `[Entorno ${envName}] PATH_PRIVATE_KEY debe apuntar a RAM tmpfs bajo /run/secrets/ (recibido: ${secretsMap.PATH_PRIVATE_KEY}).`
+            );
+          }
+
+          // Misma regla que src/shared/cifrado/cifrado.service.ts
+          if (
+            ['prod', 'production', 'stg'].includes(envName) &&
+            String(secretsMap.ENCRYPTION_ENABLED || 'true').trim().toLowerCase() === 'false'
+          ) {
+            throw new Error(`[Entorno ${envName}] ENCRYPTION_ENABLED=false está prohibido fuera de dev.`);
+          }
+
+          // Verifica en memoria que PATH_PRIVATE_KEY + PASSWORD_PRIVATE_KEY descifran bien antes de tocar el servidor
+          try {
+            const pem = Buffer.from(secretsMap.AUTH_RSA_PRIVATE_KEY_B64, 'base64').toString('utf8');
+            createPrivateKey({ key: pem, passphrase: secretsMap.PASSWORD_PRIVATE_KEY });
+          } catch {
+            throw new Error(
+              `[Entorno ${envName}] AUTH_RSA_PRIVATE_KEY_B64 y PASSWORD_PRIVATE_KEY no forman un par válido.`
+            );
+          }
+
+          secretsMap.NODE_ENV = envName === 'prod' ? 'production' : envName;
+          secretsMap.API_PORT = secretsMap.API_PORT || '8080';
+
+          fs.writeFileSync('/dev/shm/cierremes-cd/runtime.json', JSON.stringify(secretsMap), { mode: 0o600 });
+          console.log(`[Entorno ${envName}] Todos los secretos JWT, RSA y conexión validados correctamente.`);
+          EOF
+
+      - name: Validar configuración de conexión Tailscale OIDC del entorno
+        env:
+          TS_OAUTH_CLIENT_ID: ${{ vars.TS_OAUTH_CLIENT_ID || secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OIDC_AUDIENCE: ${{ vars.TS_OIDC_AUDIENCE || secrets.TS_OIDC_AUDIENCE }}
+          DEPLOY_TAILSCALE_HOST: ${{ vars.DEPLOY_TAILSCALE_HOST || secrets.DEPLOY_TAILSCALE_HOST }}
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER || secrets.DEPLOY_SSH_USER }}
+        run: |
+          missing=()
+          [ -z "${TS_OAUTH_CLIENT_ID:-}" ] && missing+=("TS_OAUTH_CLIENT_ID")
+          [ -z "${TS_OIDC_AUDIENCE:-}" ] && missing+=("TS_OIDC_AUDIENCE")
+          [ -z "${DEPLOY_TAILSCALE_HOST:-}" ] && missing+=("DEPLOY_TAILSCALE_HOST")
+          [ -z "${DEPLOY_SSH_USER:-}" ] && missing+=("DEPLOY_SSH_USER")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "Falta configurar acceso Tailscale OIDC en el GitHub Environment '${TARGET_ENV}': ${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Conectar runner efímero a Tailscale mediante Workload Identity (OIDC, sin llaves SSH estáticas)
+        uses: tailscale/github-action@v2
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID || secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_OIDC_AUDIENCE || secrets.TS_OIDC_AUDIENCE }}
+          tags: tag:ci-deploy-${{ needs.gate.outputs.environment }}
+
+      - name: Despliegue Blue-Green sin caída, verificación de salud y rollback automático
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_TAILSCALE_HOST || secrets.DEPLOY_TAILSCALE_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_SSH_USER || secrets.DEPLOY_SSH_USER }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEALTHCHECK_PATH: ${{ vars.HEALTHCHECK_PATH || '/estado' }}
+        run: |
+          set -euo pipefail
+
+          PAYLOAD_B64="$(base64 -w0 /dev/shm/cierremes-cd/runtime.json)"
+          echo "::add-mask::${PAYLOAD_B64}"
+
+          ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "TARGET_ENV='${TARGET_ENV}' IMAGE_REF='${IMAGE_REF}' GHCR_USER='${GHCR_USER}' HEALTHCHECK_PATH='${HEALTHCHECK_PATH}' bash -s" <<EOF
+          set -euo pipefail
+
+          RUNTIME_DIR="/dev/shm/cierremes-back-\${TARGET_ENV}-\$\$"
+          trap 'rm -rf "\${RUNTIME_DIR}"' EXIT
+          install -m 0700 -d "\${RUNTIME_DIR}"
+
+          echo "${GHCR_TOKEN}" | docker login ghcr.io -u "\${GHCR_USER}" --password-stdin >/dev/null
+          docker pull "\${IMAGE_REF}"
+
+          printf '%s' '${PAYLOAD_B64}' | base64 -d > "\${RUNTIME_DIR}/runtime.json"
+
+          python3 - "\${RUNTIME_DIR}" <<'PY'
+          import base64, json, os, sys
+          d = sys.argv[1]
+          data = json.load(open(os.path.join(d, "runtime.json")))
+          priv_b64 = data.pop("AUTH_RSA_PRIVATE_KEY_B64")
+          data.pop("AUTH_RSA_PUBLIC_KEY_B64", None)
+          with open(os.path.join(d, "app.env"), "w") as f:
+              for k, v in data.items():
+                  if v is not None and "\n" not in str(v):
+                      f.write(f"{k}={v}\n")
+          os.chmod(os.path.join(d, "app.env"), 0o600)
+          with open(os.path.join(d, "priv.b64"), "w") as f:
+              f.write(priv_b64)
+          os.chmod(os.path.join(d, "priv.b64"), 0o600)
+          print(data.get("API_PORT", "8080"))
+          print(data.get("PATH_PRIVATE_KEY", "/run/secrets/auth_private.pem"))
+          PY
+
+          API_PORT="\$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("API_PORT","8080"))' "\${RUNTIME_DIR}/runtime.json")"
+          KEY_PATH="\$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("PATH_PRIVATE_KEY","/run/secrets/auth_private.pem"))' "\${RUNTIME_DIR}/runtime.json")"
+
+          # Materializar la clave privada únicamente en tmpfs (RAM /dev/shm), nunca en disco persistente ni en docker inspect
+          RAM_SECRETS_DIR="/dev/shm/cierremes-secrets-\${TARGET_ENV}"
+          install -m 0700 -d "\${RAM_SECRETS_DIR}"
+          base64 -d "\${RUNTIME_DIR}/priv.b64" > "\${RAM_SECRETS_DIR}/auth_private.pem.next"
+          chmod 0400 "\${RAM_SECRETS_DIR}/auth_private.pem.next"
+          mv -f "\${RAM_SECRETS_DIR}/auth_private.pem.next" "\${RAM_SECRETS_DIR}/auth_private.pem"
+
+          NET_NAME="cierremes-\${TARGET_ENV}"
+          PREP_NET="cierremes-\${TARGET_ENV}-prep"
+          docker network inspect "\${NET_NAME}" >/dev/null 2>&1 || docker network create "\${NET_NAME}"
+          docker network inspect "\${PREP_NET}" >/dev/null 2>&1 || docker network create "\${PREP_NET}"
+
+          BLUE_NAME="cierremes-back-\${TARGET_ENV}-blue"
+          GREEN_NAME="cierremes-back-\${TARGET_ENV}-green"
+          if docker ps --format '{{.Names}}' | grep -qx "\${BLUE_NAME}"; then
+            ACTIVE_NAME="\${BLUE_NAME}"
+            NEXT_NAME="\${GREEN_NAME}"
+          else
+            ACTIVE_NAME="\${GREEN_NAME}"
+            NEXT_NAME="\${BLUE_NAME}"
+          fi
+
+          docker rm -f "\${NEXT_NAME}" >/dev/null 2>&1 || true
+
+          docker run -d \
+            --name "\${NEXT_NAME}" \
+            --restart unless-stopped \
+            --network "\${PREP_NET}" \
+            --env-file "\${RUNTIME_DIR}/app.env" \
+            --mount "type=bind,src=\${RAM_SECRETS_DIR}/auth_private.pem,dst=\${KEY_PATH},readonly" \
+            "\${IMAGE_REF}" >/dev/null
+
+          # Verificar salud (/estado o /health) y endpoint de clave pública antes de recibir tráfico de Caddy
+          HEALTHY=0
+          for i in \$(seq 1 20); do
+            if docker run --rm --network "\${PREP_NET}" curlimages/curl:8.10.1 -fsS \
+              "http://\${NEXT_NAME}:\${API_PORT}\${HEALTHCHECK_PATH}" >/dev/null 2>&1 && \
+               docker run --rm --network "\${PREP_NET}" curlimages/curl:8.10.1 -fsS \
+              "http://\${NEXT_NAME}:\${API_PORT}/auth/clave-publica" >/dev/null 2>&1; then
+              HEALTHY=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "\${HEALTHY}" -ne 1 ]; then
+            echo "Fallo de salud en \${NEXT_NAME}; manteniendo activo \${ACTIVE_NAME} (rollback inmediato sin caída)..." >&2
+            docker logs --tail 30 "\${NEXT_NAME}" >&2 || true
+            docker rm -f "\${NEXT_NAME}" >/dev/null 2>&1 || true
+            exit 1
+          fi
+
+          # Conectar el contenedor sano a la red de Caddy con el alias 'backend' antes de drenar el anterior (cero caída)
+          docker network connect --alias backend --alias api-server "\${NET_NAME}" "\${NEXT_NAME}"
+
+          if docker ps --format '{{.Names}}' | grep -qx "\${ACTIVE_NAME}"; then
+            docker network disconnect "\${NET_NAME}" "\${ACTIVE_NAME}" >/dev/null 2>&1 || true
+            docker stop -t 15 "\${ACTIVE_NAME}" >/dev/null || true
+          fi
+          docker network disconnect "\${PREP_NET}" "\${NEXT_NAME}" >/dev/null 2>&1 || true
+
+          echo "Despliegue Blue-Green exitoso en \${TARGET_ENV} (\${NEXT_NAME} -> \${IMAGE_REF}). Imagen y contenedor previos retenidos para rollback inmediato."
+          EOF
+
+      - name: Limpiar memoria temporal del runner
+        if: always()
+        run: rm -rf /dev/shm/cierremes-cd
