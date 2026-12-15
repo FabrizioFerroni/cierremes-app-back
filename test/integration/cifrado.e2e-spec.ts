@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
+import { TipoCuenta } from '@/api/cuentas/utils/cuentas.enum';
 import { cifrar, publicaDeTest } from '../support/cifrado';
 import { crearApp, crearPersona, saldoDe } from '../support/app';
 
@@ -91,27 +92,34 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
       expect(res.body.data.access_token).toBeDefined();
     });
 
-    it('movimientos en claro: 400 y no cambia el saldo', async () => {
-      await p.post('/movimientos', movimiento(p)).expect(400);
-      await p.delete(`/movimientos/${p.id}`).expect(400);
-      await p.post(`/movimientos/${p.id}`).expect(400);
-      await p.put(`/movimientos/${p.id}`, { movimiento: 1 }).expect(400);
-      expect(await saldoDe(db, p.cuentaId)).toBe(500);
-    });
-
-    it('cuentas y cambio de datos de usuario en claro: 400', async () => {
-      await p.put(`/cuentas/${p.cuentaId}`, { nombre: 'x' }).expect(400);
-      await p.post('/cuentas', { nombre: 'x' }).expect(400);
-      await p.delete(`/cuentas/${p.cuentaId}`).expect(400);
-      await p.put(`/usuarios/${p.id}`, { nombre: 'Bea' }).expect(400);
-    });
-
-    it('crea un movimiento cifrado y ajusta el saldo', async () => {
-      await p
-        .post('/movimientos')
-        .set(CABECERA, cifrar(movimiento(p)))
-        .expect(201);
+    it('movimientos en claro: se guardan y ajustan el saldo', async () => {
+      await p.post('/movimientos', movimiento(p)).expect(201);
       expect(await saldoDe(db, p.cuentaId)).toBe(400);
+      const [fila] = (await p.get('/movimientos').expect(200)).body.data
+        .movimientos;
+      await p.put(`/movimientos/${fila.id}`, { movimiento: 50 }).expect(200);
+      await p.delete(`/movimientos/${fila.id}`).expect(200);
+      await p.post(`/movimientos/${fila.id}`).expect(200);
+      expect(await saldoDe(db, p.cuentaId)).toBe(450);
+    });
+
+    it('cuentas en claro: alta, edición, baja y restauración', async () => {
+      await p
+        .post('/cuentas', {
+          nombre: 'Banco',
+          saldo: 0,
+          moneda: 'ARS',
+          tipo: TipoCuenta.EFECTIVO,
+        })
+        .expect(201);
+      const url = `/cuentas/${p.cuentaId}`;
+      await p.put(url, { nombre: 'Caja' }).expect(200);
+      await p.delete(url).expect(200);
+      await p.post(url).expect(200);
+    });
+
+    it('cambiar los datos de usuario en claro: 400', async () => {
+      await p.put(`/usuarios/${p.id}`, { nombre: 'Bea' }).expect(400);
     });
 
     it('consultar no exige cifrado', async () => {
@@ -132,13 +140,9 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
     });
     afterAll(() => app.close());
 
-    it('acepta movimientos en claro y también cifrados', async () => {
+    it('acepta movimientos en claro', async () => {
       await p.post('/movimientos', movimiento(p)).expect(201);
-      await p
-        .post('/movimientos')
-        .set(CABECERA, cifrar(movimiento(p)))
-        .expect(201);
-      expect(await saldoDe(db, p.cuentaId)).toBe(300);
+      expect(await saldoDe(db, p.cuentaId)).toBe(400);
     });
 
     it('login y cambio de datos de usuario siguen exigiendo cifrado', async () => {
@@ -176,32 +180,31 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
       return [clave, iv, bytes.toString('base64')].join('.');
     };
 
+    const credenciales = () => ({ email: p.email, password: CLAVE });
+    const entrar = () =>
+      request(app.getHttpServer()).post('/auth/iniciarsesion');
+
     it.each([
       ['vacía', () => ''],
       ['basura', () => 'no-es-cifrado'],
       [
         'incompleta',
-        () => cifrar(movimiento(p)).split('.').slice(0, 2).join('.'),
+        () => cifrar(credenciales()).split('.').slice(0, 2).join('.'),
       ],
-      ['alterada', () => alterar(cifrar(movimiento(p)))],
-      ['de otra clave', () => cifrar(movimiento(p), otraClave())],
+      ['alterada', () => alterar(cifrar(credenciales()))],
+      ['de otra clave', () => cifrar(credenciales(), otraClave())],
       ['que no es un objeto', () => cifrar([1, 2])],
-    ])('%s: 400 genérico sin tocar datos', async (_caso, valor) => {
-      const res = await p
-        .post('/movimientos')
-        .set(CABECERA, valor())
-        .expect(400);
+    ])('%s: 400 genérico', async (_caso, valor) => {
+      const res = await entrar().set(CABECERA, valor()).expect(400);
       expect(res.body.message.message).toBe('Solicitud no válida');
       expect(JSON.stringify(res.body)).not.toMatch(/stack|decrypt|OAEP|tag/i);
-      expect(await saldoDe(db, p.cuentaId)).toBe(500);
     });
 
     it('cabecera válida con datos también en el cuerpo: 400', async () => {
-      await p
-        .post('/movimientos', movimiento(p))
-        .set(CABECERA, cifrar(movimiento(p)))
+      await entrar()
+        .set(CABECERA, cifrar(credenciales()))
+        .send(credenciales())
         .expect(400);
-      expect(await saldoDe(db, p.cuentaId)).toBe(500);
     });
 
     it('entrega la clave pública vigente sin sesión', async () => {
@@ -213,7 +216,7 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
       expect(JSON.stringify(res.body)).not.toContain('PRIVATE');
     });
 
-    it('un error interno no deja ver los datos descifrados', async () => {
+    it('un error interno no deja ver los datos de la petición', async () => {
       const escrito: string[] = [];
       const espia = jest
         .spyOn(Logger.prototype, 'error')
@@ -222,15 +225,9 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
           escrito.push(JSON.stringify(args));
         });
       const res = await p
-        .post('/movimientos')
-        .set(
-          CABECERA,
-          cifrar(
-            movimiento(p, {
-              concepto: 'alias.secreto.cbu',
-              movimiento: 1e20,
-            }),
-          ),
+        .post(
+          '/movimientos',
+          movimiento(p, { concepto: 'alias.secreto.cbu', movimiento: 1e20 }),
         )
         .expect(500);
       espia.mockRestore();
@@ -264,12 +261,9 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
         .set(CABECERA, cifrar({ email: p.email, password: CLAVE }))
         .expect(200);
       await p
-        .post('/movimientos')
-        .set(
-          CABECERA,
-          cifrar(
-            movimiento(p, { concepto: 'alias.secreto', movimiento: 123.45 }),
-          ),
+        .post(
+          '/movimientos',
+          movimiento(p, { concepto: 'alias.secreto', movimiento: 123.45 }),
         )
         .expect(201);
       espias.forEach((espia) => espia.mockRestore());

@@ -28,7 +28,6 @@ import { Authorize } from '@/auth/decorators/authorized.decorator';
 import { ErrorResponseDto } from '@/shared/utils/dtos/swagger/errorresponse.dto';
 import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
-import { CifradoAltoImpacto } from '@/shared/cifrado/cifrado.decorator';
 
 @Controller('movimientos')
 @ApiTags('Movimientos')
@@ -111,7 +110,6 @@ export class MovimientosController {
   }
 
   @Post()
-  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.CREATED,
     type: CreateResponseDto,
@@ -146,7 +144,6 @@ export class MovimientosController {
   }
 
   @Put(':id')
-  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
@@ -182,7 +179,6 @@ export class MovimientosController {
   }
 
   @Delete(':id')
-  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
@@ -217,7 +213,6 @@ export class MovimientosController {
   }
 
   @Post(':id')
-  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
