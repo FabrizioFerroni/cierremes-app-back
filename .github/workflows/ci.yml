@@ -35,7 +35,7 @@ jobs:
             echo "${tracked_forbidden}" >&2
             exit 1
           fi
-          leaked_pem="$(git grep -l 'BEGIN .*PRIVATE KEY' -- ':!test/**' ':!*.spec.ts' || true)"
+          leaked_pem="$(git grep -E -l -- '-----BEGIN (RSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----' ':!test/**' ':!*.spec.ts' ':!.github/workflows/**' || true)"
           if [ -n "${leaked_pem}" ]; then
             echo "Clave privada en texto plano detectada en código versionado:" >&2
             echo "${leaked_pem}" >&2

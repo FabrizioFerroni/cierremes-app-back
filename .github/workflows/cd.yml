@@ -317,11 +317,15 @@ jobs:
       TARGET_ENV: ${{ needs.gate.outputs.environment }}
       IMAGE_REF: ${{ needs.publish-and-scan.outputs.image_tag || needs.verify-promoted-image.outputs.image_tag }}
     steps:
-      - name: Instalar Infisical CLI
-        if: ${{ vars.INFISICAL_PROJECT_ID != '' && secrets.INFISICAL_MACHINE_IDENTITY_ID != '' }}
+      - name: Instalar Infisical CLI si Infisical OIDC está configurado
+        env:
+          INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
+          INFISICAL_MACHINE_IDENTITY_ID: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
         run: |
-          curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
-          sudo apt-get update && sudo apt-get install -y infisical
+          if [ -n "${INFISICAL_PROJECT_ID:-}" ] && [ -n "${INFISICAL_MACHINE_IDENTITY_ID:-}" ]; then
+            curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
+            sudo apt-get update && sudo apt-get install -y infisical
+          fi
 
       - name: Autenticar en Infisical por OIDC y ejecutar ensure-rsa-keys (${{ needs.gate.outputs.environment }})
         id: infisical
