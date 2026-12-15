@@ -21,6 +21,7 @@ import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
 import { PaginationService } from '@/core/services/pagination.service';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
 import { OnEvent } from '@nestjs/event-emitter';
+import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 
 /** De un número de cuenta solo se guardan los últimos 4 dígitos (FR-01). */
 const ultimosCuatro = (numero?: string) =>
@@ -38,6 +39,7 @@ export class CuentaService {
     @Inject(UsuarioService)
     private readonly usuarioServicio: UsuarioService,
     private readonly paginationService: PaginationService,
+    private readonly cache: CacheLecturaService,
   ) {}
 
   async findAllByUser(usuario_id: string, param: PaginationDto) {
@@ -48,38 +50,47 @@ export class CuentaService {
 
     const usuario = await this.usuarioServicio.findOne(usuario_id);
 
-    const [data, count] = await this.cuentaRepository.obtenerTodosPorUsuario(
-      usuario,
-      skip,
-      take,
+    return this.cache.leer(
+      'cuentas',
+      usuario_id,
+      `lista:${page}:${limit}`,
+      async () => {
+        const [data, count] =
+          await this.cuentaRepository.obtenerTodosPorUsuario(
+            usuario,
+            skip,
+            take,
+          );
+
+        const cuentas: CuentaEntity[] = this.transform.transformDtoArray(
+          data,
+          ResponseCuentaDto,
+        );
+
+        const meta = this.paginationService.createMeta(limit, page, count);
+
+        return { cuentas, meta };
+      },
     );
-
-    const cuentas: CuentaEntity[] = this.transform.transformDtoArray(
-      data,
-      ResponseCuentaDto,
-    );
-
-    const meta = this.paginationService.createMeta(limit, page, count);
-
-    const response = { cuentas, meta };
-    return response;
   }
 
   async getById(id: string, usuario_id: string) {
     const usuario = await this.usuarioServicio.findOne(usuario_id);
-    const cuenta = await this.cuentaRepository.obtenerPorIdYUsuarioId(
-      id,
-      usuario,
-    );
-
-    if (!cuenta) {
-      this.logger.warn(
-        `No se ha encontrado una cuenta con el id: ${id} en nuestra base de datos`,
+    return this.cache.leer('cuentas', usuario_id, `id:${id}`, async () => {
+      const cuenta = await this.cuentaRepository.obtenerPorIdYUsuarioId(
+        id,
+        usuario,
       );
-      throw new NotFoundException('Cuenta no encontrado');
-    }
 
-    return this.transform.transformDtoObject(cuenta, ResponseCuentaDto);
+      if (!cuenta) {
+        this.logger.warn(
+          `No se ha encontrado una cuenta con el id: ${id} en nuestra base de datos`,
+        );
+        throw new NotFoundException('Cuenta no encontrado');
+      }
+
+      return this.transform.transformDtoObject(cuenta, ResponseCuentaDto);
+    });
   }
 
   @OnEvent('user.created')
@@ -121,6 +132,7 @@ export class CuentaService {
     if (!accountSaved) {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_SAVED);
     }
+    await this.invalidarCache(usuario_id);
     return CuentaMensaje.ACCOUNT_OK;
   }
 
@@ -165,6 +177,7 @@ export class CuentaService {
     if (!cuentaUpdated) {
       return CuentaErrorMensaje.ACCOUNT_NOT_SAVED;
     }
+    await this.invalidarCache(dto.usuario_id);
     return CuentaMensaje.ACCOUNT_UPDATED;
   }
 
@@ -179,6 +192,7 @@ export class CuentaService {
     if (!deleted.affected) {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_DELETED);
     }
+    await this.invalidarCache(usuario_id);
     return CuentaMensaje.ACCOUNT_DELETED;
   }
 
@@ -197,7 +211,13 @@ export class CuentaService {
     if (!restore.affected) {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_RESTORED);
     }
+    await this.invalidarCache(usuario_id);
     return CuentaMensaje.ACCOUNT_RESTORED;
+  }
+
+  /** El listado de movimientos también muestra datos de la cuenta. */
+  private invalidarCache(usuario_id: string) {
+    return this.cache.invalidar(usuario_id, 'cuentas', 'movimientos');
   }
 
   // validations

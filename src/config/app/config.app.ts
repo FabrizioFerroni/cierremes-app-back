@@ -23,7 +23,6 @@ export const configApp = (): ConfigApp => {
       port: Number(process.env.REDIS_PORT) || 6379,
       username: process.env.REDIS_USERNAME || '',
       password: process.env.REDIS_PASSWORD || '',
-      ttl: Number(process.env.REDIS_TTL) || 30000,
     },
     database: {
       host: process.env.DATABASE_HOST || 'localhost',

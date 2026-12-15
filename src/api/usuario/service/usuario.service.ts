@@ -17,8 +17,6 @@ import {
   validatePassword,
 } from '@/shared/utils/functions/validate-passwords';
 import { plainToInstance } from 'class-transformer';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { EditarUsuarioDto } from '../dto/update.user';
 import { getCurrency } from '@/shared/utils/functions/get-currencies';
 import { AgregarCuentaDto } from '@/api/cuentas/dto/create.cuenta.dto';
@@ -37,7 +35,6 @@ export class UsuarioService {
     private readonly usuarioRepository: UsuarioInterfaceRepository,
     @Inject(TransformDto)
     private readonly transform: TransformDto<UsuarioEntity, ResponseUsuarioDto>,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -86,8 +83,6 @@ export class UsuarioService {
   }
 
   async findAll(deletedAt: boolean, skip?: number, take?: number) {
-    const key: string = 'usuarios';
-    const userCache: UsuarioEntity[] = await this.cacheManager.get(key);
     const resp: UsuarioEntity[] = await this.usuarioRepository.obtenerTodos(
       deletedAt,
       skip,
@@ -100,11 +95,6 @@ export class UsuarioService {
       resp,
       ResponseUsuarioDto,
     );
-
-    if (userCache)
-      return this.transform.transformDtoArray(userCache, ResponseUsuarioDto);
-
-    await this.cacheManager.set(key, users);
 
     return users;
   }

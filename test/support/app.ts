@@ -8,12 +8,16 @@ import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 
 // Redis no forma parte de estos tests: caché en memoria con la misma interfaz.
-jest.mock('cache-manager-redis-yet', () => ({
-  redisStore: async () => {
-    const { memoryStore } = jest.requireActual('cache-manager');
-    return memoryStore();
-  },
-}));
+// TEST_REDIS_REAL usa el cliente de verdad (tests de Redis caído).
+jest.mock('@/shared/cache/redis.store', () => {
+  const real = jest.requireActual('@/shared/cache/redis.store');
+  const { memoryStore } = jest.requireActual('cache-manager');
+  return {
+    ...real,
+    crearStoreRedis: () =>
+      process.env.TEST_REDIS_REAL ? real.crearStoreRedis() : memoryStore(),
+  };
+});
 
 export const sql = (archivo: string) =>
   readFileSync(join(__dirname, '../../database', archivo), 'utf8');

@@ -25,6 +25,7 @@ import {
   TransaccionMovimientos,
   UnidadDeTrabajoMovimientos,
 } from '../repository/movimientos.unit-of-work';
+import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 
 @Injectable()
 export class MovimientosService {
@@ -44,6 +45,7 @@ export class MovimientosService {
     private readonly usuarioServicio: UsuarioService,
     private readonly paginationService: PaginationService,
     private readonly unidadDeTrabajo: UnidadDeTrabajoMovimientos,
+    private readonly cache: CacheLecturaService,
   ) {}
 
   async findAll(usuario_id: string, param: PaginationDto) {
@@ -54,21 +56,28 @@ export class MovimientosService {
 
     await this.usuarioServicio.findOne(usuario_id);
 
-    const [data, count] =
-      await this.movimientoRepository.obtenerTodosPorUsuario(
-        usuario_id,
-        skip,
-        take,
-      );
+    return this.cache.leer(
+      'movimientos',
+      usuario_id,
+      `lista:${page}:${limit}`,
+      async () => {
+        const [data, count] =
+          await this.movimientoRepository.obtenerTodosPorUsuario(
+            usuario_id,
+            skip,
+            take,
+          );
 
-    const movimientos = this.transform.transformDtoArray(
-      data,
-      ResponseMovimientoDto,
+        const movimientos = this.transform.transformDtoArray(
+          data,
+          ResponseMovimientoDto,
+        );
+
+        const meta = this.paginationService.createMeta(limit, page, count);
+
+        return { movimientos, meta };
+      },
     );
-
-    const meta = this.paginationService.createMeta(limit, page, count);
-
-    return { movimientos, meta };
   }
 
   async getById(id: string, usuario_id: string) {
@@ -98,6 +107,7 @@ export class MovimientosService {
       await tx.crear(usuario_id, datos);
     });
 
+    await this.invalidarCache(usuario_id);
     return MovimientoMensaje.MOVEMENT_OK;
   }
 
@@ -124,6 +134,7 @@ export class MovimientosService {
       await tx.actualizar(id, despues);
     });
 
+    await this.invalidarCache(usuario_id);
     return MovimientoMensaje.MOVEMENT_UPDATED;
   }
 
@@ -138,6 +149,7 @@ export class MovimientosService {
       await tx.borrar(id);
     });
 
+    await this.invalidarCache(usuario_id);
     return MovimientoMensaje.MOVEMENT_DELETED;
   }
 
@@ -160,7 +172,13 @@ export class MovimientosService {
       await tx.restaurar(id);
     });
 
+    await this.invalidarCache(usuario_id);
     return MovimientoMensaje.MOVEMENT_RESTORED;
+  }
+
+  /** El saldo de las cuentas depende de los movimientos. */
+  private invalidarCache(usuario_id: string) {
+    return this.cache.invalidar(usuario_id, 'movimientos', 'cuentas');
   }
 
   /**

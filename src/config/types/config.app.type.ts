@@ -28,7 +28,6 @@ export type ConfigAppRedis = {
   port: number;
   username: string;
   password: string;
-  ttl: number;
 };
 
 export type DbConfig = {

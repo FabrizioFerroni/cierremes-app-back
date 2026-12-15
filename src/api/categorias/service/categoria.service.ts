@@ -21,6 +21,7 @@ import {
 import { AgregarCategoriaDto } from '../dto/create.categoria';
 import { plainToInstance } from 'class-transformer';
 import { EditarCategoriaDto } from '../dto/update.categoria';
+import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 
 @Injectable()
 export class CategoriaService {
@@ -39,6 +40,7 @@ export class CategoriaService {
     @Inject(UsuarioService)
     private readonly usuarioServicio: UsuarioService,
     private readonly paginationService: PaginationService,
+    private readonly cache: CacheLecturaService,
   ) {}
 
   async findAll(usuario_id: string, param: PaginationDto) {
@@ -101,6 +103,7 @@ export class CategoriaService {
     if (!accountSaved) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_SAVED);
     }
+    await this.cache.invalidar(usuario_id, 'movimientos');
     return CategoriaMensaje.CATEGORY_OK;
   }
 
@@ -152,6 +155,7 @@ export class CategoriaService {
     if (!cuentaUpdated) {
       return CategoriaErrorMensaje.CATEGORY_NOT_SAVED;
     }
+    await this.cache.invalidar(usuario_id, 'movimientos');
     return CategoriaMensaje.CATEGORY_UPDATED;
   }
 
@@ -169,6 +173,7 @@ export class CategoriaService {
     if (!deleted.affected) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_DELETED);
     }
+    await this.cache.invalidar(usuario_id, 'movimientos');
     return CategoriaMensaje.CATEGORY_DELETED;
   }
 
@@ -189,6 +194,7 @@ export class CategoriaService {
         CategoriaErrorMensaje.CATEGORY_NOT_RESTORED,
       );
     }
+    await this.cache.invalidar(usuario_id, 'movimientos');
     return CategoriaMensaje.CATEGORY_RESTORED;
   }
 
