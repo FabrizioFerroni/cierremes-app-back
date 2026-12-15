@@ -1,0 +1,91 @@
+name: CI Backend
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - stg
+      - prod
+  push:
+    branches:
+      - feature/ci-cd-backend
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CI Backend (Lint, Build & Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Verificar ausencia de secretos, .env y claves privadas en archivos versionados
+        run: |
+          tracked_forbidden="$(git ls-files | grep -E '(^|/)\.env(\..+)?$|\.(pem|key|pfx|p12)$|(^|/)keys/' | grep -vE '(^|/)\.env\.example$' || true)"
+          if [ -n "${tracked_forbidden}" ]; then
+            echo "Archivos sensibles prohibidos detectados en git:" >&2
+            echo "${tracked_forbidden}" >&2
+            exit 1
+          fi
+          leaked_pem="$(git grep -l 'BEGIN .*PRIVATE KEY' -- ':!test/**' ':!*.spec.ts' || true)"
+          if [ -n "${leaked_pem}" ]; then
+            echo "Clave privada en texto plano detectada en código versionado:" >&2
+            echo "${leaked_pem}" >&2
+            exit 1
+          fi
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cachear paquetes de npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node20-npm-${{ hashFiles('package-lock.json', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node20-npm-
+
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Ejecutar Lint (ESLint)
+        run: npm run lint
+
+      - name: Verificar tipos y compilar (Build)
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Ejecutar tests unitarios
+        run: npm run test:ci
+
+      - name: Ejecutar tests de integración (PostgreSQL embebido + caché en memoria)
+        run: npm run test:integration
+
+      - name: Ejecutar tests E2E (PostgreSQL embebido + caché en memoria)
+        run: npm run test:e2e
+
+      - name: Resumen de auditoría de dependencias de producción
+        if: always()
+        run: |
+          {
+            echo "### Auditoría npm (dependencias de producción)"
+            echo '```text'
+            npm audit --omit=dev --audit-level=high || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
