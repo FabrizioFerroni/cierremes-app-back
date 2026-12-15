@@ -40,7 +40,8 @@ export const setupSwagger = (app: INestApplication, entorno: string) => {
     });
     SwaggerModule.setup('/', app, document, options);
   } else {
-    app.use('/', async (req: Request, res: Response) => {
+    // Solo la raíz exacta: app.use('/') respondía esto en todas las rutas.
+    app.use(/^\/$/, async (req: Request, res: Response) => {
       res
         .status(200)
         .json({ mensaje: 'Bienvenido a la api de Mis Gastos App' });
