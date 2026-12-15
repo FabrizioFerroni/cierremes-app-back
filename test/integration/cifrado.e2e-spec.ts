@@ -1,6 +1,9 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { generateKeyPairSync } from 'crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { cifrar, publicaDeTest } from '../support/cifrado';
@@ -238,6 +241,93 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
       expect(JSON.stringify(res.body)).not.toMatch(
         /alias\.secreto\.cbu|1e\+?20|100000000000000000000/,
       );
+    });
+  });
+
+  describe('registros y rotación de clave', () => {
+    it('AC-20.6: una petición correcta no deja sus datos en los logs', async () => {
+      entorno('dev'); // el entorno que más registra: todas las consultas
+      const escrito: string[] = [];
+      const espias = (
+        ['log', 'warn', 'error', 'debug', 'verbose'] as const
+      ).map((nivel) =>
+        jest.spyOn(Logger.prototype, nivel).mockImplementation((...args) => {
+          escrito.push(JSON.stringify(args));
+        }),
+      );
+      const { app, db } = await crearApp();
+      const p = await usuarioConClave(app, db);
+      escrito.length = 0;
+
+      await request(app.getHttpServer())
+        .post('/auth/iniciarsesion')
+        .set(CABECERA, cifrar({ email: p.email, password: CLAVE }))
+        .expect(200);
+      await p
+        .post('/movimientos')
+        .set(
+          CABECERA,
+          cifrar(
+            movimiento(p, { concepto: 'alias.secreto', movimiento: 123.45 }),
+          ),
+        )
+        .expect(201);
+      espias.forEach((espia) => espia.mockRestore());
+      await app.close();
+
+      const todo = escrito.join(' ');
+      expect(todo).toContain('INSERT INTO'); // se estaba registrando
+      expect(todo).not.toContain(CLAVE);
+      expect(todo).not.toContain(p.email);
+      expect(todo).not.toMatch(/alias\.secreto|123\.45/);
+    });
+
+    it('AC-20.7: tras rotar la clave, se vuelve a pedir y funciona', async () => {
+      entorno('stg');
+      const anterior = await crearApp();
+      const vieja = await request(anterior.app.getHttpServer()).get(
+        '/auth/clave-publica',
+      );
+      await anterior.app.close();
+
+      const ruta = process.env.PATH_PRIVATE_KEY;
+      const carpeta = mkdtempSync(join(tmpdir(), 'cierremes-rotada-'));
+      const nueva = join(carpeta, 'private.pem');
+      writeFileSync(
+        nueva,
+        generateKeyPairSync('rsa', {
+          modulusLength: 2048,
+          publicKeyEncoding: { type: 'spki', format: 'pem' },
+          privateKeyEncoding: {
+            type: 'pkcs8',
+            format: 'pem',
+            cipher: 'aes-256-cbc',
+            passphrase: process.env.PASSWORD_PRIVATE_KEY,
+          },
+        }).privateKey,
+        { mode: 0o600 },
+      );
+      process.env.PATH_PRIVATE_KEY = nueva;
+      try {
+        const { app, db } = await crearApp();
+        const p = await usuarioConClave(app, db);
+        const credenciales = { email: p.email, password: CLAVE };
+        const entrar = (publica: string) =>
+          request(app.getHttpServer())
+            .post('/auth/iniciarsesion')
+            .set(CABECERA, cifrar(credenciales, publica));
+
+        await entrar(vieja.body.data.clavePublica).expect(400);
+        const actual = await request(app.getHttpServer())
+          .get('/auth/clave-publica')
+          .expect(200);
+        expect(actual.body.data.id).not.toBe(vieja.body.data.id);
+        await entrar(actual.body.data.clavePublica).expect(200);
+        await app.close();
+      } finally {
+        process.env.PATH_PRIVATE_KEY = ruta;
+        rmSync(carpeta, { recursive: true, force: true });
+      }
     });
   });
 
