@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
+import { MailService } from '@/core/services/mail.service';
 import { TipoCuenta } from '@/api/cuentas/utils/cuentas.enum';
 import { cifrar, publicaDeTest } from '../support/cifrado';
 import { crearApp, crearPersona, saldoDe } from '../support/app';
@@ -120,6 +121,30 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
 
     it('cambiar los datos de usuario en claro: 400', async () => {
       await p.put(`/usuarios/${p.id}`, { nombre: 'Bea' }).expect(400);
+    });
+
+    it('registra un usuario con los datos cifrados', async () => {
+      const correo = jest
+        .spyOn(MailService.prototype, 'sendMail')
+        .mockResolvedValue({ ok: true } as never);
+      const email = `${nodeEnv}-nuevo@test.local`;
+      await http()
+        .post('/auth/registrarse')
+        .set(
+          CABECERA,
+          cifrar({
+            nombre: 'Nora',
+            apellido: 'Nueva',
+            email,
+            password: CLAVE + '!',
+            confirm_password: CLAVE + '!',
+          }),
+        )
+        .expect(201);
+      correo.mockRestore();
+      expect(await db.getRepository('UsuarioEntity').countBy({ email })).toBe(
+        1,
+      );
     });
 
     it('consultar no exige cifrado', async () => {
