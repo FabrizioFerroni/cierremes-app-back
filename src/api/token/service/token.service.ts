@@ -115,7 +115,7 @@ export class TokenService {
       access_token: this.jwtService.sign(payload),
       refresh_token: this.jwtService.sign(payload, {
         secret: configApp().secret_jwt_refresh,
-        expiresIn: '1h',
+        expiresIn: configApp().jwt_refresh_expires_in,
       }),
     };
   }
@@ -151,7 +151,7 @@ export class TokenService {
       access_token: this.jwtService.sign(payload),
       refresh_token: this.jwtService.sign(payload, {
         secret: configApp().secret_jwt_refresh,
-        expiresIn: '1h',
+        expiresIn: configApp().jwt_refresh_expires_in,
       }),
     };
   }

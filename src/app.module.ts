@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { configApp } from './config/app/config.app';
+import { validarEntorno } from './config/app/validar-entorno';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CoreModule } from './core/core.module';
 import { ApiModule } from './api/api.module';
@@ -21,6 +22,7 @@ import { CacheLecturaModule } from './shared/cache/cache-lectura.module';
       isGlobal: true,
       envFilePath: [`${process.cwd()}/.env.${process.env.NODE_ENV}.local`],
       load: [configApp],
+      validate: validarEntorno,
     }),
 
     EventEmitterModule.forRoot({

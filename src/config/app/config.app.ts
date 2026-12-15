@@ -17,6 +17,10 @@ export const configApp = (): ConfigApp => {
     secret_jwt: process.env.SECRET_JWT || '',
     secret_jwt_refresh: process.env.SECRET_JWT_REFRESH || '',
     secret_jwt_register: process.env.SECRET_JWT_REGISTER || '',
+    jwt_expires_in: process.env.JWT_EXPIRES_IN || '10m',
+    jwt_refresh_expires_in: process.env.JWT_REFRESH_EXPIRES_IN || '1h',
+    jwt_register_expires_in: process.env.JWT_REGISTER_EXPIRES_IN || '24h',
+    jwt_recovery_expires_in: process.env.JWT_RECOVERY_EXPIRES_IN || '1h',
     mailServiceUrl: process.env.URL_MAIL_SERVICE || '',
     redis: {
       host: process.env.REDIS_HOST || 'localhost',

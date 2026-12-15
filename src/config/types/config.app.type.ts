@@ -8,6 +8,10 @@ export type ConfigApp = {
   secret_jwt: string;
   secret_jwt_refresh: string;
   secret_jwt_register: string;
+  jwt_expires_in: string;
+  jwt_refresh_expires_in: string;
+  jwt_register_expires_in: string;
+  jwt_recovery_expires_in: string;
   mailServiceUrl: string;
   passPrivateKey: string;
   pathPrivateKey: string;

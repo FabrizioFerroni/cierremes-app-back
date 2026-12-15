@@ -351,6 +351,9 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
   });
 
   describe('arranque', () => {
+    // Un arranque fallido sigue creando piezas un instante: se esperan antes de cerrar.
+    afterAll(() => new Promise((ok) => setTimeout(ok, 500)));
+
     it.each(['prod', 'production'])(
       'en %s no arranca con ENCRYPTION_ENABLED=false',
       async (nodeEnv) => {

@@ -119,7 +119,11 @@ export class AuthService {
       id: token_id,
     };
 
-    const token = this.tokenService.generateJWTToken(payload, false, '24h');
+    const token = this.tokenService.generateJWTToken(
+      payload,
+      false,
+      configApp().jwt_register_expires_in,
+    );
 
     this.bodyMail.email = email;
     this.bodyMail.nombre = nombre;
@@ -147,7 +151,7 @@ export class AuthService {
       token_id,
     };
 
-    this.tokenService.saveToken(tokenData);
+    await this.tokenService.saveToken(tokenData);
 
     const newUser = {
       nombre,
@@ -263,7 +267,11 @@ export class AuthService {
       id: token_id,
     };
 
-    const token = this.tokenService.generateJWTToken(payload, false, '1h');
+    const token = this.tokenService.generateJWTToken(
+      payload,
+      false,
+      configApp().jwt_recovery_expires_in,
+    );
 
     this.bodyMail.email = email;
     this.bodyMail.nombre = user.nombre;
@@ -290,7 +298,7 @@ export class AuthService {
       token_id,
     };
 
-    const tokenSaved = this.tokenService.saveToken(tokenData);
+    const tokenSaved = await this.tokenService.saveToken(tokenData);
 
     if (!tokenSaved) {
       throw new InternalServerErrorException(

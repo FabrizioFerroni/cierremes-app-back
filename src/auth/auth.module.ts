@@ -28,7 +28,7 @@ import { CoreModule } from '@/core/core.module';
         return {
           secret: configApp().secret_jwt,
           signOptions: {
-            expiresIn: '10m',
+            expiresIn: configApp().jwt_expires_in,
           },
         };
       },

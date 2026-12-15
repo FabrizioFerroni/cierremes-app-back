@@ -19,7 +19,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         return {
           secret: configApp().secret_jwt,
           signOptions: {
-            expiresIn: '10m',
+            expiresIn: configApp().jwt_expires_in,
           },
         };
       },
