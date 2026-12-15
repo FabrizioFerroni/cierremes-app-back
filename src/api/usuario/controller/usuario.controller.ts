@@ -23,6 +23,7 @@ import { Authorize } from '@/auth/decorators/authorized.decorator';
 
 import { User } from '@/auth/decorators/user.decorator';
 import { UsuarioEntity } from '../entity/usuario.entity';
+import { Cifrado } from '@/shared/cifrado/cifrado.decorator';
 
 @Controller('usuarios')
 @ApiExcludeController()
@@ -54,6 +55,7 @@ export class UsuarioController {
   }
 
   @Put(':id')
+  @Cifrado()
   @ApiOperation({ summary: 'Editar un usuario por su id' })
   async update(
     @User() me: UsuarioEntity,

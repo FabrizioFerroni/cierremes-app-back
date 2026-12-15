@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { cifrar } from '../support/cifrado';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { crearApp, crearPersona, saldoDe } from '../support/app';
@@ -131,7 +132,10 @@ describe('Aislamiento entre usuarios (FR-12)', () => {
     await b.post('/usuarios', {}).expect(403);
     const url = `/usuarios/${a.id}`;
     await b.get(url).expect(404);
-    await b.put(url, { nombre: 'robado' }).expect(404);
+    await b
+      .put(url, {})
+      .set('X-Client-Data', cifrar({ nombre: 'robado' }))
+      .expect(404);
     await b.delete(url).expect(404);
     await b.post(url).expect(404);
     const propio = await a.get(url).expect(200);
@@ -150,7 +154,9 @@ describe('Aislamiento entre usuarios (FR-12)', () => {
       '/auth/profile',
     ];
     for (const url of urls) {
-      const res = await a.get(url).expect(200);
+      const pedido = a.get(url);
+      if (url === '/auth/profile') pedido.set('X-Client-Data', cifrar({}));
+      const res = await pedido.expect(200);
       const texto = JSON.stringify(res.body);
       expect(texto).not.toContain('hash-secreto');
       expect(texto).not.toContain('token-secreto');

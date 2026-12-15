@@ -1,10 +1,4 @@
-import {
-  MiddlewareConsumer,
-  Module,
-  NestModule,
-  RequestMethod,
-} from '@nestjs/common';
-import { DecryptCredentialsService } from './services/decrypt-credentials.service';
+import { Module } from '@nestjs/common';
 import { AuthService } from './services/auth.service';
 import { AuthInterfaceRepository } from './repository/auth.interface.repository';
 import { AuthRepository } from './repository/auth.repository';
@@ -23,7 +17,6 @@ import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TokenModule } from '@/api/token/token.module';
 import { CoreModule } from '@/core/core.module';
-import { DecriptHeaderBodyMiddleware } from './middlewares/decriptheaderbody.middleware';
 
 @Module({
   imports: [
@@ -45,7 +38,6 @@ import { DecriptHeaderBodyMiddleware } from './middlewares/decriptheaderbody.mid
   ],
   controllers: [AuthController],
   providers: [
-    DecryptCredentialsService,
     AuthService,
     {
       provide: AuthInterfaceRepository,
@@ -59,12 +51,6 @@ import { DecriptHeaderBodyMiddleware } from './middlewares/decriptheaderbody.mid
     LocalStrategy,
     JwtStrategy,
   ],
-  exports: [AuthInterfaceRepository, TransformDto, DecryptCredentialsService],
+  exports: [AuthInterfaceRepository, TransformDto],
 })
-export class AuthModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(DecriptHeaderBodyMiddleware)
-      .forRoutes({ path: 'auth/*', method: RequestMethod.POST });
-  }
-}
+export class AuthModule {}

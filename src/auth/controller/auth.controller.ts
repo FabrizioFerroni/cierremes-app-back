@@ -15,7 +15,6 @@ import {
 import { AuthService } from '../services/auth.service';
 import {
   ApiBearerAuth,
-  ApiHeader,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -35,6 +34,8 @@ import { RefreshtokenDto } from '../dto/refresh-token.dto';
 import { Authorize } from '../decorators/authorized.decorator';
 import { User } from '../decorators/user.decorator';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
+import { CifradoService } from '@/shared/cifrado/cifrado.service';
+import { Cifrado } from '@/shared/cifrado/cifrado.decorator';
 
 @Controller('auth')
 @ApiTags('Autenticación')
@@ -44,7 +45,14 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly tokenService: TokenService,
     private readonly usuarioService: UsuarioService,
+    private readonly cifradoService: CifradoService,
   ) {}
+
+  @Get('clave-publica')
+  @ApiOperation({ summary: 'Clave pública vigente para cifrar X-Client-Data' })
+  publicKey() {
+    return this.cifradoService.clavePublica();
+  }
 
   @ApiResponse({
     status: HttpStatus.OK,
@@ -71,16 +79,14 @@ export class AuthController {
     isArray: false,
     description: 'Hubo un error interno en el servidor',
   })
-  @ApiHeader({
-    name: 'basic',
-    description: 'Header para autenticación segura',
-  })
   @ApiOperation({
     summary: 'Inicie sesión como usuario con las credenciales especificadas',
   })
   @Post('iniciarsesion')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LocalGuard)
+  // Va pegado al método: así descifra antes de que LocalGuard lea el body.
+  @Cifrado()
   login(@User() user: UsuarioEntity) {
     const payload: PayloadDto = {
       email: user.email,
@@ -112,11 +118,13 @@ export class AuthController {
     summary: 'Crear un nuevo usuario en la aplicación.',
   })
   @Post('registrarse')
+  @Cifrado()
   register(@Body() data: AgregarUsuarioDto) {
     return this.authService.create(data);
   }
 
   @Post('verificar/:token')
+  @Cifrado()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
@@ -179,6 +187,7 @@ export class AuthController {
     summary: 'Pedir cambio de clave para el usuario',
   })
   @Post('olvide-clave')
+  @Cifrado()
   @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
@@ -213,6 +222,7 @@ export class AuthController {
   })
   @HttpCode(HttpStatus.OK)
   @Post('cambiar-clave/:token')
+  @Cifrado()
   changePassword(
     @Param('token') token: string,
     @Body() dto: ChangePasswordDto,
@@ -227,6 +237,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Cifrado()
   @ApiOperation({
     summary: 'Metodo para refrescar el token del usuario',
   })
@@ -261,6 +272,7 @@ export class AuthController {
   }
 
   @Get('profile')
+  @Cifrado()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,

@@ -45,12 +45,14 @@ export class CustomExceptionFilter implements ExceptionFilter {
 
       return response.status(status).json(body);
     } else {
-      this.logger.error(exception);
+      // Solo mensaje y traza: el objeto entero trae los valores de la consulta.
+      const { message: detalle, stack } = exception as Error;
+      this.logger.error(detalle, stack);
 
       return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         status_code: HttpStatus.INTERNAL_SERVER_ERROR,
         message: MessagesError.INTERNAL_EXCEPTION,
-        messageServer: entorno === 'development' ? exception : null,
+        messageServer: entorno === 'development' ? detalle : null,
         timestamp: new Date().toISOString(),
         path: request.url,
       });

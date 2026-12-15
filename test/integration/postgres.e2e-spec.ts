@@ -1,3 +1,4 @@
+import { cifrar } from '../support/cifrado';
 import { execFileSync } from 'child_process';
 import { AuthInterfaceRepository } from '@/auth/repository/auth.interface.repository';
 import { UsuarioInterfaceRepository } from '@/api/usuario/repository/usuario.interface.repository';
@@ -123,12 +124,16 @@ describe('Comportamiento que MySQL daba gratis', () => {
     expect(sesion.id).toBe(p.id);
 
     await p
-      .put(`/usuarios/${p.id}`, {
-        email: p.email,
-        old_password: clave,
-        password: 'Otra456!x',
-        confirm_password: 'Otra456!x',
-      })
+      .put(`/usuarios/${p.id}`, {})
+      .set(
+        'X-Client-Data',
+        cifrar({
+          email: p.email,
+          old_password: clave,
+          password: 'Otra456!x',
+          confirm_password: 'Otra456!x',
+        }),
+      )
       .expect(200);
 
     const tokenId = randomUUID();

@@ -14,6 +14,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { redisStore } from 'cache-manager-redis-yet';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AuthModule } from './auth/auth.module';
+import { CifradoModule } from './shared/cifrado/cifrado.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { AuthModule } from './auth/auth.module';
       ],
     }),
 
+    CifradoModule,
     CoreModule,
     ApiModule,
     DatabaseModule,

@@ -12,3 +12,7 @@ sonar.properties
 node_modules
 dist
 logs
+
+# Claves
+*.pem
+*.key

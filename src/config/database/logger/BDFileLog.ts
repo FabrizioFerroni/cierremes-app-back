@@ -51,6 +51,8 @@ export default class BDFileLogs extends AbstractLogger {
   protected writeLog(level: LogLevel, logMessage: LogMessage | LogMessage[]) {
     const messages = this.prepareLogMessages(logMessage, {
       highlightSql: false,
+      // Los valores de las consultas no van a los logs (AC-20.6).
+      appendParameterAsComment: false,
     });
 
     for (const message of messages) {

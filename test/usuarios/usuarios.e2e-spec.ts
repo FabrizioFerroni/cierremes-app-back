@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
+import { cifrar } from '../support/cifrado';
 import { crearApp, crearPersona } from '../support/app';
 
 describe('UsuarioController (e2e)', () => {
@@ -31,11 +32,18 @@ describe('UsuarioController (e2e)', () => {
   it('el usuario de otra persona responde 404', () =>
     yo.get(`/usuarios/${otro.id}`).expect(404));
 
-  it('edita el usuario propio', () =>
-    yo.put(`/usuarios/${yo.id}`, { nombre: 'Bea' }).expect(200));
+  const editar = (id: string) =>
+    yo
+      .put(`/usuarios/${id}`, {})
+      .set('X-Client-Data', cifrar({ nombre: 'Bea' }));
 
-  it('no edita el de otra persona (404)', () =>
-    yo.put(`/usuarios/${otro.id}`, { nombre: 'Bea' }).expect(404));
+  it('edita el usuario propio con los datos cifrados', () =>
+    editar(yo.id).expect(200));
+
+  it('no edita el de otra persona (404)', () => editar(otro.id).expect(404));
+
+  it('no edita con los datos en claro (400)', () =>
+    yo.put(`/usuarios/${yo.id}`, { nombre: 'Bea' }).expect(400));
 
   it('borra el usuario propio', () =>
     yo.delete(`/usuarios/${yo.id}`).expect(200));

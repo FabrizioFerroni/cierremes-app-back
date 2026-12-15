@@ -28,6 +28,7 @@ import { Authorize } from '@/auth/decorators/authorized.decorator';
 import { ErrorResponseDto } from '@/shared/utils/dtos/swagger/errorresponse.dto';
 import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
+import { CifradoAltoImpacto } from '@/shared/cifrado/cifrado.decorator';
 
 @Controller('cuentas')
 @ApiTags('Cuentas')
@@ -109,6 +110,7 @@ export class CuentaController {
   }
 
   @Post()
+  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.CREATED,
     type: CreateResponseDto,
@@ -144,6 +146,7 @@ export class CuentaController {
   }
 
   @Put(':id')
+  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
@@ -180,6 +183,7 @@ export class CuentaController {
   }
 
   @Delete(':id')
+  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,
@@ -214,6 +218,7 @@ export class CuentaController {
   }
 
   @Post(':id')
+  @CifradoAltoImpacto()
   @ApiResponse({
     status: HttpStatus.OK,
     type: OkResponseDto,

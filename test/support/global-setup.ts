@@ -1,7 +1,8 @@
 // El paquete es ESM y sus tipos no se resuelven con moduleResolution "node".
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const EmbeddedPostgres = require('embedded-postgres').default;
-import { mkdtempSync } from 'fs';
+import { generateKeyPairSync } from 'crypto';
+import { mkdtempSync, writeFileSync } from 'fs';
 import { createServer } from 'net';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -38,7 +39,29 @@ export default async function globalSetup() {
     (globalThis as any).__PG__ = pg;
   }
 
+  // Par RSA desechable para el cifrado FR-20; nunca se guarda en el repositorio.
+  const clave = 'solo-para-tests';
+  const rutaClave = join(
+    mkdtempSync(join(tmpdir(), 'cierremes-key-')),
+    'private.pem',
+  );
+  const { privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: {
+      type: 'pkcs8',
+      format: 'pem',
+      cipher: 'aes-256-cbc',
+      passphrase: clave,
+    },
+  });
+  writeFileSync(rutaClave, privateKey, { mode: 0o600 });
+
   Object.assign(process.env, {
+    PATH_PRIVATE_KEY: rutaClave,
+    PASSWORD_PRIVATE_KEY: clave,
+    // Los tests de negocio mandan el cuerpo sin cifrar; los de FR-20 lo cambian.
+    ENCRYPTION_ENABLED: 'false',
     NODE_ENV: 'test',
     DATABASE_HOST: '127.0.0.1',
     DATABASE_PORT: String(port),
