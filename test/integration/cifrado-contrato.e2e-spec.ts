@@ -1,0 +1,84 @@
+import { CifradoService } from '@/shared/cifrado/cifrado.service';
+import { BadRequestException } from '@nestjs/common';
+import { constants, createCipheriv, publicEncrypt, webcrypto } from 'crypto';
+
+const { subtle } = webcrypto;
+const b64 = (b: ArrayBuffer | Uint8Array) =>
+  Buffer.from(b as ArrayBuffer).toString('base64');
+
+/** Cifra como un navegador con WebCrypto, siguiendo FR-20. */
+async function cifrarConWebCrypto(
+  datos: object,
+  pem: string,
+  variante: 'std' | 'url',
+) {
+  const der = Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64');
+  const publica = await subtle.importKey(
+    'spki',
+    der,
+    { name: 'RSA-OAEP', hash: 'SHA-256' },
+    false,
+    ['encrypt'],
+  );
+  const aes = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+    'encrypt',
+  ]);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const cifrado = await subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    aes,
+    new TextEncoder().encode(JSON.stringify(datos)),
+  );
+  const clave = await subtle.encrypt(
+    { name: 'RSA-OAEP' },
+    publica,
+    await subtle.exportKey('raw', aes),
+  );
+  const partes = [clave, iv, cifrado];
+  return variante === 'url'
+    ? partes
+        .map((p) => Buffer.from(p as ArrayBuffer).toString('base64url'))
+        .join('.')
+    : partes.map(b64).join('.');
+}
+
+/** Lo que manda hoy el frontend (cifrate-data.ts): RSA-OAEP con SHA-1, AES-ECB y 2 partes. */
+function cifrarComoElFrontendActual(datos: object, pem: string) {
+  const palabra = 'A'.repeat(32);
+  const rsa = publicEncrypt(
+    { key: pem, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha1' },
+    Buffer.from(palabra),
+  );
+  const aes = createCipheriv('aes-256-ecb', Buffer.from(palabra), null);
+  const datosCifrados = Buffer.concat([
+    aes.update(JSON.stringify(datos), 'utf8'),
+    aes.final(),
+  ]);
+  return `${rsa.toString('base64')}.${datosCifrados.toString('base64')}`;
+}
+
+describe('Contrato de X-Client-Data (FR-20) con un cliente real', () => {
+  const servicio = () => new CifradoService();
+
+  it.each(['std', 'url'] as const)(
+    'descifra lo que arma WebCrypto (base64 %s)',
+    async (variante) => {
+      const s = servicio();
+      const cabecera = await cifrarConWebCrypto(
+        { email: 'a@b.c' },
+        s.clavePublica().clavePublica,
+        variante,
+      );
+      expect(s.descifrar(cabecera)).toEqual({ email: 'a@b.c' });
+    },
+  );
+
+  it('rechaza el formato viejo del frontend (RSA-OAEP SHA-1 + AES-ECB, 2 partes)', () => {
+    const s = servicio();
+    const cabecera = cifrarComoElFrontendActual(
+      { email: 'a@b.c' },
+      s.clavePublica().clavePublica,
+    );
+    expect(() => s.descifrar(cabecera)).toThrow(BadRequestException);
+  });
+});
