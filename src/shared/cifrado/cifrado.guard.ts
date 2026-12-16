@@ -21,7 +21,7 @@ export class CifradoGuard implements CanActivate {
     private readonly cifrado: CifradoService,
   ) {}
 
-  canActivate(context: ExecutionContext) {
+  async canActivate(context: ExecutionContext) {
     const modo = this.reflector.get<ModoCifrado>(CIFRADO, context.getHandler());
     const req = context.switchToHttp().getRequest<Request>();
     const cabecera = req.headers[CABECERA_CIFRADA.toLowerCase()] as string;
@@ -37,7 +37,7 @@ export class CifradoGuard implements CanActivate {
     if (Object.keys(req.body ?? {}).length > 0) {
       throw new BadRequestException('Solicitud no válida');
     }
-    req.body = this.cifrado.descifrar(cabecera);
+    req.body = await this.cifrado.descifrar(cabecera);
     return true;
   }
 }

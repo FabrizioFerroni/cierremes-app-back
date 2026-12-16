@@ -20,12 +20,35 @@ export const publicaDeTest = () =>
     .toString();
 
 /** Lo mismo que hace el frontend para armar X-Client-Data. */
-export function cifrar(datos: unknown, publica = publicaDeTest()) {
-  const clave = randomBytes(32);
-  const iv = randomBytes(12);
-  const aes = createCipheriv('aes-256-gcm', clave, iv);
+export function cifrar(
+  datos: unknown,
+  publica = publicaDeTest(),
+  opciones: {
+    /** Si es null, el payload no lleva ts / nonce. */
+    ts?: number | null;
+    nonce?: string | null;
+    bytesClave?: 16 | 24 | 32;
+    bytesIv?: number;
+  } = {},
+) {
+  const { ts = Date.now(), nonce = randomBytes(16).toString('hex') } = opciones;
+  const clave = randomBytes(opciones.bytesClave ?? 32);
+  const iv = randomBytes(opciones.bytesIv ?? 12);
+  const aes = createCipheriv(
+    `aes-${clave.length * 8}-gcm` as 'aes-256-gcm',
+    clave,
+    iv,
+  );
+  // Un arreglo se manda tal cual: es el caso "no es un objeto".
+  const payload = Array.isArray(datos)
+    ? datos
+    : {
+        ...(datos as object),
+        ...(ts === null ? {} : { ts }),
+        ...(nonce === null ? {} : { nonce }),
+      };
   const cifrado = Buffer.concat([
-    aes.update(JSON.stringify(datos), 'utf8'),
+    aes.update(JSON.stringify(payload), 'utf8'),
     aes.final(),
     aes.getAuthTag(),
   ]);

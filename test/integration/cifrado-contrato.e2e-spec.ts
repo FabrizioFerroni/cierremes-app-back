@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { CifradoService } from '@/shared/cifrado/cifrado.service';
 import { BadRequestException } from '@nestjs/common';
 import { constants, createCipheriv, publicEncrypt, webcrypto } from 'crypto';
@@ -27,7 +28,9 @@ async function cifrarConWebCrypto(
   const cifrado = await subtle.encrypt(
     { name: 'AES-GCM', iv },
     aes,
-    new TextEncoder().encode(JSON.stringify(datos)),
+    new TextEncoder().encode(
+      JSON.stringify({ ...datos, ts: Date.now(), nonce: randomUUID() }),
+    ),
   );
   const clave = await subtle.encrypt(
     { name: 'RSA-OAEP' },
@@ -69,17 +72,17 @@ describe('Contrato de X-Client-Data (FR-20) con un cliente real', () => {
         s.clavePublica().clavePublica,
         variante,
       );
-      expect(s.descifrar(cabecera)).toEqual({ email: 'a@b.c' });
+      expect(await s.descifrar(cabecera)).toEqual({ email: 'a@b.c' });
     },
   );
 
-  it('rechaza el formato viejo del frontend (RSA-OAEP SHA-1 + AES-ECB, 2 partes)', () => {
+  it('rechaza el formato viejo del frontend (RSA-OAEP SHA-1 + AES-ECB, 2 partes)', async () => {
     const s = servicio();
     const cabecera = cifrarComoElFrontendActual(
       { email: 'a@b.c' },
       s.clavePublica().clavePublica,
     );
-    expect(() => s.descifrar(cabecera)).toThrow(BadRequestException);
+    await expect(s.descifrar(cabecera)).rejects.toThrow(BadRequestException);
   });
 });
 
