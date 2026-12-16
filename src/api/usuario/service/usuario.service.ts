@@ -24,6 +24,8 @@ import { TipoCuenta } from '@/api/cuentas/utils/cuentas.enum';
 import { UsuarioMensaje } from '../messages/usuario.message';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
+import { registrarDato } from '@/shared/registro/eventos-datos';
+
 @Injectable()
 export class UsuarioService {
   private readonly logger = new Logger(UsuarioService.name, {
@@ -175,6 +177,7 @@ export class UsuarioService {
       return UserMessagesError.USER_ERROR;
     }
 
+    registrarDato('usuario_actualizado', id, id);
     return UserMessagesError.USER_UPDATED;
   }
 
@@ -189,6 +192,7 @@ export class UsuarioService {
       throw new BadRequestException('No se pudo borrar el usuario');
     }
 
+    registrarDato('usuario_borrado', id, id);
     return 'Usuario eliminado con éxito';
   }
 
@@ -203,6 +207,7 @@ export class UsuarioService {
       throw new BadRequestException('No se pudo restaurar el usuario');
     }
 
+    registrarDato('usuario_restaurado', id, id);
     return 'Usuario restaurado con éxito';
   }
 

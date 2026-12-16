@@ -29,3 +29,9 @@ export const peticionesActivas = () => nivelLogs() === 'todo';
 
 /** El id de usuario es un dato personal: solo fuera de producción. */
 export const incluirUsuario = () => !esProduccion();
+
+/**
+ * Eventos de datos (altas, bajas, listados, caché) y peticiones: solo con
+ * "todo", que en producción no existe. Los rechazos y la auth usan "auth".
+ */
+export const datosActivos = () => nivelLogs() === 'todo';

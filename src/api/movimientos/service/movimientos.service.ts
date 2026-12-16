@@ -26,6 +26,7 @@ import {
   UnidadDeTrabajoMovimientos,
 } from '../repository/movimientos.unit-of-work';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
+import { registrarDato } from '@/shared/registro/eventos-datos';
 
 @Injectable()
 export class MovimientosService {
@@ -56,7 +57,7 @@ export class MovimientosService {
 
     await this.usuarioServicio.findOne(usuario_id);
 
-    return this.cache.leer(
+    const listado = await this.cache.leer(
       'movimientos',
       usuario_id,
       `lista:${page}:${limit}`,
@@ -78,6 +79,8 @@ export class MovimientosService {
         return { movimientos, meta };
       },
     );
+    registrarDato('movimiento_listado', usuario_id);
+    return listado;
   }
 
   async getById(id: string, usuario_id: string) {
@@ -102,12 +105,14 @@ export class MovimientosService {
       cuentaId: cuenta_id,
     };
 
+    let nuevo: string;
     await this.unidadDeTrabajo.ejecutar(async (tx) => {
       await this.validar(tx, datos, usuario_id);
-      await tx.crear(usuario_id, datos);
+      nuevo = await tx.crear(usuario_id, datos);
     });
 
     await this.invalidarCache(usuario_id);
+    registrarDato('movimiento_creado', usuario_id, nuevo);
     return MovimientoMensaje.MOVEMENT_OK;
   }
 
@@ -135,6 +140,7 @@ export class MovimientosService {
     });
 
     await this.invalidarCache(usuario_id);
+    registrarDato('movimiento_actualizado', usuario_id, id);
     return MovimientoMensaje.MOVEMENT_UPDATED;
   }
 
@@ -150,6 +156,7 @@ export class MovimientosService {
     });
 
     await this.invalidarCache(usuario_id);
+    registrarDato('movimiento_borrado', usuario_id, id);
     return MovimientoMensaje.MOVEMENT_DELETED;
   }
 
@@ -173,6 +180,7 @@ export class MovimientosService {
     });
 
     await this.invalidarCache(usuario_id);
+    registrarDato('movimiento_restaurado', usuario_id, id);
     return MovimientoMensaje.MOVEMENT_RESTORED;
   }
 

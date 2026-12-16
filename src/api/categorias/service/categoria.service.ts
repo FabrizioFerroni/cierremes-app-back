@@ -22,6 +22,7 @@ import { AgregarCategoriaDto } from '../dto/create.categoria';
 import { plainToInstance } from 'class-transformer';
 import { EditarCategoriaDto } from '../dto/update.categoria';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
+import { registrarDato } from '@/shared/registro/eventos-datos';
 
 @Injectable()
 export class CategoriaService {
@@ -64,8 +65,8 @@ export class CategoriaService {
 
     const meta = this.paginationService.createMeta(limit, page, count);
 
-    const response = { categorias, meta };
-    return response;
+    registrarDato('categoria_listada', usuario_id);
+    return { categorias, meta };
   }
 
   async getById(id: string, usuario_id: string) {
@@ -104,6 +105,7 @@ export class CategoriaService {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_SAVED);
     }
     await this.cache.invalidar(usuario_id, 'movimientos');
+    registrarDato('categoria_creada', usuario_id, accountSaved.id);
     return CategoriaMensaje.CATEGORY_OK;
   }
 
@@ -156,6 +158,7 @@ export class CategoriaService {
       return CategoriaErrorMensaje.CATEGORY_NOT_SAVED;
     }
     await this.cache.invalidar(usuario_id, 'movimientos');
+    registrarDato('categoria_actualizada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_UPDATED;
   }
 
@@ -174,6 +177,7 @@ export class CategoriaService {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_DELETED);
     }
     await this.cache.invalidar(usuario_id, 'movimientos');
+    registrarDato('categoria_borrada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_DELETED;
   }
 
@@ -195,6 +199,7 @@ export class CategoriaService {
       );
     }
     await this.cache.invalidar(usuario_id, 'movimientos');
+    registrarDato('categoria_restaurada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_RESTORED;
   }
 

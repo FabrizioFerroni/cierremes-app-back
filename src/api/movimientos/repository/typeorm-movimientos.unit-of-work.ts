@@ -60,10 +60,11 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
   }
 
   async crear(usuarioId: string, datos: DatosMovimiento) {
-    await this.manager.save(MovimientoEntity, {
+    const { id } = await this.manager.save(MovimientoEntity, {
       ...this.aColumnas(datos),
       usuario: { id: usuarioId },
     });
+    return id;
   }
 
   async actualizar(id: string, datos: DatosMovimiento) {

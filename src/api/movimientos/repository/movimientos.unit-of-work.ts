@@ -34,7 +34,7 @@ export abstract class TransaccionMovimientos {
     usuarioId: string,
     incluirBorradas: boolean,
   ): Promise<Tipos | null>;
-  abstract crear(usuarioId: string, datos: DatosMovimiento): Promise<void>;
+  abstract crear(usuarioId: string, datos: DatosMovimiento): Promise<string>;
   abstract actualizar(id: string, datos: DatosMovimiento): Promise<void>;
   abstract borrar(id: string): Promise<void>;
   abstract restaurar(id: string): Promise<void>;

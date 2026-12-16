@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Cache } from 'cache-manager';
 import { instanceToPlain } from 'class-transformer';
 import { randomUUID } from 'crypto';
+import { registrarCache } from '../registro/eventos-datos';
 import { TTL_CACHE_MS } from './redis.store';
 
 export type GrupoCache = 'cuentas' | 'movimientos';
@@ -41,7 +42,11 @@ export class CacheLecturaService implements OnModuleDestroy {
         }
         clave = `${indice}:${version}:${detalle}`;
         const guardado = await this.limitar(this.cache.get<T>(clave));
-        if (guardado) return guardado;
+        if (guardado) {
+          registrarCache('cache_acierto', grupo, usuarioId);
+          return guardado;
+        }
+        registrarCache('cache_fallo', grupo, usuarioId);
       } catch (error) {
         this.pausar(error);
         clave = undefined;
@@ -67,6 +72,7 @@ export class CacheLecturaService implements OnModuleDestroy {
     for (const grupo of grupos) {
       try {
         await this.limitar(this.cache.del(`${grupo}:${usuarioId}`));
+        registrarCache('cache_invalidado', grupo, usuarioId);
       } catch (error) {
         this.pausar(error);
       }

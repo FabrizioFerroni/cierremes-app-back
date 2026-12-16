@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ApiRoutes } from '@utils/index';
+import { registrarRechazo } from '../registro/eventos-datos';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
 
 @Catch()
@@ -28,6 +29,19 @@ export class CustomExceptionFilter implements ExceptionFilter {
         status === HttpStatus.NOT_FOUND
       ) {
         return response.redirect('/');
+      }
+
+      const resp_ = resp as { message?: unknown };
+      const usuario = request.user?.id;
+      if (status === HttpStatus.BAD_REQUEST && Array.isArray(resp_?.message)) {
+        registrarRechazo('validacion', usuario);
+      } else if (
+        status === HttpStatus.UNAUTHORIZED ||
+        status === HttpStatus.FORBIDDEN
+      ) {
+        registrarRechazo('permiso', usuario);
+      } else if (status === HttpStatus.NOT_FOUND) {
+        registrarRechazo('no_encontrado', usuario);
       }
 
       const message =

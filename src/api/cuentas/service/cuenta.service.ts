@@ -22,6 +22,7 @@ import { PaginationService } from '@/core/services/pagination.service';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
 import { OnEvent } from '@nestjs/event-emitter';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
+import { registrarDato } from '@/shared/registro/eventos-datos';
 
 /** De un número de cuenta solo se guardan los últimos 4 dígitos (FR-01). */
 const ultimosCuatro = (numero?: string) =>
@@ -50,7 +51,7 @@ export class CuentaService {
 
     const usuario = await this.usuarioServicio.findOne(usuario_id);
 
-    return this.cache.leer(
+    const listado = await this.cache.leer(
       'cuentas',
       usuario_id,
       `lista:${page}:${limit}`,
@@ -72,6 +73,8 @@ export class CuentaService {
         return { cuentas, meta };
       },
     );
+    registrarDato('cuenta_listada', usuario_id);
+    return listado;
   }
 
   async getById(id: string, usuario_id: string) {
@@ -133,6 +136,7 @@ export class CuentaService {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_SAVED);
     }
     await this.invalidarCache(usuario_id);
+    registrarDato('cuenta_creada', usuario_id, accountSaved.id);
     return CuentaMensaje.ACCOUNT_OK;
   }
 
@@ -178,6 +182,7 @@ export class CuentaService {
       return CuentaErrorMensaje.ACCOUNT_NOT_SAVED;
     }
     await this.invalidarCache(dto.usuario_id);
+    registrarDato('cuenta_actualizada', dto.usuario_id, id);
     return CuentaMensaje.ACCOUNT_UPDATED;
   }
 
@@ -193,6 +198,7 @@ export class CuentaService {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_DELETED);
     }
     await this.invalidarCache(usuario_id);
+    registrarDato('cuenta_borrada', usuario_id, id);
     return CuentaMensaje.ACCOUNT_DELETED;
   }
 
@@ -212,6 +218,7 @@ export class CuentaService {
       throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_NOT_RESTORED);
     }
     await this.invalidarCache(usuario_id);
+    registrarDato('cuenta_restaurada', usuario_id, id);
     return CuentaMensaje.ACCOUNT_RESTORED;
   }
 

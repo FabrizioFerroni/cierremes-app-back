@@ -1,0 +1,62 @@
+import { Logger } from '@nestjs/common';
+import { datosActivos, incluirUsuario, nivelLogs } from './nivel-logs';
+
+type Altas = 'creado' | 'actualizado' | 'borrado' | 'restaurado' | 'listado';
+type AltasF = 'creada' | 'actualizada' | 'borrada' | 'restaurada' | 'listada';
+
+export type EventoDato =
+  | `movimiento_${Altas}`
+  | `${'cuenta' | 'categoria'}_${AltasF}`
+  | `usuario_${Exclude<Altas, 'creado' | 'listado'>}`;
+
+export type EventoCache = 'cache_acierto' | 'cache_fallo' | 'cache_invalidado';
+
+export type MotivoRechazo = 'validacion' | 'permiso' | 'no_encontrado';
+
+const loggers = {
+  Datos: new Logger('Datos'),
+  Cache: new Logger('Cache'),
+  Rechazo: new Logger('Rechazo'),
+};
+
+const conUsuario = (usuario?: string) =>
+  usuario && incluirUsuario() ? [`usuario=${usuario}`] : [];
+
+/**
+ * Alta, cambio, baja o listado de una entidad. Solo ids: los tipos no dejan
+ * pasar montos, conceptos ni descripciones (datos financieros fuera del log).
+ */
+export function registrarDato(
+  evento: EventoDato,
+  usuario: string,
+  entidad?: string,
+) {
+  if (!datosActivos()) return;
+  loggers.Datos.log(
+    [
+      `evento=${evento}`,
+      ...conUsuario(usuario),
+      ...(entidad ? [`entidad=${entidad}`] : []),
+    ].join(' '),
+  );
+}
+
+/** Acierto, fallo o invalidación de la caché de un grupo. Nunca el contenido. */
+export function registrarCache(
+  evento: EventoCache,
+  modulo: 'cuentas' | 'movimientos',
+  usuario: string,
+) {
+  if (!datosActivos()) return;
+  loggers.Cache.log(
+    [`evento=${evento}`, `modulo=${modulo}`, ...conUsuario(usuario)].join(' '),
+  );
+}
+
+/** Rechazo con motivo genérico; también en producción, sin id de usuario. */
+export function registrarRechazo(motivo: MotivoRechazo, usuario?: string) {
+  if (nivelLogs() === 'off') return;
+  loggers.Rechazo.warn(
+    ['evento=rechazo', `motivo=${motivo}`, ...conUsuario(usuario)].join(' '),
+  );
+}
