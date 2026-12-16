@@ -82,3 +82,44 @@ describe('Contrato de X-Client-Data (FR-20) con un cliente real', () => {
     expect(() => s.descifrar(cabecera)).toThrow(BadRequestException);
   });
 });
+
+describe('X-Client-Data por HTTP: el payload viaja en la cabecera y llega como body', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { crearApp, crearPersona } = require('../support/app');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { cifrar } = require('../support/cifrado');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const bcrypt = require('bcrypt');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const request = require('supertest');
+  let app: any;
+  let email: string;
+  const CLAVE = 'Clave-De-Prueba-1234';
+
+  beforeAll(async () => {
+    const creada = await crearApp();
+    app = creada.app;
+    const p = await crearPersona(app, creada.db);
+    email = p.email;
+    await creada.db
+      .getRepository('UsuarioEntity')
+      .update(p.id, { password: await bcrypt.hash(CLAVE, 10) });
+  });
+  afterAll(() => app.close());
+
+  const entrar = (nombre: string, valor: string) =>
+    request(app.getHttpServer()).post('/auth/iniciarsesion').set(nombre, valor);
+
+  it.each(['X-Client-Data', 'x-client-data'])(
+    'login con la cabecera %s: llega el body descifrado',
+    async (nombre) => {
+      await entrar(nombre, cifrar({ email, password: CLAVE })).expect(200);
+    },
+  );
+
+  it('con otro nombre de cabecera (basic, X-Client-Dato) responde 400', async () => {
+    const valor = cifrar({ email, password: CLAVE });
+    await entrar('basic', valor).expect(400);
+    await entrar('X-Client-Dato', valor).expect(400);
+  });
+});
