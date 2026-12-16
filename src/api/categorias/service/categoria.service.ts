@@ -52,35 +52,45 @@ export class CategoriaService {
 
     const usuario = await this.usuarioServicio.findOne(usuario_id);
 
-    const [data, count] = await this.categoriaRepository.obtenerTodos(
-      usuario,
-      skip,
-      take,
+    const listado = await this.cache.leer(
+      'categorias',
+      usuario_id,
+      `lista:${page}:${limit}`,
+      async () => {
+        const [data, count] = await this.categoriaRepository.obtenerTodos(
+          usuario,
+          skip,
+          take,
+        );
+
+        const categorias: CategoriaEntity[] = this.transform.transformDtoArray(
+          data,
+          ResponseCategoriaDto,
+        );
+
+        const meta = this.paginationService.createMeta(limit, page, count);
+
+        return { categorias, meta };
+      },
     );
-
-    const categorias: CategoriaEntity[] = this.transform.transformDtoArray(
-      data,
-      ResponseCategoriaDto,
-    );
-
-    const meta = this.paginationService.createMeta(limit, page, count);
-
     registrarDato('categoria_listada', usuario_id);
-    return { categorias, meta };
+    return listado;
   }
 
   async getById(id: string, usuario_id: string) {
-    const categoria = await this.categoriaRepository.obtenerPorIdYUsuarioId(
-      id,
-      usuario_id,
-    );
+    return this.cache.leer('categorias', usuario_id, `id:${id}`, async () => {
+      const categoria = await this.categoriaRepository.obtenerPorIdYUsuarioId(
+        id,
+        usuario_id,
+      );
 
-    if (!categoria) {
-      this.logger.warn(CategoriaErrorMensaje.CATEGORY_NOT_FOUND_LOG);
-      throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
-    }
+      if (!categoria) {
+        this.logger.warn(CategoriaErrorMensaje.CATEGORY_NOT_FOUND_LOG);
+        throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
+      }
 
-    return this.transform.transformDtoObject(categoria, ResponseCategoriaDto);
+      return this.transform.transformDtoObject(categoria, ResponseCategoriaDto);
+    });
   }
 
   async create(dto: AgregarCategoriaDto, usuario_id?: string) {
@@ -104,7 +114,7 @@ export class CategoriaService {
     if (!accountSaved) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_SAVED);
     }
-    await this.cache.invalidar(usuario_id, 'movimientos');
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato('categoria_creada', usuario_id, accountSaved.id);
     return CategoriaMensaje.CATEGORY_OK;
   }
@@ -157,7 +167,7 @@ export class CategoriaService {
     if (!cuentaUpdated) {
       return CategoriaErrorMensaje.CATEGORY_NOT_SAVED;
     }
-    await this.cache.invalidar(usuario_id, 'movimientos');
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato('categoria_actualizada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_UPDATED;
   }
@@ -176,7 +186,7 @@ export class CategoriaService {
     if (!deleted.affected) {
       throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_NOT_DELETED);
     }
-    await this.cache.invalidar(usuario_id, 'movimientos');
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato('categoria_borrada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_DELETED;
   }
@@ -198,7 +208,7 @@ export class CategoriaService {
         CategoriaErrorMensaje.CATEGORY_NOT_RESTORED,
       );
     }
-    await this.cache.invalidar(usuario_id, 'movimientos');
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato('categoria_restaurada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_RESTORED;
   }

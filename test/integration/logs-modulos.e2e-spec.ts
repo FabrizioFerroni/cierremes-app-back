@@ -266,6 +266,7 @@ describe('Logs de todos los módulos', () => {
         .post('/categorias', { nombre: 'Otra', tipo: 'Egreso' })
         .expect(201);
       expect(de('Cache')).toEqual([
+        `evento=cache_invalidado modulo=categorias usuario=${a.id}`,
         `evento=cache_invalidado modulo=movimientos usuario=${a.id}`,
       ]);
     });

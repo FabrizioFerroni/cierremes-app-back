@@ -9,7 +9,9 @@ export type EventoDato =
   | `${'cuenta' | 'categoria'}_${AltasF}`
   | `usuario_${Exclude<Altas, 'creado' | 'listado'>}`;
 
-export type EventoCache = 'cache_acierto' | 'cache_fallo' | 'cache_invalidado';
+/** `cache_omitida`: Redis no respondió y se leyó de PostgreSQL (o no se pudo invalidar). */
+export type EventoCache =
+  'cache_acierto' | 'cache_fallo' | 'cache_invalidado' | 'cache_omitida';
 
 export type MotivoRechazo = 'validacion' | 'permiso' | 'no_encontrado';
 
@@ -44,7 +46,7 @@ export function registrarDato(
 /** Acierto, fallo o invalidación de la caché de un grupo. Nunca el contenido. */
 export function registrarCache(
   evento: EventoCache,
-  modulo: 'cuentas' | 'movimientos',
+  modulo: 'cuentas' | 'movimientos' | 'categorias',
   usuario: string,
 ) {
   if (!datosActivos()) return;

@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 import { registrarCache } from '../registro/eventos-datos';
 import { TTL_CACHE_MS } from './redis.store';
 
-export type GrupoCache = 'cuentas' | 'movimientos';
+export type GrupoCache = 'cuentas' | 'movimientos' | 'categorias';
 
 const ESPERA_MAXIMA_MS = 300;
 const PAUSA_TRAS_FALLO_MS = 5000;
@@ -33,7 +33,9 @@ export class CacheLecturaService implements OnModuleDestroy {
     const indice = `${grupo}:${usuarioId}`;
     let clave: string;
 
-    if (Date.now() >= this.pausadaHasta) {
+    if (Date.now() < this.pausadaHasta) {
+      registrarCache('cache_omitida', grupo, usuarioId);
+    } else {
       try {
         let version = await this.limitar(this.cache.get<string>(indice));
         if (!version) {
@@ -49,6 +51,7 @@ export class CacheLecturaService implements OnModuleDestroy {
         registrarCache('cache_fallo', grupo, usuarioId);
       } catch (error) {
         this.pausar(error);
+        registrarCache('cache_omitida', grupo, usuarioId);
         clave = undefined;
       }
     }
@@ -75,6 +78,7 @@ export class CacheLecturaService implements OnModuleDestroy {
         registrarCache('cache_invalidado', grupo, usuarioId);
       } catch (error) {
         this.pausar(error);
+        registrarCache('cache_omitida', grupo, usuarioId);
       }
     }
   }
