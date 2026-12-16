@@ -16,6 +16,7 @@ export abstract class CuentaInterfaceRepository extends BaseAbstractRepository<C
     usuario: UsuarioEntity,
     skip?: number,
     take?: number,
+    q?: string,
   ): Promise<[CuentaEntity[], number]>;
   abstract obtenerPorId(id: string): Promise<CuentaEntity>;
   abstract obtenerPorIdYUsuarioId(

@@ -23,4 +23,17 @@ export class PaginationService {
       hasPreviousPage,
     };
   }
+
+  /** Igual que `createMeta`, pero siempre devuelve meta (sin resultados o página pasada). */
+  createMetaTotal(limit: number, page: number, count: number): PaginationMeta {
+    const totalPages = Math.ceil(count / limit);
+    return {
+      itemsPerPage: limit,
+      totalItems: count,
+      currentPage: page,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
+    };
+  }
 }

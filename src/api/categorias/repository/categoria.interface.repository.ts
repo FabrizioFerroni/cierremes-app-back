@@ -12,6 +12,7 @@ export abstract class CategoriaInterfaceRepository extends BaseAbstractRepositor
     usuario: UsuarioEntity,
     skip?: number,
     take?: number,
+    q?: string,
   ): Promise<[CategoriaEntity[], number]>;
   abstract obtenerPorId(id: string): Promise<CategoriaEntity>;
   abstract obtenerPorIdYUsuarioId(

@@ -17,7 +17,7 @@ import { AgregarCuentaDto } from '../dto/create.cuenta.dto';
 import { plainToInstance } from 'class-transformer';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
 import { EditarCuentaDto } from '../dto/update.cuenta.dto';
-import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
+import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
 import { PaginationService } from '@/core/services/pagination.service';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -43,24 +43,26 @@ export class CuentaService {
     private readonly cache: CacheLecturaService,
   ) {}
 
-  async findAllByUser(usuario_id: string, param: PaginationDto) {
+  async findAllByUser(usuario_id: string, param: BusquedaPaginadaDto) {
     const { page, limit } = param;
+    const q = param.q ?? '';
 
     const take = limit ?? DefaultPageSize.ACCOUNT;
-    const skip = this.paginationService.calculateOffset(limit, page);
+    const skip = this.paginationService.calculateOffset(take, page);
 
     const usuario = await this.usuarioServicio.findOne(usuario_id);
 
     const listado = await this.cache.leer(
       'cuentas',
       usuario_id,
-      `lista:${page}:${limit}`,
+      `lista:${page}:${take}:${q.toLowerCase()}`,
       async () => {
         const [data, count] =
           await this.cuentaRepository.obtenerTodosPorUsuario(
             usuario,
             skip,
             take,
+            q,
           );
 
         const cuentas: CuentaEntity[] = this.transform.transformDtoArray(
@@ -68,7 +70,7 @@ export class CuentaService {
           ResponseCuentaDto,
         );
 
-        const meta = this.paginationService.createMeta(limit, page, count);
+        const meta = this.paginationService.createMetaTotal(take, page, count);
 
         return { cuentas, meta };
       },

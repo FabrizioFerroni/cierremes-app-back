@@ -4,6 +4,7 @@ import { CuentaEntity } from '../entity/cuenta.entity';
 import { CuentaInterfaceRepository } from './cuenta.interface.repository';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { Not, Repository, UpdateResult } from 'typeorm';
+import { patronParcial } from '@/shared/utils/patron-busqueda';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';
 import { ResponseCuentaDto } from '../dto/response/response.cuenta.dto';
@@ -57,16 +58,22 @@ export class CuentaRepository
     usuario: UsuarioEntity,
     skip?: number,
     take?: number,
+    q?: string,
   ): Promise<[CuentaEntity[], number]> {
-    const options = {
-      skip: skip,
-      take: take,
-      where: {
-        usuario: { id: usuario.id },
-      },
-    };
-
-    return await this.findAndCount(options);
+    const consulta = this.repository
+      .createQueryBuilder('e')
+      .where('e.usuario_id = :usuarioId', { usuarioId: usuario.id });
+    if (q) {
+      consulta.andWhere(`e.nombre ILIKE :patron ESCAPE '\\'`, {
+        patron: patronParcial(q),
+      });
+    }
+    return await consulta
+      .orderBy('lower(e.nombre)', 'ASC')
+      .addOrderBy('e.id', 'ASC')
+      .offset(skip)
+      .limit(take)
+      .getManyAndCount();
   }
 
   async obtenerPorId(id: string): Promise<CuentaEntity> {

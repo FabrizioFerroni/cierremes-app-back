@@ -21,7 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { AgregarCuentaDto } from '../dto/create.cuenta.dto';
 import { EditarCuentaDto } from '../dto/update.cuenta.dto';
-import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
+import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { User } from '@/auth/decorators/user.decorator';
 import { Authorize } from '@/auth/decorators/authorized.decorator';
@@ -67,9 +67,10 @@ export class CuentaController {
   })
   @ApiQuery({ name: 'page', type: 'number', required: false })
   @ApiQuery({ name: 'limit', type: 'number', required: false })
+  @ApiQuery({ name: 'q', type: 'string', required: false })
   findAllByUser(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Query() param: PaginationDto,
+    @Query() param: BusquedaPaginadaDto,
   ) {
     return this.cuentaService.findAllByUser(usuario_id, param);
   }

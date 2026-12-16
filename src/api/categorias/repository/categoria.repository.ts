@@ -7,6 +7,7 @@ import { CategoriaEntity } from '../entity/categoria.entyty';
 import { Logger } from '@nestjs/common';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { Not, Repository, UpdateResult } from 'typeorm';
+import { patronParcial } from '@/shared/utils/patron-busqueda';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 
 export class CategoriaRepository
@@ -28,16 +29,22 @@ export class CategoriaRepository
     usuario: UsuarioEntity,
     skip?: number,
     take?: number,
+    q?: string,
   ): Promise<[CategoriaEntity[], number]> {
-    const options = {
-      skip: skip,
-      take: take,
-      where: {
-        usuario: { id: usuario.id },
-      },
-    };
-
-    return await this.findAndCount(options);
+    const consulta = this.repository
+      .createQueryBuilder('e')
+      .where('e.usuario_id = :usuarioId', { usuarioId: usuario.id });
+    if (q) {
+      consulta.andWhere(`e.nombre ILIKE :patron ESCAPE '\\'`, {
+        patron: patronParcial(q),
+      });
+    }
+    return await consulta
+      .orderBy('lower(e.nombre)', 'ASC')
+      .addOrderBy('e.id', 'ASC')
+      .offset(skip)
+      .limit(take)
+      .getManyAndCount();
   }
 
   async obtenerPorId(id: string): Promise<CategoriaEntity> {

@@ -12,7 +12,7 @@ import { CategoriaEntity } from '../entity/categoria.entyty';
 import { ResponseCategoriaDto } from '../dto/response/response.categoria.dto';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
 import { PaginationService } from '@/core/services/pagination.service';
-import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
+import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
 import {
   CategoriaErrorMensaje,
@@ -44,23 +44,25 @@ export class CategoriaService {
     private readonly cache: CacheLecturaService,
   ) {}
 
-  async findAll(usuario_id: string, param: PaginationDto) {
+  async findAll(usuario_id: string, param: BusquedaPaginadaDto) {
     const { page, limit } = param;
+    const q = param.q ?? '';
 
     const take = limit ?? DefaultPageSize.CATEGORY;
-    const skip = this.paginationService.calculateOffset(limit, page);
+    const skip = this.paginationService.calculateOffset(take, page);
 
     const usuario = await this.usuarioServicio.findOne(usuario_id);
 
     const listado = await this.cache.leer(
       'categorias',
       usuario_id,
-      `lista:${page}:${limit}`,
+      `lista:${page}:${take}:${q.toLowerCase()}`,
       async () => {
         const [data, count] = await this.categoriaRepository.obtenerTodos(
           usuario,
           skip,
           take,
+          q,
         );
 
         const categorias: CategoriaEntity[] = this.transform.transformDtoArray(
@@ -68,7 +70,7 @@ export class CategoriaService {
           ResponseCategoriaDto,
         );
 
-        const meta = this.paginationService.createMeta(limit, page, count);
+        const meta = this.paginationService.createMetaTotal(take, page, count);
 
         return { categorias, meta };
       },

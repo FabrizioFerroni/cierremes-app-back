@@ -19,7 +19,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CategoriaService } from '../service/categoria.service';
-import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
+import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
 import { AgregarCategoriaDto } from '../dto/create.categoria';
 import { EditarCategoriaDto } from '../dto/update.categoria';
 import { Authorize } from '@/auth/decorators/authorized.decorator';
@@ -79,7 +79,7 @@ export class CategoriaController {
   })
   findAll(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Query() param: PaginationDto,
+    @Query() param: BusquedaPaginadaDto,
   ) {
     return this.categoriaService.findAll(usuario_id, param);
   }
