@@ -38,6 +38,7 @@ import { VerifyDto } from '../dto/verify.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { RefreshtokenDto } from '../dto/refresh-token.dto';
+import { registrarEvento } from '@/shared/registro/eventos-auth';
 
 @Injectable()
 export class AuthService {
@@ -71,6 +72,10 @@ export class AuthService {
       await this.saveUser(id, false);
 
       this.handleSuccessfulLogin(email);
+      registrarEvento({
+        evento: 'login_fallido',
+        motivo: 'usuario_bloqueado',
+      });
       throw new BadRequestException(AuthMessagesError.USER_BLOCKED);
     }
   }
@@ -84,6 +89,10 @@ export class AuthService {
     const user = await this.authRepository.obtenerPorEmail(dto.email);
 
     if (!user || !user.active) {
+      registrarEvento({
+        evento: 'login_fallido',
+        motivo: user ? 'usuario_inactivo' : 'credenciales_invalidas',
+      });
       throw new NotFoundException(
         !user
           ? AuthMessagesError.USER_NOT_FOUND
@@ -95,12 +104,17 @@ export class AuthService {
 
     if (!passwordIsValid) {
       await this.handleFailedLogin(dto.email, user.id);
+      registrarEvento({
+        evento: 'login_fallido',
+        motivo: 'credenciales_invalidas',
+      });
       throw new BadRequestException(
         AuthMessagesError.PASSWORD_OR_EMAIL_INVALID,
       );
     }
 
     await this.handleSuccessfulLogin(dto.email);
+    registrarEvento({ evento: 'login_ok', usuario: user.id });
 
     return this.transform.transformDtoObject(user, AuthResponseDto);
   }
@@ -177,6 +191,8 @@ export class AuthService {
       await this.usuarioService.remove(userNew.id);
       throw new InternalServerErrorException(UserMessagesError.USER_ERROR);
     }
+
+    registrarEvento({ evento: 'registro_ok' });
 
     return UsuarioMensaje.USER_OK;
   }
@@ -387,12 +403,21 @@ export class AuthService {
   // TODO: Falta el metodo para refrescar el token.
 
   async refresh({ token }: RefreshtokenDto) {
-    const tokenOld = this.tokenService.verifyTokenCatch(
-      token,
-      configApp().secret_jwt_refresh,
-    );
+    let tokenOld: Record<string, string>;
+    try {
+      tokenOld = this.tokenService.verifyTokenCatch(
+        token,
+        configApp().secret_jwt_refresh,
+      );
+    } catch (error) {
+      registrarEvento({ evento: 'refresco_fallido' });
+      throw error;
+    }
 
-    if (!tokenOld) throw new UnauthorizedException('Token invalido');
+    if (!tokenOld) {
+      registrarEvento({ evento: 'refresco_fallido' });
+      throw new UnauthorizedException('Token invalido');
+    }
 
     const payload: PayloadDto = {
       email: tokenOld.email,
@@ -400,6 +425,7 @@ export class AuthService {
     };
 
     const newToken = this.tokenService.refreshJWTToken(payload);
+    registrarEvento({ evento: 'refresco_ok' });
 
     return newToken;
   }

@@ -18,6 +18,14 @@ import {
 } from 'crypto';
 import { readFileSync } from 'fs';
 import { configApp } from '@/config/app/config.app';
+import { MotivoCifrado, registrarEvento } from '@/shared/registro/eventos-auth';
+
+/** Error interno: solo lleva el motivo genérico para el log, nunca contenido. */
+class Rechazo extends Error {
+  constructor(readonly motivo: MotivoCifrado) {
+    super(motivo);
+  }
+}
 
 const PRODUCCION = ['prod', 'production'];
 const DESARROLLO = ['dev', 'development', 'test'];
@@ -95,63 +103,77 @@ export class CifradoService {
     try {
       const { ts, nonce, ...datos } = this.abrir(cabecera);
       const ahora = Date.now();
-      if (
-        typeof ts !== 'number' ||
-        !Number.isInteger(ts) ||
-        ts < ahora - VENTANA_MS ||
-        ts > ahora + ADELANTO_TOLERADO_MS
-      ) {
-        throw new Error();
+      if (typeof ts !== 'number' || !Number.isInteger(ts)) {
+        throw new Rechazo('formato');
+      }
+      if (ts < ahora - VENTANA_MS || ts > ahora + ADELANTO_TOLERADO_MS) {
+        throw new Rechazo('ts_vencido');
       }
       if (
         typeof nonce !== 'string' ||
         nonce.length < NONCE_MIN ||
         nonce.length > NONCE_MAX
       ) {
-        throw new Error();
+        throw new Rechazo('formato');
       }
-      if (!(await this.registrarNonce(nonce))) throw new Error();
+      if (!(await this.registrarNonce(nonce))) {
+        throw new Rechazo('nonce_repetido');
+      }
       return datos;
-    } catch {
-      // Mismo mensaje para todo: no se revela qué falló.
-      throw new BadRequestException('Solicitud no válida');
+    } catch (error) {
+      this.rechazar(error instanceof Rechazo ? error.motivo : 'formato');
     }
+  }
+
+  /** Mismo mensaje para todo: no se revela qué falló. Solo el log sabe el motivo. */
+  rechazar(motivo: MotivoCifrado): never {
+    registrarEvento({ evento: 'cifrado_rechazado', motivo });
+    throw new BadRequestException('Solicitud no válida');
   }
 
   private abrir(cabecera: string): Record<string, unknown> {
     const partes = cabecera.split('.');
-    if (partes.length !== 3) throw new Error();
+    if (partes.length !== 3) throw new Rechazo('formato');
     const [claveCifrada, iv, datos] = partes.map((parte) =>
       Buffer.from(parte, 'base64'),
     );
     if (iv.length !== LARGO_IV || datos.length <= LARGO_ETIQUETA) {
-      throw new Error();
+      throw new Rechazo('formato');
     }
 
-    const clave = privateDecrypt(
-      {
-        key: this.privada,
-        padding: constants.RSA_PKCS1_OAEP_PADDING,
-        oaepHash: 'sha256',
-      },
-      claveCifrada,
-    );
-    if (clave.length !== LARGO_CLAVE_AES) throw new Error();
+    let clave: Buffer;
+    try {
+      clave = privateDecrypt(
+        {
+          key: this.privada,
+          padding: constants.RSA_PKCS1_OAEP_PADDING,
+          oaepHash: 'sha256',
+        },
+        claveCifrada,
+      );
+    } catch {
+      throw new Rechazo('clave_no_valida');
+    }
+    if (clave.length !== LARGO_CLAVE_AES) throw new Rechazo('clave_no_valida');
 
     const aes = createDecipheriv('aes-256-gcm', clave, iv, {
       authTagLength: LARGO_ETIQUETA,
     });
     aes.setAuthTag(datos.subarray(-LARGO_ETIQUETA));
-    const json = Buffer.concat([
-      aes.update(datos.subarray(0, -LARGO_ETIQUETA)),
-      aes.final(),
-    ]).toString('utf8');
-
-    const valor = JSON.parse(json);
-    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) {
-      throw new Error();
+    let valor: unknown;
+    try {
+      const json = Buffer.concat([
+        aes.update(datos.subarray(0, -LARGO_ETIQUETA)),
+        aes.final(),
+      ]).toString('utf8');
+      valor = JSON.parse(json);
+    } catch {
+      throw new Rechazo('formato');
     }
-    return valor;
+    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) {
+      throw new Rechazo('formato');
+    }
+    return valor as Record<string, unknown>;
   }
 
   /**

@@ -1,4 +1,9 @@
-import { ClassSerializerInterceptor, Module } from '@nestjs/common';
+import {
+  ClassSerializerInterceptor,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
@@ -15,6 +20,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AuthModule } from './auth/auth.module';
 import { CifradoModule } from './shared/cifrado/cifrado.module';
 import { CacheLecturaModule } from './shared/cache/cache-lectura.module';
+import { PeticionesMiddleware } from './shared/registro/peticiones.middleware';
 
 @Module({
   imports: [
@@ -78,4 +84,8 @@ import { CacheLecturaModule } from './shared/cache/cache-lectura.module';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(PeticionesMiddleware).forRoutes('*');
+  }
+}

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { CABECERA_CIFRADA, CIFRADO, ModoCifrado } from './cifrado.constants';
@@ -28,14 +23,14 @@ export class CifradoGuard implements CanActivate {
 
     if (cabecera === undefined) {
       if (modo === 'siempre' || this.cifrado.altoImpactoObligatorio) {
-        throw new BadRequestException('Solicitud no válida');
+        this.cifrado.rechazar('formato');
       }
       return true;
     }
 
     // Con cabecera cifrada no se admiten además datos en claro.
     if (Object.keys(req.body ?? {}).length > 0) {
-      throw new BadRequestException('Solicitud no válida');
+      this.cifrado.rechazar('formato');
     }
     req.body = await this.cifrado.descifrar(cabecera);
     return true;

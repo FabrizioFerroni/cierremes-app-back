@@ -1,3 +1,5 @@
+import { NIVELES_LOGS } from '@/shared/registro/nivel-logs';
+
 const SECRETOS = ['SECRET_JWT', 'SECRET_JWT_REFRESH', 'SECRET_JWT_REGISTER'];
 
 const VENCIMIENTOS = [
@@ -22,6 +24,15 @@ export function validarEntorno(entorno: Record<string, unknown>) {
     if (valor && !DURACION.test(String(valor))) {
       throw new Error(`${nombre} debe ser como 90s, 10m, 1h o 7d`);
     }
+  }
+
+  const nivel = String(entorno.LOG_LEVEL ?? '')
+    .trim()
+    .toLowerCase();
+  if (nivel && !NIVELES_LOGS.includes(nivel as never)) {
+    throw new Error(
+      `LOG_LEVEL debe ser ${NIVELES_LOGS.join(', ').replace(/, (\w+)$/, ' o $1')}`,
+    );
   }
 
   return entorno;
