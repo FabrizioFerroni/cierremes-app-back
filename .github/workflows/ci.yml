@@ -1,0 +1,133 @@
+name: CI Backend
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - dev-v2
+      - stg
+      - prod
+  push:
+    branches:
+      - feature/ci-cd-backend
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CI Backend (Lint, Build & Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:6.2-alpine
+        ports:
+          - 127.0.0.1:6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Verificar ausencia de secretos, .env y claves privadas en archivos versionados
+        run: |
+          tracked_forbidden="$(git ls-files | grep -E '(^|/)\.env(\..+)?$|\.(pem|key|pfx|p12)$|(^|/)keys/' | grep -vE '(^|/)\.env\.example$' || true)"
+          if [ -n "${tracked_forbidden}" ]; then
+            echo "Archivos sensibles prohibidos detectados en git:" >&2
+            echo "${tracked_forbidden}" >&2
+            exit 1
+          fi
+          leaked_pem="$(git grep -E -l -- '-----BEGIN (RSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----' ':!test/**' ':!*.spec.ts' ':!.github/workflows/**' || true)"
+          if [ -n "${leaked_pem}" ]; then
+            echo "Clave privada en texto plano detectada en código versionado:" >&2
+            echo "${leaked_pem}" >&2
+            exit 1
+          fi
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cachear paquetes de npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node20-npm-${{ hashFiles('package-lock.json', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node20-npm-
+
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Ejecutar Lint (ESLint)
+        run: npm run lint
+
+      - name: Verificar tipos y compilar (Build)
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Ejecutar tests unitarios
+        run: npm run test:ci
+
+      - name: Configurar ACL efímera en Redis 6.2 (usuario de CI + usuario default desactivado)
+        id: redis_acl
+        env:
+          REDIS_CONTAINER_ID: ${{ job.services.redis.id }}
+        run: |
+          set -euo pipefail
+          CI_REDIS_USER="ci_cache_$(openssl rand -hex 6)"
+          CI_REDIS_PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::${CI_REDIS_USER}"
+          echo "::add-mask::${CI_REDIS_PASS}"
+
+          docker exec "${REDIS_CONTAINER_ID}" redis-cli ACL SETUSER "${CI_REDIS_USER}" on ">${CI_REDIS_PASS}" "~*" "&*" "+@all" >/dev/null
+          docker exec "${REDIS_CONTAINER_ID}" redis-cli ACL SETUSER default off >/dev/null
+
+          if docker exec "${REDIS_CONTAINER_ID}" redis-cli ping 2>/dev/null | grep -qx "PONG"; then
+            echo "Error: el usuario default de Redis sigue activo sin autenticación." >&2
+            exit 1
+          fi
+          docker exec -e REDISCLI_AUTH="${CI_REDIS_PASS}" "${REDIS_CONTAINER_ID}" redis-cli --user "${CI_REDIS_USER}" ping | grep -qx "PONG"
+
+          {
+            echo "username=${CI_REDIS_USER}"
+            echo "password=${CI_REDIS_PASS}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Ejecutar tests de integración (PostgreSQL embebido + Redis 6.2 real con ACL)
+        env:
+          TEST_REDIS_REAL: 'true'
+          REDIS_HOST: '127.0.0.1'
+          REDIS_PORT: '6379'
+          REDIS_USERNAME: ${{ steps.redis_acl.outputs.username }}
+          REDIS_PASSWORD: ${{ steps.redis_acl.outputs.password }}
+        run: npm run test:integration
+
+      - name: Ejecutar tests E2E (PostgreSQL embebido + caché en memoria)
+        run: npm run test:e2e
+
+      - name: Resumen de auditoría de dependencias de producción
+        if: always()
+        run: |
+          {
+            echo "### Auditoría npm (dependencias de producción)"
+            echo '```text'
+            npm audit --omit=dev --audit-level=high || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
