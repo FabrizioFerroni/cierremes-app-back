@@ -177,6 +177,36 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(correr()).toContain(AL_DIA);
     });
 
+    it('sin NODE_ENV falla pidiendo definirlo', () => {
+      const { NODE_ENV: _omitido, ...sinEntorno } = process.env;
+      expect(() =>
+        execFileSync('node', ['database/migrar.js'], {
+          cwd: join(__dirname, '../..'),
+          env: sinEntorno,
+          encoding: 'utf8',
+          stdio: 'pipe',
+        }),
+      ).toThrow(/NODE_ENV no está definido/);
+    });
+
+    it('los scripts db:* de Linux definen NODE_ENV y TZ como start:dev', () => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { scripts } = require('../../package.json');
+      const linux = Object.keys(scripts).filter(
+        (n) => n.startsWith('db:') && !n.endsWith(':w'),
+      );
+      expect(linux.length).toBeGreaterThan(0);
+      for (const nombre of linux) {
+        expect(scripts[nombre]).toMatch(
+          /^NODE_ENV=development TZ=America\/Argentina\/Cordoba node /,
+        );
+        // Mismo comando que la variante de Windows, sin cross-env.
+        expect(scripts[`${nombre}:w`]).toBe(
+          scripts[nombre].replace(/^/, 'cross-env '),
+        );
+      }
+    });
+
     it('se niega a correr en producción', () => {
       expect(() =>
         execFileSync('node', ['database/migrar.js'], {

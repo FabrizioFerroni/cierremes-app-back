@@ -131,6 +131,11 @@ async function main() {
   });
   const { Client } = require('pg');
   const env = process.env.NODE_ENV;
+  if (!env) {
+    throw new Error(
+      'NODE_ENV no está definido: usa npm run db:migrate (o db:migrate:w en Windows)',
+    );
+  }
   if (!['development', 'stage', 'test'].includes(env)) {
     throw new Error('Producción requiere confirmación y no usa este script');
   }

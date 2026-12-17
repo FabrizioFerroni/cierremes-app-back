@@ -8,6 +8,13 @@ require('dotenv').config({ path: `.env.${process.env.NODE_ENV}.local` });
 
 const env = process.env.NODE_ENV;
 const que = process.argv[2];
+
+if (!env) {
+  console.error(
+    'NODE_ENV no está definido: usa npm run db:esquema / db:seeds (o la variante :w en Windows)',
+  );
+  process.exit(1);
+}
 const archivos = {
   esquema: ['001_init.sql', '004_cuentas_fr01.sql'],
   seeds: ['seeds/002_seed_dev.sql'],
