@@ -172,10 +172,14 @@ export class CuentaService {
 
     const actual = await this.cuentaRepository.obtenerPorId(id);
     await this.validarMoneda(actual, dto.moneda);
-    this.validarLimite(
-      dto.tipo ?? actual.tipo,
-      dto.limite_credito ?? actual.limiteCredito,
-    );
+    // Un límite nuevo solo vale en tarjeta de crédito; al pasar a otro tipo
+    // o enviar limite_credito null, el límite se limpia.
+    const tipoFinal = dto.tipo ?? actual.tipo;
+    this.validarLimite(tipoFinal, dto.limite_credito);
+    const limpiarLimite =
+      dto.limite_credito === null ||
+      (tipoFinal !== TipoCuenta.TARJETA_CREDITO &&
+        actual.limiteCredito != null);
     await this.validateNombreBD(nombre, id, dto.usuario_id);
     if (nroCuenta) {
       await this.validateNroCuentaBD(nroCuenta, id, dto.usuario_id);
@@ -197,6 +201,7 @@ export class CuentaService {
     delete cuentaToUpdate['limite_credito'];
     if (dto.limite_credito != null)
       cuentaToUpdate.limiteCredito = dto.limite_credito;
+    if (limpiarLimite) cuentaToUpdate.limiteCredito = null;
     if (nroCuenta) cuentaToUpdate.nroCuenta = nroCuenta;
 
     const cuentaUpdated = await this.cuentaRepository.actualizar(

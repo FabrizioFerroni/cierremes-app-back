@@ -369,5 +369,36 @@ describe('Cuentas (FR-01)', () => {
       const { body } = await p.get(`/cuentas/${id}`).expect(200);
       expect(body.data.disponible).toBe(6800);
     });
+
+    it('se puede quitar el límite con limite_credito null', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      await p.put(`/cuentas/${id}`, { limite_credito: null }).expect(200);
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data.limiteCredito).toBeNull();
+      expect(body.data.disponible).toBeNull();
+      expect(body.data.saldo).toBe(-1200);
+    });
+
+    it('al cambiar a un tipo sin crédito el límite se limpia', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      await p.put(`/cuentas/${id}`, { tipo: 'Tarjeta de débito' }).expect(200);
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data.tipo).toBe('Tarjeta de débito');
+      expect(body.data.limiteCredito).toBeNull();
+      expect(body.data.disponible).toBeNull();
+    });
+
+    it('cambiar de tipo enviando un límite nuevo sigue siendo 400', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      await p
+        .put(`/cuentas/${id}`, { tipo: 'Efectivo', limite_credito: 3000 })
+        .expect(400);
+    });
   });
 });
