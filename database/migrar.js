@@ -115,6 +115,53 @@ async function migrar(client, { dir, log = console.log }) {
   }
 }
 
+/**
+ * Estado de la base respecto de los archivos, sin escribir nada: lo usa el
+ * arranque de la app. No crea schema_migrations ni aplica migraciones.
+ */
+async function estado(client, { dir }) {
+  const { rows: tabla } = await client.query(
+    "SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existe",
+  );
+  const tablaExiste = tabla[0].existe;
+  const { rows } = tablaExiste
+    ? await client.query('SELECT nombre, checksum FROM schema_migrations')
+    : { rows: [] };
+  const registradas = new Map(rows.map((r) => [r.nombre, r.checksum]));
+  const archivos = listarMigraciones(dir);
+  return {
+    tablaExiste,
+    pendientes: archivos.filter((n) => !registradas.has(n)),
+    modificadas: archivos.filter(
+      (n) =>
+        registradas.has(n) && registradas.get(n) !== checksum(leer(dir, n)),
+    ),
+  };
+}
+
+/** Lanza un error claro si hay migraciones pendientes o un archivo cambió. */
+async function verificar(client, { dir }) {
+  const { tablaExiste, pendientes, modificadas } = await estado(client, {
+    dir,
+  });
+  if (modificadas.length) {
+    throw new Error(
+      `La migración ${modificadas.join(', ')} cambió después de aplicarse (checksum distinto). La app no arranca. Restaura el archivo original y crea una migración nueva.`,
+    );
+  }
+  if (pendientes.length) {
+    const n = pendientes.length;
+    const hay =
+      n === 1 ? 'Hay 1 migración pendiente' : `Hay ${n} migraciones pendientes`;
+    const nota = tablaExiste
+      ? ''
+      : ' Si ya las aplicaste a mano, db:migrate las registra sin volver a correrlas.';
+    throw new Error(
+      `${hay}: ${pendientes.join(', ')}. Ejecutá npm run db:migrate.${nota}`,
+    );
+  }
+}
+
 /** Anota un archivo como aplicado sin ejecutarlo (base migrada a mano). */
 async function registrar(client, { dir, archivo, log = console.log }) {
   if (!listarMigraciones(dir).includes(archivo)) {
@@ -162,7 +209,15 @@ async function main() {
   }
 }
 
-module.exports = { migrar, registrar, checksum, listarMigraciones, AL_DIA };
+module.exports = {
+  migrar,
+  registrar,
+  estado,
+  verificar,
+  checksum,
+  listarMigraciones,
+  AL_DIA,
+};
 
 if (require.main === module) {
   main().catch((error) => {

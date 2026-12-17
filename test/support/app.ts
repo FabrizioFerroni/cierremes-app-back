@@ -5,6 +5,7 @@ import { randomUUID } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import * as request from 'supertest';
+import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 
 // Redis no forma parte de estos tests: caché en memoria con la misma interfaz.
@@ -19,13 +20,57 @@ jest.mock('@/shared/cache/redis.store', () => {
   };
 });
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { migrar } = require('../../database/migrar');
+
 export const sql = (archivo: string) =>
   readFileSync(join(__dirname, '../../database', archivo), 'utf8');
 
-export async function crearApp() {
+const clienteDirecto = () =>
+  new Client({
+    host: process.env.DATABASE_HOST,
+    port: Number(process.env.DATABASE_PORT) || 5432,
+    user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD,
+    database: process.env.DATABASE_BASEDATOS,
+  });
+
+function exigirBaseTemporal() {
   if (!process.env.DATABASE_BASEDATOS?.endsWith('_test')) {
     throw new Error('Los tests solo corren contra la base temporal');
   }
+}
+
+/** Deja la base temporal vacía, sin esquema ni registro de migraciones. */
+export async function reiniciarBase() {
+  exigirBaseTemporal();
+  const client = clienteDirecto();
+  await client.connect();
+  try {
+    await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+  } finally {
+    await client.end();
+  }
+}
+
+/** Reinicia la base y aplica las migraciones con el mismo código de db:migrate. */
+export async function prepararBase() {
+  await reiniciarBase();
+  const client = clienteDirecto();
+  await client.connect();
+  try {
+    await migrar(client, {
+      dir: join(__dirname, '../../database'),
+      log: () => undefined,
+    });
+  } finally {
+    await client.end();
+  }
+}
+
+/** Arranca la app tal cual está la base (la verificación de migraciones corre al iniciar). */
+export async function arrancarApp() {
+  exigirBaseTemporal();
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { AppModule } = require('@/app.module');
   const moduleRef = await Test.createTestingModule({
@@ -40,13 +85,20 @@ export async function crearApp() {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
-  await app.init();
+  try {
+    await app.init();
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+  return app;
+}
 
-  const db = app.get(DataSource);
-  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  await db.query(sql('001_init.sql'));
-  await db.query(sql('004_cuentas_fr01.sql'));
-  return { app, db };
+/** Orden: crear el esquema (migrar) y recién después arrancar la app. */
+export async function crearApp() {
+  await prepararBase();
+  const app = await arrancarApp();
+  return { app, db: app.get(DataSource) };
 }
 
 export type Cliente = ReturnType<typeof cliente>;

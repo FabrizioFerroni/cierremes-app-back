@@ -1,0 +1,119 @@
+import { execFileSync } from 'child_process';
+import { copyFileSync, existsSync, mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { Client } from 'pg';
+import { arrancarApp, prepararBase, reiniciarBase } from '../support/app';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { migrar } = require('../../database/migrar');
+
+const REAL = join(__dirname, '../../database');
+const raiz = join(__dirname, '../..');
+
+describe('Arranque: verificación de migraciones', () => {
+  let client: Client;
+
+  const existe = async (t: string) =>
+    (await client.query('SELECT to_regclass($1) AS t', [t])).rows[0].t !== null;
+
+  beforeAll(async () => {
+    if (!process.env.DATABASE_BASEDATOS?.endsWith('_test')) {
+      throw new Error('Los tests solo corren contra la base temporal');
+    }
+    client = new Client({
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT) || 5432,
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD,
+      database: process.env.DATABASE_BASEDATOS,
+    });
+    await client.connect();
+  });
+  afterAll(() => client.end());
+  beforeEach(() => reiniciarBase());
+
+  it('con la base al día arranca', async () => {
+    await prepararBase();
+    const app = await arrancarApp();
+    await app.close();
+  });
+
+  it('con la base sin migrar no arranca y lista los archivos pendientes', async () => {
+    await expect(arrancarApp()).rejects.toThrow(
+      /Hay 2 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql\. Ejecutá npm run db:migrate/,
+    );
+  });
+
+  it('nunca migra solo: tras fallar no hay tablas ni schema_migrations', async () => {
+    await expect(arrancarApp()).rejects.toThrow(/migraciones pendientes/);
+    expect(await existe('schema_migrations')).toBe(false);
+    expect(await existe('cuentas')).toBe(false);
+  });
+
+  it('con una sola migración pendiente lo dice en singular', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'arranque-'));
+    copyFileSync(join(REAL, '001_init.sql'), join(dir, '001_init.sql'));
+    await migrar(client, { dir, log: () => undefined });
+    await expect(arrancarApp()).rejects.toThrow(
+      /Hay 1 migración pendiente: 004_cuentas_fr01\.sql\. Ejecutá npm run db:migrate/,
+    );
+  });
+
+  it('si un archivo aplicado cambió, no arranca y lo nombra', async () => {
+    await prepararBase();
+    await client.query(
+      "UPDATE schema_migrations SET checksum = 'otro' WHERE nombre = '001_init.sql'",
+    );
+    await expect(arrancarApp()).rejects.toThrow(/001_init\.sql.*cambi/i);
+  });
+
+  it('no hay variable que salte la verificación', async () => {
+    process.env.MIGRATIONS_CHECK = 'off';
+    process.env.SKIP_MIGRATIONS_CHECK = 'true';
+    try {
+      await expect(arrancarApp()).rejects.toThrow(/migraciones pendientes/);
+    } finally {
+      delete process.env.MIGRATIONS_CHECK;
+      delete process.env.SKIP_MIGRATIONS_CHECK;
+    }
+  });
+
+  it('en producción también avisa y no arranca, sin migrar nada', async () => {
+    const antes = { ...process.env };
+    process.env.NODE_ENV = 'production';
+    delete process.env.ENCRYPTION_ENABLED; // en prod el cifrado es obligatorio
+    try {
+      await expect(arrancarApp()).rejects.toThrow(
+        /Hay 2 migraciones pendientes/,
+      );
+      expect(await existe('schema_migrations')).toBe(false);
+    } finally {
+      process.env = antes;
+    }
+  });
+
+  // Solo si ya existe el build (npm run build): comprueba el arranque real.
+  const dist = existsSync(join(raiz, 'dist/main.js'));
+  (dist ? it : it.skip)(
+    'node dist/main sale con error y mensaje claro si hay pendientes',
+    () => {
+      let salida = '';
+      let codigo = 0;
+      try {
+        execFileSync('node', ['dist/main.js'], {
+          cwd: raiz,
+          env: { ...process.env, NODE_ENV: 'test' },
+          encoding: 'utf8',
+          stdio: 'pipe',
+          timeout: 25000,
+        });
+      } catch (error) {
+        codigo = error.status;
+        salida = `${error.stdout}${error.stderr}`;
+      }
+      expect(codigo).toBe(1);
+      expect(salida).toMatch(/Hay 2 migraciones pendientes/);
+    },
+  );
+});
