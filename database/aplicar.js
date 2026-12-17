@@ -1,5 +1,6 @@
-// Aplica el esquema (y en desarrollo, los seeds) usando las variables DATABASE_*.
-// Uso: node database/aplicar.js esquema | seeds
+// Aplica los seeds de desarrollo usando las variables DATABASE_*.
+// El esquema NO se aplica aquí: lo hace `npm run db:migrate` (database/migrar.js).
+// Uso: npm run db:seeds
 const { readFileSync } = require('fs');
 const { join } = require('path');
 const { hash } = require('bcrypt');
@@ -11,17 +12,17 @@ const que = process.argv[2];
 
 if (!env) {
   console.error(
-    'NODE_ENV no está definido: usa npm run db:esquema / db:seeds (o la variante :w en Windows)',
+    'NODE_ENV no está definido: usa npm run db:seeds (o db:seeds:w en Windows)',
   );
   process.exit(1);
 }
 const archivos = {
-  esquema: ['001_init.sql', '004_cuentas_fr01.sql'],
   seeds: ['seeds/002_seed_dev.sql'],
 };
 
 async function main() {
-  if (!archivos[que]) throw new Error('Indicar "esquema" o "seeds"');
+  if (!archivos[que])
+    throw new Error('Indicar "seeds" (el esquema se aplica con db:migrate)');
   // Los seeds crean usuarios de prueba: solo desarrollo.
   if (que === 'seeds' && env !== 'development') {
     throw new Error('Los seeds solo se aplican con NODE_ENV=development');

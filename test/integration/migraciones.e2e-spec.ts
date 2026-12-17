@@ -207,6 +207,23 @@ describe('Registro de migraciones (db:migrate)', () => {
       }
     });
 
+    it('db:esquema ya no existe; el esquema se aplica solo con db:migrate', () => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { scripts } = require('../../package.json');
+      expect(scripts['db:esquema']).toBeUndefined();
+      expect(scripts['db:esquema:w']).toBeUndefined();
+      expect(scripts['db:migrate']).toBeDefined();
+      expect(scripts['db:seeds']).toBeDefined();
+      expect(() =>
+        execFileSync('node', ['database/aplicar.js', 'esquema'], {
+          cwd: join(__dirname, '../..'),
+          env: { ...process.env, NODE_ENV: 'test' },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        }),
+      ).toThrow(/Indicar "seeds"/);
+    });
+
     it('se niega a correr en producción', () => {
       expect(() =>
         execFileSync('node', ['database/migrar.js'], {
