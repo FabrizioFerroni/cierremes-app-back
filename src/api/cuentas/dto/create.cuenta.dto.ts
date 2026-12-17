@@ -3,10 +3,12 @@ import {
   IsEnum,
   IsNotEmpty,
   IsNumber,
+  IsPositive,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { TipoCuenta } from '../utils/cuentas.enum';
@@ -36,10 +38,26 @@ export class AgregarCuentaDto {
   icono: string;
 
   @IsString()
-  @MinLength(1)
+  @Matches(/^[A-Z]{3}$/, {
+    message:
+      'La moneda debe ser un código ISO 4217 de 3 letras, por ejemplo ARS',
+  })
   @IsNotEmpty()
-  @ApiProperty()
+  @ApiProperty({ example: 'ARS' })
   moneda: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  @ApiProperty({ required: false, example: '#2E7D32' })
+  color?: string;
+
+  /** Solo para Tarjeta de crédito (AC-01.7). */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive({ message: 'El límite de crédito debe ser mayor que 0' })
+  @IsOptional()
+  @ApiProperty({ required: false, example: 5000 })
+  limite_credito?: number;
 
   @IsEnum(TipoCuenta)
   @MinLength(1)

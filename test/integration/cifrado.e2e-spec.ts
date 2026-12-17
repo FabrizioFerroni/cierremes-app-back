@@ -113,7 +113,11 @@ describe('Cifrado en X-Client-Data (FR-20)', () => {
           tipo: TipoCuenta.EFECTIVO,
         })
         .expect(201);
-      const url = `/cuentas/${p.cuentaId}`;
+      const lista = await p.get('/cuentas').expect(200);
+      const nueva = lista.body.data.cuentas.find(
+        (c: { nombre: string }) => c.nombre === 'Banco',
+      );
+      const url = `/cuentas/${nueva.id}`;
       await p.put(url, { nombre: 'Caja' }).expect(200);
       await p.delete(url).expect(200);
       await p.post(url).expect(200);

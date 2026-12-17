@@ -45,6 +45,7 @@ export async function crearApp() {
   const db = app.get(DataSource);
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await db.query(sql('001_init.sql'));
+  await db.query(sql('004_cuentas_fr01.sql'));
   return { app, db };
 }
 

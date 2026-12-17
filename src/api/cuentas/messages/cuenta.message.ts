@@ -3,6 +3,8 @@ export enum CuentaMensaje {
   ACCOUNT_OK = 'Cuenta creada con éxito',
   ACCOUNT_DELETED = 'Cuenta eliminada con éxito',
   ACCOUNT_RESTORED = 'Cuenta restaurada con éxito',
+  ACCOUNT_ARCHIVED = 'Cuenta archivada con éxito',
+  ACCOUNT_UNARCHIVED = 'Cuenta desarchivada con éxito',
 }
 
 export enum CuentaErrorMensaje {
@@ -13,5 +15,6 @@ export enum CuentaErrorMensaje {
   ACCOUNT_NRO_CUENTA_EXIST = 'La cuenta con ese número de cuenta ya esta registrada, por favor ingrese otra',
   ACCOUNT_HAS_MOVEMENTS = 'No se puede eliminar una cuenta con movimientos. Archivala para conservar su historial.',
   ACCOUNT_CURRENCY_LOCKED = 'No se puede cambiar la moneda de una cuenta con movimientos. Creá otra cuenta en esa moneda.',
+  ACCOUNT_LIMIT_ONLY_CREDIT = 'El límite de crédito solo aplica a las tarjetas de crédito',
   ACCOUNT_NOMBRE_EXIST = 'La cuenta con ese nombre ya esta registrada, por favor ingrese otro',
 }

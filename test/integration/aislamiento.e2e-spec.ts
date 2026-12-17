@@ -104,11 +104,27 @@ describe('Aislamiento entre usuarios (FR-12)', () => {
     expect(await saldoDe(db, a.cuentaId)).toBe(400);
   });
 
+  // Una cuenta con movimientos no se puede borrar (AC-01.4): se usa una vacía.
+  const idCuentaVacia = async (p: Persona): Promise<string> => {
+    await p
+      .post('/cuentas', {
+        nombre: 'Vacia',
+        saldo: 0,
+        moneda: 'ARS',
+        tipo: 'Efectivo',
+      })
+      .expect(201);
+    const res = await p.get('/cuentas').expect(200);
+    return res.body.data.cuentas.find(
+      (c: { nombre: string }) => c.nombre === 'Vacia',
+    ).id;
+  };
+
   it.each([
-    ['cuentas', (p: Persona) => p.cuentaId],
-    ['categorias', (p: Persona) => p.egresoId],
+    ['cuentas', idCuentaVacia],
+    ['categorias', async (p: Persona) => p.egresoId],
   ])('AC-12.1: B no puede ver ni tocar %s de A', async (ruta, propio) => {
-    const url = `/${ruta}/${propio(a)}`;
+    const url = `/${ruta}/${await propio(a)}`;
     await b.get(url).expect(404);
     await b.put(url, { nombre: 'robado' }).expect(404);
     await b.delete(url).expect(404);

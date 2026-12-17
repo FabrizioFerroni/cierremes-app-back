@@ -8,6 +8,7 @@ import { patronParcial } from '@/shared/utils/patron-busqueda';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';
 import { ResponseCuentaDto } from '../dto/response/response.cuenta.dto';
+import { EstadoListadoCuenta } from '../utils/cuentas.enum';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 
 export class CuentaRepository
@@ -59,10 +60,16 @@ export class CuentaRepository
     skip?: number,
     take?: number,
     q?: string,
+    estado: EstadoListadoCuenta = EstadoListadoCuenta.ACTIVAS,
   ): Promise<[CuentaEntity[], number]> {
     const consulta = this.repository
       .createQueryBuilder('e')
       .where('e.usuario_id = :usuarioId', { usuarioId: usuario.id });
+    if (estado === EstadoListadoCuenta.ACTIVAS) {
+      consulta.andWhere('e.archivada_en IS NULL');
+    } else if (estado === EstadoListadoCuenta.ARCHIVADAS) {
+      consulta.andWhere('e.archivada_en IS NOT NULL');
+    }
     if (q) {
       consulta.andWhere(`e.nombre ILIKE :patron ESCAPE '\\'`, {
         patron: patronParcial(q),
@@ -187,6 +194,15 @@ export class CuentaRepository
     }
 
     return !!result;
+  }
+
+  async archivar(id: string, archivar: boolean): Promise<UpdateResult> {
+    return await this.repository
+      .createQueryBuilder()
+      .update(CuentaEntity)
+      .set({ archivadaEn: archivar ? () => 'now()' : null })
+      .where('id = :id', { id })
+      .execute();
   }
 
   async tieneMovimientos(id: string): Promise<boolean> {

@@ -172,4 +172,202 @@ describe('Cuentas (FR-01)', () => {
       await p.put(`/cuentas/${id}`, { moneda: 'ARS' }).expect(200);
     });
   });
+
+  describe('AC-01.3 archivar', () => {
+    const listar = async (p: Persona, query = '') =>
+      (await p.get(`/cuentas${query}`).expect(200)).body.data.cuentas.map(
+        (c: { nombre: string }) => c.nombre,
+      );
+
+    const conCuenta = async () => {
+      const p = await crearPersona(app, db);
+      await db.query('DELETE FROM cuentas WHERE usuario_id = $1', [p.id]);
+      await p.post('/cuentas', cuentaNueva()).expect(201);
+      await p.post('/cuentas', cuentaNueva({ nombre: 'Efectivo' })).expect(201);
+      return { p, id: await idDe(p, 'Banco Galicia') };
+    };
+
+    it('desaparece de los selectores y sigue en el filtro histórico', async () => {
+      const { p, id } = await conCuenta();
+      expect(await listar(p)).toEqual(['Banco Galicia', 'Efectivo']);
+
+      await p.post(`/cuentas/${id}/archivar`).expect(200);
+
+      expect(await listar(p)).toEqual(['Efectivo']);
+      expect(await listar(p, '?estado=archivadas')).toEqual(['Banco Galicia']);
+      expect(await listar(p, '?estado=todas')).toEqual([
+        'Banco Galicia',
+        'Efectivo',
+      ]);
+      const detalle = await p.get(`/cuentas/${id}`).expect(200);
+      expect(detalle.body.data.archivadaEn).toEqual(expect.any(String));
+    });
+
+    it('conserva saldo e historial al archivar y al desarchivar', async () => {
+      const { p, id } = await conCuenta();
+      await egreso(p, id).expect(201);
+      await p.post(`/cuentas/${id}/archivar`).expect(200);
+      expect(await saldoDe(db, id)).toBe(900);
+      await p.post(`/cuentas/${id}/desarchivar`).expect(200);
+      expect(await listar(p)).toEqual(['Banco Galicia', 'Efectivo']);
+      expect(await saldoDe(db, id)).toBe(900);
+    });
+
+    it('la caché del listado se invalida al archivar', async () => {
+      const { p, id } = await conCuenta();
+      expect(await listar(p)).toHaveLength(2);
+      await p.post(`/cuentas/${id}/archivar`).expect(200);
+      expect(await listar(p)).toHaveLength(1);
+    });
+
+    it('el nombre de una cuenta archivada sigue ocupado', async () => {
+      const { p, id } = await conCuenta();
+      await p.post(`/cuentas/${id}/archivar`).expect(200);
+      await p
+        .post('/cuentas', cuentaNueva({ nombre: 'banco galicia' }))
+        .expect(400);
+    });
+
+    it('no se puede archivar la cuenta de otra persona', async () => {
+      const { id } = await conCuenta();
+      const otra = await crearPersona(app, db);
+      await otra.post(`/cuentas/${id}/archivar`).expect(404);
+      const [fila] = await db.query(
+        'SELECT archivada_en FROM cuentas WHERE id = $1',
+        [id],
+      );
+      expect(fila.archivada_en).toBeNull();
+    });
+
+    it('rechaza un estado de listado inválido', async () => {
+      const { p } = await conCuenta();
+      await p.get('/cuentas?estado=cualquiera').expect(400);
+    });
+  });
+
+  describe('campos de la cuenta (color, ícono, tipo, número, moneda)', () => {
+    it('guarda y devuelve color e ícono', async () => {
+      const p = await crearPersona(app, db);
+      await p
+        .post('/cuentas', cuentaNueva({ color: '#2E7D32', icono: 'bank' }))
+        .expect(201);
+      const id = await idDe(p, 'Banco Galicia');
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data).toMatchObject({ color: '#2E7D32', icono: 'bank' });
+      await p.put(`/cuentas/${id}`, { color: '#1565C0' }).expect(200);
+      const otra = await p.get(`/cuentas/${id}`).expect(200);
+      expect(otra.body.data.color).toBe('#1565C0');
+    });
+
+    it.each([
+      'Efectivo',
+      'Cuenta Bancaria',
+      'Tarjeta de crédito',
+      'Tarjeta de débito',
+      'Billetera virtual',
+    ])('acepta el tipo %s', async (tipo) => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', cuentaNueva({ tipo })).expect(201);
+    });
+
+    it('rechaza el tipo viejo "Tarjetas"', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', cuentaNueva({ tipo: 'Tarjetas' })).expect(400);
+    });
+
+    it('la moneda debe ser un código ISO 4217 de tres letras', async () => {
+      const p = await crearPersona(app, db);
+      for (const moneda of ['ar', 'ARGS', 'a1s', 'ars'])
+        await p.post('/cuentas', cuentaNueva({ moneda })).expect(400);
+      await p.put(`/cuentas/${p.cuentaId}`, { moneda: 'XX' }).expect(400);
+    });
+
+    it('solo se guardan y devuelven los últimos 4 dígitos, enmascarados', async () => {
+      const p = await crearPersona(app, db);
+      await p
+        .post('/cuentas', cuentaNueva({ nro_cuenta: '0110 5995 3045 6789' }))
+        .expect(201);
+      const id = await idDe(p, 'Banco Galicia');
+      const [fila] = await db.query(
+        'SELECT nro_cuenta FROM cuentas WHERE id = $1',
+        [id],
+      );
+      expect(fila.nro_cuenta).toBe('6789');
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data.nroCuenta).toBe('6789');
+      expect(body.data.nroCuentaEnmascarado).toBe('**** 6789');
+      expect(JSON.stringify(body)).not.toContain('0110');
+    });
+  });
+
+  describe('AC-01.7 tarjeta de crédito', () => {
+    const tarjeta = (extra: object = {}) =>
+      cuentaNueva({
+        nombre: 'Visa',
+        tipo: 'Tarjeta de crédito',
+        saldo: -1200,
+        limite_credito: 5000,
+        ...extra,
+      });
+
+    it('deuda de 1.200 con límite 5.000: saldo -1.200 y disponible 3.800', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data).toMatchObject({
+        saldo: -1200,
+        limiteCredito: 5000,
+        disponible: 3800,
+      });
+    });
+
+    it('un gasto pagado con la tarjeta aumenta la deuda y baja el disponible', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      await egreso(p, id).expect(201);
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data).toMatchObject({ saldo: -1300, disponible: 3700 });
+    });
+
+    it('sin límite no hay disponible', async () => {
+      const p = await crearPersona(app, db);
+      await p
+        .post('/cuentas', tarjeta({ limite_credito: undefined }))
+        .expect(201);
+      const id = await idDe(p, 'Visa');
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data.disponible).toBeNull();
+    });
+
+    it('el listado también trae el disponible', async () => {
+      const p = await crearPersona(app, db);
+      await db.query('DELETE FROM cuentas WHERE usuario_id = $1', [p.id]);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const { body } = await p.get('/cuentas').expect(200);
+      expect(body.data.cuentas[0].disponible).toBe(3800);
+    });
+
+    it('el límite debe ser positivo y solo aplica a tarjetas de crédito', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta({ limite_credito: 0 })).expect(400);
+      await p.post('/cuentas', tarjeta({ limite_credito: -5 })).expect(400);
+      await p
+        .post('/cuentas', cuentaNueva({ limite_credito: 5000 }))
+        .expect(400);
+      await p
+        .post('/cuentas', tarjeta({ tipo: 'Tarjeta de débito' }))
+        .expect(400);
+    });
+
+    it('se puede cambiar el límite al editar', async () => {
+      const p = await crearPersona(app, db);
+      await p.post('/cuentas', tarjeta()).expect(201);
+      const id = await idDe(p, 'Visa');
+      await p.put(`/cuentas/${id}`, { limite_credito: 8000 }).expect(200);
+      const { body } = await p.get(`/cuentas/${id}`).expect(200);
+      expect(body.data.disponible).toBe(6800);
+    });
+  });
 });

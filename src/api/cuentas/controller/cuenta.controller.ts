@@ -21,7 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { AgregarCuentaDto } from '../dto/create.cuenta.dto';
 import { EditarCuentaDto } from '../dto/update.cuenta.dto';
-import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
+import { BusquedaCuentaDto } from '../dto/busqueda.cuenta.dto';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { User } from '@/auth/decorators/user.decorator';
 import { Authorize } from '@/auth/decorators/authorized.decorator';
@@ -68,9 +68,15 @@ export class CuentaController {
   @ApiQuery({ name: 'page', type: 'number', required: false })
   @ApiQuery({ name: 'limit', type: 'number', required: false })
   @ApiQuery({ name: 'q', type: 'string', required: false })
+  @ApiQuery({
+    name: 'estado',
+    enum: ['activas', 'archivadas', 'todas'],
+    required: false,
+    description: 'Por defecto solo activas (selectores de nuevos movimientos)',
+  })
   findAllByUser(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Query() param: BusquedaPaginadaDto,
+    @Query() param: BusquedaCuentaDto,
   ) {
     return this.cuentaService.findAllByUser(usuario_id, param);
   }
@@ -248,5 +254,32 @@ export class CuentaController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return await this.cuentaService.recover(id, usuario_id);
+  }
+
+  @Post(':id/archivar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Archiva una cuenta: sale de los selectores y conserva el historial',
+  })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  async archivar(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.cuentaService.archivar(id, usuario_id, true);
+  }
+
+  @Post(':id/desarchivar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Vuelve a activar una cuenta archivada' })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  async desarchivar(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.cuentaService.archivar(id, usuario_id, false);
   }
 }

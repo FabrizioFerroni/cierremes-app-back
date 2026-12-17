@@ -27,7 +27,11 @@ describe('Observaciones de la revisión', () => {
       [p.id],
     );
     await p.delete(`/movimientos/${id}`).expect(200);
-    await p.delete(`/cuentas/${p.cuentaId}`).expect(200);
+    // Con movimientos la API no deja borrar la cuenta (AC-01.4): se simula
+    // el borrado lógico directo en la base.
+    await db.query('UPDATE cuentas SET deleted_at = now() WHERE id = $1', [
+      p.cuentaId,
+    ]);
 
     await p.post(`/movimientos/${id}`).expect(404);
     expect(await saldoDe(db, p.cuentaId)).toBe(500);

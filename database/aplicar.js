@@ -8,7 +8,10 @@ require('dotenv').config({ path: `.env.${process.env.NODE_ENV}.local` });
 
 const env = process.env.NODE_ENV;
 const que = process.argv[2];
-const archivos = { esquema: '001_init.sql', seeds: 'seeds/002_seed_dev.sql' };
+const archivos = {
+  esquema: ['001_init.sql', '004_cuentas_fr01.sql'],
+  seeds: ['seeds/002_seed_dev.sql'],
+};
 
 async function main() {
   if (!archivos[que]) throw new Error('Indicar "esquema" o "seeds"');
@@ -44,8 +47,10 @@ async function main() {
         [await hash(process.env.SEED_PASSWORD, 10)],
       );
     }
-    await client.query(readFileSync(join(__dirname, archivos[que]), 'utf8'));
-    console.log(`Aplicado: ${archivos[que]}`);
+    for (const archivo of archivos[que]) {
+      await client.query(readFileSync(join(__dirname, archivo), 'utf8'));
+      console.log(`Aplicado: ${archivo}`);
+    }
   } finally {
     await client.end();
   }

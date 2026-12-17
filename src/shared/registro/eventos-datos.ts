@@ -7,6 +7,8 @@ type AltasF = 'creada' | 'actualizada' | 'borrada' | 'restaurada' | 'listada';
 export type EventoDato =
   | `movimiento_${Altas}`
   | `${'cuenta' | 'categoria'}_${AltasF}`
+  | 'cuenta_archivada'
+  | 'cuenta_desarchivada'
   | `usuario_${Exclude<Altas, 'creado' | 'listado'>}`;
 
 /** `cache_omitida`: Redis no respondió y se leyó de PostgreSQL (o no se pudo invalidar). */

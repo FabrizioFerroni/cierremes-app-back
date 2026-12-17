@@ -31,6 +31,23 @@ export class ResponseCuentaDto {
   @Expose()
   nroCuenta: string;
 
+  /** Calculado en el servicio: `**** 1234`. */
+  @Expose()
+  nroCuentaEnmascarado: string | null;
+
+  @Expose()
+  color: string;
+
+  @Expose()
+  limiteCredito: number | null;
+
+  /** Calculado en el servicio: límite menos la deuda (solo tarjeta de crédito con límite). */
+  @Expose()
+  disponible: number | null;
+
+  @Expose()
+  archivadaEn: Date | null;
+
   @Exclude()
   usuario: UsuarioEntity;
 

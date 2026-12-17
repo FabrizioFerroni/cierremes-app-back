@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { UpdateResult } from 'typeorm';
 import { CuentaEntity } from '../entity/cuenta.entity';
+import { EstadoListadoCuenta } from '../utils/cuentas.enum';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 
 @Injectable()
@@ -17,6 +18,7 @@ export abstract class CuentaInterfaceRepository extends BaseAbstractRepository<C
     skip?: number,
     take?: number,
     q?: string,
+    estado?: EstadoListadoCuenta,
   ): Promise<[CuentaEntity[], number]>;
   abstract obtenerPorId(id: string): Promise<CuentaEntity>;
   abstract obtenerPorIdYUsuarioId(
@@ -44,5 +46,6 @@ export abstract class CuentaInterfaceRepository extends BaseAbstractRepository<C
   ): Promise<boolean>;
   /** Cuenta todos los movimientos de la cuenta, también los borrados (se pueden restaurar). */
   abstract tieneMovimientos(id: string): Promise<boolean>;
+  abstract archivar(id: string, archivar: boolean): Promise<UpdateResult>;
   abstract restaurar(id: string): Promise<UpdateResult>;
 }
