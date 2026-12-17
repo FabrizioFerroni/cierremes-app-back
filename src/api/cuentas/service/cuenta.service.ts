@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 import { CuentaInterfaceRepository } from '../repository/cuenta.interface.repository';
@@ -155,6 +156,7 @@ export class CuentaService {
 
     const nroCuenta = ultimosCuatro(nro_cuenta);
 
+    await this.validarMoneda(id, dto.moneda);
     await this.validateNombreBD(nombre, id, dto.usuario_id);
     if (nroCuenta) {
       await this.validateNroCuentaBD(nroCuenta, id, dto.usuario_id);
@@ -194,6 +196,10 @@ export class CuentaService {
     if (!cuenta)
       throw new NotFoundException(CuentaErrorMensaje.ACCOUNT_NOT_FOUND);
 
+    if (await this.cuentaRepository.tieneMovimientos(id)) {
+      throw new ConflictException(CuentaErrorMensaje.ACCOUNT_HAS_MOVEMENTS);
+    }
+
     const deleted = await this.cuentaRepository.borrar(id);
 
     if (!deleted.affected) {
@@ -230,6 +236,16 @@ export class CuentaService {
   }
 
   // validations
+  /** AC-01.6: la moneda solo cambia mientras la cuenta no tiene movimientos. */
+  private async validarMoneda(id: string, moneda?: string) {
+    if (!moneda) return;
+    const actual = await this.cuentaRepository.obtenerPorId(id);
+    if (actual.moneda === moneda) return;
+    if (await this.cuentaRepository.tieneMovimientos(id)) {
+      throw new BadRequestException(CuentaErrorMensaje.ACCOUNT_CURRENCY_LOCKED);
+    }
+  }
+
   async validateNombreBD(nombre: string, id?: string, usuario_id?: string) {
     const usuario = await this.usuarioServicio.findOneNewUser(usuario_id);
 

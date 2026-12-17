@@ -42,5 +42,7 @@ export abstract class CuentaInterfaceRepository extends BaseAbstractRepository<C
     usuarioId: string,
     deleted?: boolean,
   ): Promise<boolean>;
+  /** Cuenta todos los movimientos de la cuenta, también los borrados (se pueden restaurar). */
+  abstract tieneMovimientos(id: string): Promise<boolean>;
   abstract restaurar(id: string): Promise<UpdateResult>;
 }

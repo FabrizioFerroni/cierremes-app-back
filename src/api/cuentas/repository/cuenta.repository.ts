@@ -189,6 +189,14 @@ export class CuentaRepository
     return !!result;
   }
 
+  async tieneMovimientos(id: string): Promise<boolean> {
+    const filas = await this.repository.query(
+      'SELECT 1 FROM movimientos WHERE cuenta_id = $1 LIMIT 1',
+      [id],
+    );
+    return filas.length > 0;
+  }
+
   async existeRegistro(
     id: string,
     usuarioId: string,
