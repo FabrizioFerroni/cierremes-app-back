@@ -153,7 +153,7 @@ describe('Comportamiento que MySQL daba gratis', () => {
     await db.query(limpio);
 
     const sembrar = (clave: string) =>
-      execFileSync('node', ['database/aplicar.js', 'seeds'], {
+      execFileSync('node', ['database/seed.js', 'seeds'], {
         env: { ...process.env, NODE_ENV: 'development', SEED_PASSWORD: clave },
         stdio: 'pipe',
       });

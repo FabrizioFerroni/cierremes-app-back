@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { Client } from 'pg';
@@ -215,13 +215,23 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(scripts['db:migrate']).toBeDefined();
       expect(scripts['db:seeds']).toBeDefined();
       expect(() =>
-        execFileSync('node', ['database/aplicar.js', 'esquema'], {
+        execFileSync('node', ['database/seed.js', 'esquema'], {
           cwd: join(__dirname, '../..'),
           env: { ...process.env, NODE_ENV: 'test' },
           encoding: 'utf8',
           stdio: 'pipe',
         }),
       ).toThrow(/Indicar "seeds"/);
+    });
+
+    it('los seeds se cargan con database/seed.js y aplicar.js ya no existe', () => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { scripts } = require('../../package.json');
+      expect(scripts['db:seeds']).toMatch(/node database\/seed\.js seeds$/);
+      expect(scripts['db:seeds:w']).toMatch(/node database\/seed\.js seeds$/);
+      expect(existsSync(join(__dirname, '../../database/aplicar.js'))).toBe(
+        false,
+      );
     });
 
     it('se niega a correr en producción', () => {
