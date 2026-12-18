@@ -1,20 +1,45 @@
 import {
   ArgumentsHost,
   Catch,
+  ConflictException,
   ExceptionFilter,
   HttpException,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
+import { CuentaErrorMensaje } from '../../api/cuentas/messages/cuenta.message';
 import { ApiRoutes } from '@utils/index';
 import { registrarRechazo } from '../registro/eventos-datos';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
+
+/**
+ * Errores de los triggers de 005 (carrera entre borrar una cuenta y cargarle
+ * movimientos): son un conflicto, no un fallo del servidor.
+ */
+function conflictoDeCuenta(error: unknown): ConflictException | undefined {
+  if (!(error instanceof QueryFailedError)) return undefined;
+  // El logger de la base (winston, format.metadata) mueve los campos del error
+  // del driver a `metadata`, así que el código puede estar en cualquiera.
+  const driver = error.driverError as Error & {
+    code?: string;
+    metadata?: { code?: string };
+  };
+  const code = driver.code ?? driver.metadata?.code;
+  const { message } = driver;
+  if (code === 'CM001') return new ConflictException(message);
+  if (code === 'CM002') {
+    return new ConflictException(CuentaErrorMensaje.ACCOUNT_HAS_MOVEMENTS);
+  }
+  return undefined;
+}
 
 @Catch()
 export class CustomExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(CustomExceptionFilter.name);
 
-  catch(exception: HttpException, host: ArgumentsHost) {
+  catch(error: HttpException, host: ArgumentsHost) {
+    const exception = conflictoDeCuenta(error) ?? error;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
     const request = ctx.getRequest();
