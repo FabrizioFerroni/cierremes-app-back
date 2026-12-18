@@ -237,6 +237,29 @@ export class CuentaService {
     return CuentaMensaje.ACCOUNT_DELETED;
   }
 
+  /** Borrado manual e irreversible de una cuenta archivada y sus movimientos. */
+  async removePermanently(id: string, usuario_id: string) {
+    const resultado = await this.cuentaRepository.borrarDefinitivo(
+      id,
+      usuario_id,
+    );
+
+    if (resultado.estado === 'no_encontrada') {
+      throw new NotFoundException(CuentaErrorMensaje.ACCOUNT_NOT_FOUND);
+    }
+    if (resultado.estado === 'activa') {
+      throw new BadRequestException(
+        CuentaErrorMensaje.ACCOUNT_MUST_BE_ARCHIVED,
+      );
+    }
+    await this.invalidarCache(usuario_id);
+    registrarDato('cuenta_borrada_definitiva', usuario_id, id);
+    return {
+      message: CuentaMensaje.ACCOUNT_DELETED_PERMANENTLY,
+      movimientos_borrados: resultado.movimientos,
+    };
+  }
+
   async recover(id: string, usuario_id: string) {
     const userExist = await this.cuentaRepository.existeRegistro(
       id,

@@ -22,6 +22,7 @@ import {
 import { AgregarCuentaDto } from '../dto/create.cuenta.dto';
 import { EditarCuentaDto } from '../dto/update.cuenta.dto';
 import { BusquedaCuentaDto } from '../dto/busqueda.cuenta.dto';
+import { BorradoDefinitivoCuentaDto } from '../dto/borrado-definitivo.cuenta.dto';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { User } from '@/auth/decorators/user.decorator';
 import { Authorize } from '@/auth/decorators/authorized.decorator';
@@ -254,6 +255,23 @@ export class CuentaController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return await this.cuentaService.recover(id, usuario_id);
+  }
+
+  @Delete(':id/definitivo')
+  @ApiOperation({
+    summary:
+      'Elimina para siempre una cuenta archivada y todos sus movimientos',
+  })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.UNAUTHORIZED, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  async removePermanently(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() _confirmacion: BorradoDefinitivoCuentaDto,
+  ) {
+    return await this.cuentaService.removePermanently(id, usuario_id);
   }
 
   @Post(':id/archivar')
