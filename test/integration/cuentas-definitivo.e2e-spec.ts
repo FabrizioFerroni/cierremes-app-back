@@ -15,8 +15,7 @@ describe('Borrado definitivo de una cuenta archivada', () => {
   type Persona = Awaited<ReturnType<typeof crearPersona>>;
 
   const borrar = (p: Persona, id: string, body?: object) => {
-    const peticion = p.delete(`/cuentas/${id}/definitivo`);
-    return body ? peticion.send(body) : peticion;
+    return p.post(`/cuentas/${id}/borrar-definitivo`, body);
   };
 
   const movimiento = (p: Persona, cuentaId = p.cuentaId) => ({
@@ -118,9 +117,18 @@ describe('Borrado definitivo de una cuenta archivada', () => {
 
   it('sin sesión responde 401', async () => {
     await request(app.getHttpServer())
-      .delete(`/cuentas/${randomUUID()}/definitivo`)
+      .post(`/cuentas/${randomUUID()}/borrar-definitivo`)
       .send({ confirmar: true })
       .expect(401);
+  });
+
+  it('la ruta anterior (DELETE .../definitivo) ya no existe', async () => {
+    const p = await conHistorial();
+    await p
+      .delete(`/cuentas/${p.cuentaId}/definitivo`)
+      .send({ confirmar: true })
+      .expect(404);
+    expect(await contar(p.cuentaId)).toEqual({ cuentas: 1, movimientos: 2 });
   });
 
   it('los triggers de la 005 están activos durante el borrado', async () => {

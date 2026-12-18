@@ -139,7 +139,6 @@ describe('Registro de migraciones (db:migrate)', () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       const res = await migrar(client, { dir: REAL, log });
-      // 005 no tiene detector: es idempotente y se aplica.
       expect(res.aplicadas).toEqual(['005_cuentas_borrado_carrera.sql']);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -150,6 +149,19 @@ describe('Registro de migraciones (db:migrate)', () => {
       mensajes = [];
       await migrar(client, { dir: REAL, log });
       expect(mensajes).toContain(AL_DIA);
+    });
+
+    it('001, 004 y 005 aplicadas a mano: las tres se registran', async () => {
+      await client.query(leer('001_init.sql'));
+      await client.query(leer('004_cuentas_fr01.sql'));
+      await client.query(leer('005_cuentas_borrado_carrera.sql'));
+      const res = await migrar(client, { dir: REAL, log });
+      expect(res.aplicadas).toEqual([]);
+      expect(res.registradas).toEqual([
+        '001_init.sql',
+        '004_cuentas_fr01.sql',
+        '005_cuentas_borrado_carrera.sql',
+      ]);
     });
 
     it('solo la 001 a mano: registra la 001 y aplica la 004', async () => {

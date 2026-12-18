@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
-import { crearApp, crearPersona, sql } from '../support/app';
+import { crearApp, crearCuenta, crearPersona, sql } from '../support/app';
 
 describe('Carrera entre borrar la cuenta y cargar movimientos (005)', () => {
   let app: INestApplication;
@@ -94,5 +94,42 @@ describe('Carrera entre borrar la cuenta y cargar movimientos (005)', () => {
       [p.cuentaId],
     );
     expect(filas).toHaveLength(0);
+  });
+
+  it('mover un movimiento a una cuenta que se está borrando responde 409 (CM001)', async () => {
+    const p = await crearPersona(app, db);
+    const destino = await crearCuenta(db, p.id, 500);
+    const datos = {
+      tipo: 'Egreso',
+      estado: 1,
+      fecha: '2026-12-01',
+      concepto: 'compra',
+      movimiento: 100,
+      categoria_id: p.egresoId,
+      cuenta_id: p.cuentaId,
+    };
+    await p.post('/movimientos', datos).expect(201);
+    const [{ id }] = await db.query(
+      'SELECT id FROM movimientos WHERE usuario_id = $1',
+      [p.id],
+    );
+    await otra.query('BEGIN');
+    await otra.query('UPDATE cuentas SET deleted_at = now() WHERE id = $1', [
+      destino.id,
+    ]);
+    const cambio = p
+      .put(`/movimientos/${id}`, { ...datos, cuenta_id: destino.id })
+      .then((r) => r);
+    await hastaQueEspere();
+    await otra.query('COMMIT');
+
+    const res = await cambio;
+    expect(res.status).toBe(409);
+    expect(res.body.message.message).toMatch(/La cuenta está eliminada/);
+    const [fila] = await db.query(
+      'SELECT cuenta_id FROM movimientos WHERE id = $1',
+      [id],
+    );
+    expect(fila.cuenta_id).toBe(p.cuentaId);
   });
 });

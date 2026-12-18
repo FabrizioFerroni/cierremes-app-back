@@ -24,6 +24,12 @@ const DETECTORES = {
     FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'cuentas'
       AND column_name IN ('color', 'archivada_en', 'limite_credito')`,
+  '005_cuentas_borrado_carrera.sql': `SELECT count(*) = 2 AS aplicada
+    FROM pg_trigger
+    WHERE tgname IN ('trg_movimientos_cuenta_no_borrada',
+                     'trg_cuentas_no_borrar_con_movimientos')
+      AND tgrelid IN (to_regclass('public.movimientos'),
+                      to_regclass('public.cuentas'))`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

@@ -257,7 +257,8 @@ export class CuentaController {
     return await this.cuentaService.recover(id, usuario_id);
   }
 
-  @Delete(':id/definitivo')
+  @Post(':id/borrar-definitivo')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
       'Elimina para siempre una cuenta archivada y todos sus movimientos',
