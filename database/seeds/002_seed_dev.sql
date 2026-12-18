@@ -9,7 +9,7 @@ BEGIN;
 
 -- ---------------------------------------------------------------------------
 -- Usuarios
---   La clave de ambos se toma de SEED_PASSWORD al sembrar (ver aplicar.js);
+--   La clave de ambos se toma de SEED_PASSWORD al sembrar (ver seed.js);
 --   el repositorio no guarda ni la clave ni su hash.
 -- ---------------------------------------------------------------------------
 INSERT INTO usuarios

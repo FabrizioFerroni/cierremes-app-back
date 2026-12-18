@@ -32,8 +32,8 @@
     "test:integration": "jest --config ./test/jest-integration.json --runInBand --forceExit",
     "db:migrate": "NODE_ENV=development TZ=America/Argentina/Cordoba node database/migrar.js",
     "db:migrate:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/migrar.js",
-    "db:seeds": "NODE_ENV=development TZ=America/Argentina/Cordoba node database/aplicar.js seeds",
-    "db:seeds:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/aplicar.js seeds"
+    "db:seeds": "NODE_ENV=development TZ=America/Argentina/Cordoba node database/seed.js seeds",
+    "db:seeds:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/seed.js seeds"
   },
   "dependencies": {
     "@nestjs/axios": "^3.0.2",
