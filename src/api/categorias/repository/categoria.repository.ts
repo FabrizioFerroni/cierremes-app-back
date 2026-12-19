@@ -2,7 +2,11 @@ import { MovimientoEntity } from '@/api/movimientos/entity/movimientos.entity';
 import { sinMayusculas } from '@/config/database/sin-mayusculas';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { InjectRepository } from '@nestjs/typeorm';
-import { CategoriaInterfaceRepository } from './categoria.interface.repository';
+import {
+  CategoriaInterfaceRepository,
+  ResultadoReasignacion,
+} from './categoria.interface.repository';
+import { EstadoListadoCategoria } from '../dto/busqueda.categoria';
 import { CategoriaEntity } from '../entity/categoria.entyty';
 import { Logger } from '@nestjs/common';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
@@ -30,10 +34,16 @@ export class CategoriaRepository
     skip?: number,
     take?: number,
     q?: string,
+    estado: EstadoListadoCategoria = EstadoListadoCategoria.ACTIVAS,
   ): Promise<[CategoriaEntity[], number]> {
     const consulta = this.repository
       .createQueryBuilder('e')
       .where('e.usuario_id = :usuarioId', { usuarioId: usuario.id });
+    if (estado === EstadoListadoCategoria.ACTIVAS) {
+      consulta.andWhere('e.archivada_en IS NULL');
+    } else if (estado === EstadoListadoCategoria.ARCHIVADAS) {
+      consulta.andWhere('e.archivada_en IS NOT NULL');
+    }
     if (q) {
       consulta.andWhere(`e.nombre ILIKE :patron ESCAPE '\\'`, {
         patron: patronParcial(q),
@@ -138,5 +148,61 @@ export class CategoriaRepository
 
   async restaurar(id: string): Promise<UpdateResult> {
     return await this.restore(id);
+  }
+
+  /** Archiva la categoría y sus subcategorías. */
+  async archivar(id: string, usuarioId: string): Promise<void> {
+    await this.repository.query(
+      `UPDATE categorias SET archivada_en = now(), updated_at = now()
+        WHERE (id = $1 OR padre_id = $1) AND usuario_id = $2
+          AND deleted_at IS NULL AND archivada_en IS NULL`,
+      [id, usuarioId],
+    );
+  }
+
+  async desarchivar(id: string): Promise<void> {
+    await this.repository.update(id, { archivadaEn: null });
+  }
+
+  async tieneHijas(id: string): Promise<boolean> {
+    return await this.repository.exists({ where: { padreId: id } });
+  }
+
+  async reasignarYBorrar(
+    id: string,
+    destinoId: string,
+    usuarioId: string,
+  ): Promise<ResultadoReasignacion> {
+    return await this.repository.manager.transaction(async (manager) => {
+      // Mismo orden de bloqueo que los triggers de 006: por id.
+      const filas: {
+        id: string;
+        tipo: string;
+        archivada_en: Date | null;
+      }[] = await manager.query(
+        `SELECT id, tipo, archivada_en FROM categorias
+          WHERE id IN ($1, $2) AND usuario_id = $3 AND deleted_at IS NULL
+          ORDER BY id FOR NO KEY UPDATE`,
+        [id, destinoId, usuarioId],
+      );
+      const origen = filas.find((f) => f.id === id);
+      const destino = filas.find((f) => f.id === destinoId);
+      if (!origen) return 'no_encontrada';
+      if (!destino) return 'destino_no_encontrado';
+      if (destino.tipo !== origen.tipo || destino.archivada_en) {
+        return 'destino_invalido';
+      }
+      if (await manager.exists(CategoriaEntity, { where: { padreId: id } })) {
+        return 'con_hijas';
+      }
+      // Incluye los movimientos borrados: también bloquean el borrado.
+      const [, total] = await manager.query(
+        `UPDATE movimientos SET categoria_id = $2, updated_at = now()
+          WHERE categoria_id = $1 AND usuario_id = $3`,
+        [id, destinoId, usuarioId],
+      );
+      await manager.softDelete(CategoriaEntity, id);
+      return total as number;
+    });
   }
 }

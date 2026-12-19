@@ -41,6 +41,11 @@ export class AgregarCategoriaDto {
 
   @IsUUID()
   @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  padreId?: string | null;
+
+  @IsUUID()
+  @IsOptional()
   @ApiProperty()
   usuario_id: string;
 }

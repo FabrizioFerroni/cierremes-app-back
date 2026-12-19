@@ -41,7 +41,7 @@ describe('Arranque: verificación de migraciones', () => {
 
   it('con la base sin migrar no arranca y lista los archivos pendientes', async () => {
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 3 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 4 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql, 006_categorias_fr02\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -58,9 +58,13 @@ describe('Arranque: verificación de migraciones', () => {
       join(REAL, '004_cuentas_fr01.sql'),
       join(dir, '004_cuentas_fr01.sql'),
     );
+    copyFileSync(
+      join(REAL, '005_cuentas_borrado_carrera.sql'),
+      join(dir, '005_cuentas_borrado_carrera.sql'),
+    );
     await migrar(client, { dir, log: () => undefined });
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 1 migración pendiente: 005_cuentas_borrado_carrera\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 1 migración pendiente: 006_categorias_fr02\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -89,7 +93,7 @@ describe('Arranque: verificación de migraciones', () => {
     delete process.env.ENCRYPTION_ENABLED; // en prod el cifrado es obligatorio
     try {
       await expect(arrancarApp()).rejects.toThrow(
-        /Hay 3 migraciones pendientes/,
+        /Hay 4 migraciones pendientes/,
       );
       expect(await existe('schema_migrations')).toBe(false);
     } finally {
@@ -117,7 +121,7 @@ describe('Arranque: verificación de migraciones', () => {
         salida = `${error.stdout}${error.stderr}`;
       }
       expect(codigo).toBe(1);
-      expect(salida).toMatch(/Hay 3 migraciones pendientes/);
+      expect(salida).toMatch(/Hay 4 migraciones pendientes/);
     },
   );
 });

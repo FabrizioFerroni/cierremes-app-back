@@ -4,6 +4,14 @@ import { BaseAbstractRepository } from '@/config/database/repository/typeorm/bas
 import { UpdateResult } from 'typeorm';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { CategoriaEntity } from '../entity/categoria.entyty';
+import { EstadoListadoCategoria } from '../dto/busqueda.categoria';
+
+export type ResultadoReasignacion =
+  | 'no_encontrada'
+  | 'destino_no_encontrado'
+  | 'destino_invalido'
+  | 'con_hijas'
+  | number;
 
 @Injectable()
 export abstract class CategoriaInterfaceRepository extends BaseAbstractRepository<CategoriaEntity> {
@@ -13,7 +21,17 @@ export abstract class CategoriaInterfaceRepository extends BaseAbstractRepositor
     skip?: number,
     take?: number,
     q?: string,
+    estado?: EstadoListadoCategoria,
   ): Promise<[CategoriaEntity[], number]>;
+  abstract archivar(id: string, usuarioId: string): Promise<void>;
+  abstract desarchivar(id: string): Promise<void>;
+  abstract tieneHijas(id: string): Promise<boolean>;
+  /** Devuelve cuántos movimientos pasó al destino, o por qué no pudo. */
+  abstract reasignarYBorrar(
+    id: string,
+    destinoId: string,
+    usuarioId: string,
+  ): Promise<ResultadoReasignacion>;
   abstract obtenerPorId(id: string): Promise<CategoriaEntity>;
   abstract obtenerPorIdYUsuarioId(
     id: string,

@@ -25,7 +25,16 @@ export class UsuarioRepository
 
   async guardar(data: UsuarioEntity): Promise<UsuarioEntity> {
     const create: UsuarioEntity = this.create(data);
-    const userSaved: UsuarioEntity = await this.save(create);
+    // Usuario y categorías por defecto (FR-02) entran juntos o no entran.
+    const userSaved: UsuarioEntity = await this.repository.manager.transaction(
+      async (manager) => {
+        const saved = await manager.save(create);
+        await manager.query('SELECT crear_categorias_por_defecto($1)', [
+          saved.id,
+        ]);
+        return saved;
+      },
+    );
 
     if (!userSaved)
       throw new BadRequestException('No se pudo crear el usuario');

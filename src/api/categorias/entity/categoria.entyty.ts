@@ -31,6 +31,13 @@ export class CategoriaEntity {
   @Column({ type: 'varchar', length: 10, default: Tipos.EGRESO })
   tipo: Tipos;
 
+  /** Un solo nivel; la base exige mismo usuario y tipo (006). */
+  @Column({ name: 'padre_id', type: 'uuid', nullable: true })
+  padreId: string | null;
+
+  @Column({ name: 'archivada_en', type: 'timestamptz', nullable: true })
+  archivadaEn: Date | null;
+
   @ManyToOne(() => UsuarioEntity, {
     cascade: ['soft-remove'],
     nullable: false,

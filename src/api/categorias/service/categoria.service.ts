@@ -1,6 +1,7 @@
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -12,7 +13,10 @@ import { CategoriaEntity } from '../entity/categoria.entyty';
 import { ResponseCategoriaDto } from '../dto/response/response.categoria.dto';
 import { UsuarioService } from '@/api/usuario/service/usuario.service';
 import { PaginationService } from '@/core/services/pagination.service';
-import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
+import {
+  BusquedaCategoriaDto,
+  EstadoListadoCategoria,
+} from '../dto/busqueda.categoria';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
 import {
   CategoriaErrorMensaje,
@@ -44,9 +48,10 @@ export class CategoriaService {
     private readonly cache: CacheLecturaService,
   ) {}
 
-  async findAll(usuario_id: string, param: BusquedaPaginadaDto) {
+  async findAll(usuario_id: string, param: BusquedaCategoriaDto) {
     const { page, limit } = param;
     const q = param.q ?? '';
+    const estado = param.estado ?? EstadoListadoCategoria.ACTIVAS;
 
     const take = limit ?? DefaultPageSize.CATEGORY;
     const skip = this.paginationService.calculateOffset(take, page);
@@ -56,13 +61,14 @@ export class CategoriaService {
     const listado = await this.cache.leer(
       'categorias',
       usuario_id,
-      `lista:${page}:${take}:${q.toLowerCase()}`,
+      `lista:${estado}:${page}:${take}:${q.toLowerCase()}`,
       async () => {
         const [data, count] = await this.categoriaRepository.obtenerTodos(
           usuario,
           skip,
           take,
           q,
+          estado,
         );
 
         const categorias: CategoriaEntity[] = this.transform.transformDtoArray(
@@ -96,7 +102,7 @@ export class CategoriaService {
   }
 
   async create(dto: AgregarCategoriaDto, usuario_id?: string) {
-    const { nombre, descripcion, color, icono, tipo } = dto;
+    const { nombre, descripcion, color, icono, tipo, padreId } = dto;
 
     await this.validateNombreBD(nombre, null, usuario_id, tipo ?? Tipos.EGRESO);
 
@@ -106,6 +112,7 @@ export class CategoriaService {
       color,
       icono,
       tipo,
+      padreId,
       usuario: usuario_id,
     };
 
@@ -158,6 +165,9 @@ export class CategoriaService {
       }
     }
 
+    // null quita el padre; el bucle anterior descarta los null.
+    if (dto.padreId !== undefined) categoriaToUpdate.padreId = dto.padreId;
+
     // TODO: Ver como editar usuario
     delete categoriaToUpdate['usuario_id'];
 
@@ -183,6 +193,14 @@ export class CategoriaService {
     if (!categoria)
       throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
 
+    // La base repite la primera regla (CM004) si algo cambia en el medio.
+    if (await this.categoriaRepository.tieneMovimientos(id)) {
+      throw new ConflictException(CategoriaErrorMensaje.CATEGORY_HAS_MOVEMENTS);
+    }
+    if (await this.categoriaRepository.tieneHijas(id)) {
+      throw new ConflictException(CategoriaErrorMensaje.CATEGORY_HAS_CHILDREN);
+    }
+
     const deleted = await this.categoriaRepository.borrar(id);
 
     if (!deleted.affected) {
@@ -191,6 +209,60 @@ export class CategoriaService {
     await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato('categoria_borrada', usuario_id, id);
     return CategoriaMensaje.CATEGORY_DELETED;
+  }
+
+  async archivar(id: string, usuario_id: string, archivar: boolean) {
+    await this.exigirPropia(id, usuario_id);
+    if (archivar) {
+      await this.categoriaRepository.archivar(id, usuario_id);
+    } else {
+      await this.categoriaRepository.desarchivar(id);
+    }
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
+    registrarDato(
+      archivar ? 'categoria_archivada' : 'categoria_desarchivada',
+      usuario_id,
+      id,
+    );
+    return archivar
+      ? CategoriaMensaje.CATEGORY_ARCHIVED
+      : CategoriaMensaje.CATEGORY_UNARCHIVED;
+  }
+
+  /** Pasa los movimientos a otra categoría y elimina la original. */
+  async reassign(id: string, destinoId: string, usuario_id: string) {
+    if (id === destinoId) {
+      throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_BAD_TARGET);
+    }
+    const resultado = await this.categoriaRepository.reasignarYBorrar(
+      id,
+      destinoId,
+      usuario_id,
+    );
+    if (
+      resultado === 'no_encontrada' ||
+      resultado === 'destino_no_encontrado'
+    ) {
+      throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
+    }
+    if (resultado === 'destino_invalido') {
+      throw new BadRequestException(CategoriaErrorMensaje.CATEGORY_BAD_TARGET);
+    }
+    if (resultado === 'con_hijas') {
+      throw new ConflictException(CategoriaErrorMensaje.CATEGORY_HAS_CHILDREN);
+    }
+    await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
+    registrarDato('categoria_reasignada', usuario_id, id);
+    return {
+      message: CategoriaMensaje.CATEGORY_REASSIGNED,
+      movimientos_reasignados: resultado,
+    };
+  }
+
+  private async exigirPropia(id: string, usuario_id: string) {
+    if (!(await this.categoriaRepository.existeRegistro(id, usuario_id))) {
+      throw new NotFoundException(CategoriaErrorMensaje.CATEGORY_NOT_FOUND);
+    }
   }
 
   async recover(id: string, usuario_id: string) {
@@ -232,9 +304,7 @@ export class CategoriaService {
 
     if (existInBD) {
       this.logger.error(CategoriaErrorMensaje.CATEGORY_NOMBRE_EXIST);
-      throw new BadRequestException(
-        CategoriaErrorMensaje.CATEGORY_NOMBRE_EXIST,
-      );
+      throw new ConflictException(CategoriaErrorMensaje.CATEGORY_NOMBRE_EXIST);
     }
   }
 }

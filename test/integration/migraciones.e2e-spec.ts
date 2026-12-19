@@ -57,12 +57,14 @@ describe('Registro de migraciones (db:migrate)', () => {
       '001_init.sql',
       '004_cuentas_fr01.sql',
       '005_cuentas_borrado_carrera.sql',
+      '006_categorias_fr02.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
       '001_init.sql',
       '004_cuentas_fr01.sql',
       '005_cuentas_borrado_carrera.sql',
+      '006_categorias_fr02.sql',
     ]);
     for (const f of filas) {
       expect(f.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -77,7 +79,7 @@ describe('Registro de migraciones (db:migrate)', () => {
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(3);
+    expect(await registro()).toHaveLength(4);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -139,28 +141,34 @@ describe('Registro de migraciones (db:migrate)', () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       const res = await migrar(client, { dir: REAL, log });
-      expect(res.aplicadas).toEqual(['005_cuentas_borrado_carrera.sql']);
+      expect(res.aplicadas).toEqual([
+        '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
+      ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
         '001_init.sql',
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
       expect(mensajes).toContain(AL_DIA);
     });
 
-    it('001, 004 y 005 aplicadas a mano: las tres se registran', async () => {
+    it('001, 004, 005 y 006 aplicadas a mano: se registran todas', async () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       await client.query(leer('005_cuentas_borrado_carrera.sql'));
+      await client.query(leer('006_categorias_fr02.sql'));
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([]);
       expect(res.registradas).toEqual([
         '001_init.sql',
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
       ]);
     });
 
@@ -171,6 +179,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(res.aplicadas).toEqual([
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
       ]);
     });
   });

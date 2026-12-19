@@ -40,7 +40,7 @@ describe('Comportamiento que MySQL daba gratis', () => {
     const p = await crearPersona(app, db);
     await p
       .post('/categorias', { nombre: 'SUPER', tipo: 'Egreso' })
-      .expect(400);
+      .expect(409);
   });
 
   it('AC-02.2: el mismo nombre vale en el otro tipo', async () => {

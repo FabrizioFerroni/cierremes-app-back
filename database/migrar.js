@@ -30,6 +30,12 @@ const DETECTORES = {
                      'trg_cuentas_no_borrar_con_movimientos')
       AND tgrelid IN (to_regclass('public.movimientos'),
                       to_regclass('public.cuentas'))`,
+  '006_categorias_fr02.sql': `SELECT count(*) = 2
+      AND to_regprocedure('public.crear_categorias_por_defecto(uuid)') IS NOT NULL
+      AS aplicada
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'categorias'
+      AND column_name IN ('padre_id', 'archivada_en')`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
