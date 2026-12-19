@@ -1,5 +1,6 @@
 import {
   ArgumentsHost,
+  BadRequestException,
   Catch,
   ConflictException,
   ExceptionFilter,
@@ -8,28 +9,50 @@ import {
   Logger,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { CategoriaErrorMensaje } from '../../api/categorias/messages/categoria.message';
 import { CuentaErrorMensaje } from '../../api/cuentas/messages/cuenta.message';
 import { ApiRoutes } from '@utils/index';
 import { registrarRechazo } from '../registro/eventos-datos';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
 
+/** Errores propios de los triggers (005 y 006): código → excepción HTTP. */
+const DE_TRIGGER = {
+  CM001: ConflictException,
+  CM003: BadRequestException,
+  CM004: ConflictException,
+  CM005: BadRequestException,
+  CM006: ConflictException,
+};
+
 /**
- * Errores de los triggers de 005 (carrera entre borrar una cuenta y cargarle
- * movimientos): son un conflicto, no un fallo del servidor.
+ * Errores de la base que son culpa del pedido y no un fallo del servidor. Del
+ * 23505 no se reenvía el texto del motor: trae los valores.
  */
-function conflictoDeCuenta(error: unknown): ConflictException | undefined {
+function errorDeDatos(error: unknown): HttpException | undefined {
   if (!(error instanceof QueryFailedError)) return undefined;
   // El logger de la base (winston, format.metadata) mueve los campos del error
   // del driver a `metadata`, así que el código puede estar en cualquiera.
-  const driver = error.driverError as Error & {
-    code?: string;
-    metadata?: { code?: string };
-  };
+  type Campos = { code?: string; constraint?: string };
+  const driver = error.driverError as Error & Campos & { metadata?: Campos };
   const code = driver.code ?? driver.metadata?.code;
-  const { message } = driver;
-  if (code === 'CM001') return new ConflictException(message);
+  const constraint = driver.constraint ?? driver.metadata?.constraint;
+
+  if (code in DE_TRIGGER) return new DE_TRIGGER[code](driver.message);
   if (code === 'CM002') {
     return new ConflictException(CuentaErrorMensaje.ACCOUNT_HAS_MOVEMENTS);
+  }
+  if (code === '23505') {
+    return new ConflictException(
+      constraint === 'uq_categorias_nombre_usuario'
+        ? CategoriaErrorMensaje.CATEGORY_NOMBRE_EXIST
+        : MessagesError.DUPLICATE,
+    );
+  }
+  // Cambiar el tipo de una categoría con padre o con subcategorías.
+  if (code === '23503' && constraint === 'fk_categorias_padre') {
+    return new BadRequestException(
+      CategoriaErrorMensaje.CATEGORY_TYPE_HIERARCHY,
+    );
   }
   return undefined;
 }
@@ -39,7 +62,7 @@ export class CustomExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(CustomExceptionFilter.name);
 
   catch(error: HttpException, host: ArgumentsHost) {
-    const exception = conflictoDeCuenta(error) ?? error;
+    const exception = errorDeDatos(error) ?? error;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
     const request = ctx.getRequest();
