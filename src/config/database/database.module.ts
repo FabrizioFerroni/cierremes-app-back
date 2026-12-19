@@ -8,8 +8,10 @@ import BDFileLogs from './logger/BDFileLog';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { MovimientoEntity } from '@/api/movimientos/entity/movimientos.entity';
 import { TokenEntity } from '@/api/token/entity/token.entity';
+import { VerificadorMigraciones } from './verificador-migraciones.service';
 
 @Module({
+  providers: [VerificadorMigraciones],
   imports: [
     ConfigModule.forRoot({
       isGlobal: false,

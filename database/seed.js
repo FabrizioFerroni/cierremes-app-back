@@ -1,5 +1,6 @@
-// Aplica el esquema (y en desarrollo, los seeds) usando las variables DATABASE_*.
-// Uso: node database/aplicar.js esquema | seeds
+// Aplica los seeds de desarrollo usando las variables DATABASE_*.
+// El esquema NO se aplica aquí: lo hace `npm run db:migrate` (database/migrar.js).
+// Uso: npm run db:seeds
 const { readFileSync } = require('fs');
 const { join } = require('path');
 const { hash } = require('bcrypt');
@@ -8,10 +9,20 @@ require('dotenv').config({ path: `.env.${process.env.NODE_ENV}.local` });
 
 const env = process.env.NODE_ENV;
 const que = process.argv[2];
-const archivos = { esquema: '001_init.sql', seeds: 'seeds/002_seed_dev.sql' };
+
+if (!env) {
+  console.error(
+    'NODE_ENV no está definido: usa npm run db:seeds (o db:seeds:w en Windows)',
+  );
+  process.exit(1);
+}
+const archivos = {
+  seeds: ['seeds/002_seed_dev.sql'],
+};
 
 async function main() {
-  if (!archivos[que]) throw new Error('Indicar "esquema" o "seeds"');
+  if (!archivos[que])
+    throw new Error('Indicar "seeds" (el esquema se aplica con db:migrate)');
   // Los seeds crean usuarios de prueba: solo desarrollo.
   if (que === 'seeds' && env !== 'development') {
     throw new Error('Los seeds solo se aplican con NODE_ENV=development');
@@ -44,8 +55,10 @@ async function main() {
         [await hash(process.env.SEED_PASSWORD, 10)],
       );
     }
-    await client.query(readFileSync(join(__dirname, archivos[que]), 'utf8'));
-    console.log(`Aplicado: ${archivos[que]}`);
+    for (const archivo of archivos[que]) {
+      await client.query(readFileSync(join(__dirname, archivo), 'utf8'));
+      console.log(`Aplicado: ${archivo}`);
+    }
   } finally {
     await client.end();
   }

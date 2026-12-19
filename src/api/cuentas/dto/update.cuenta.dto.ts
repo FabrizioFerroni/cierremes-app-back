@@ -2,10 +2,12 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEnum,
   IsNumber,
+  IsPositive,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { TipoCuenta } from '../utils/cuentas.enum';
@@ -35,10 +37,25 @@ export class EditarCuentaDto {
   icono: string;
 
   @IsString()
-  @MinLength(1)
+  @Matches(/^[A-Z]{3}$/, {
+    message:
+      'La moneda debe ser un código ISO 4217 de 3 letras, por ejemplo ARS',
+  })
   @IsOptional()
   @ApiProperty()
   moneda: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  @ApiProperty({ required: false })
+  color?: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive({ message: 'El límite de crédito debe ser mayor que 0' })
+  @IsOptional()
+  @ApiProperty({ required: false })
+  limite_credito?: number;
 
   @IsEnum(TipoCuenta)
   @MinLength(1)

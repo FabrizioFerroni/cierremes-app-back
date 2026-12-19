@@ -124,13 +124,15 @@ describe('Caché de lectura', () => {
     expect((await cuenta(a)).nombre).toBe('Renombrada');
     expect((await listaMovimientos(a))[0].cuenta.nombre).toBe('Renombrada');
 
-    await a.delete(url).expect(200);
-    await a.get(url).expect(404);
+    // La cuenta con movimientos no se borra (AC-01.4): se borra la vacía.
+    const urlVacia = `/cuentas/${lista.find((c) => c.nombre === 'Banco').id}`;
+    await a.delete(urlVacia).expect(200);
+    await a.get(urlVacia).expect(404);
     expect(await listaCuentas(a)).toHaveLength(1);
 
-    await a.post(url).expect(200);
+    await a.post(urlVacia).expect(200);
     expect(await listaCuentas(a)).toHaveLength(2);
-    await a.get(url).expect(200);
+    await a.get(urlVacia).expect(200);
   });
 
   it('editar una categoría invalida el listado de movimientos', async () => {

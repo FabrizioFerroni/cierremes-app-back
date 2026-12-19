@@ -7,7 +7,9 @@ import { setupSwagger } from './config/swagger/config.swagger.app';
 import { configApp } from './config/app/config.app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // abortOnError false: si falla el arranque (p. ej. migraciones pendientes)
+  // se imprime el mensaje y se sale con código 1, sin volcado de memoria.
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
 
   const hostCors = configApp().frontHost;
   const hostMethods = configApp().hostMethod;
@@ -52,4 +54,7 @@ async function bootstrap() {
 
   await app.listen(apiPort);
 }
-bootstrap();
+bootstrap().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

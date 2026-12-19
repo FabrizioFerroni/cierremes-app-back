@@ -46,6 +46,24 @@ export class CuentaEntity {
   @Column({ nullable: true })
   icono: string;
 
+  @Column({ type: 'text', nullable: true })
+  color: string;
+
+  /** Solo tarjetas de crédito: disponible = límite - deuda. */
+  @Column({
+    name: 'limite_credito',
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  limiteCredito: number | null;
+
+  /** Archivada: no sale en selectores nuevos, conserva historial. */
+  @Column({ name: 'archivada_en', type: 'timestamptz', nullable: true })
+  archivadaEn: Date | null;
+
   @Column({ type: 'char', length: 3 })
   moneda: string;
 

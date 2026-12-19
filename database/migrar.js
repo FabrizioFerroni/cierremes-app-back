@@ -1,0 +1,233 @@
+// Registro de migraciones: aplica en orden solo los database/NNN_*.sql que
+// faltan y los anota en schema_migrations (nombre, fecha, checksum).
+// Uso:  npm run db:migrate
+//       npm run db:migrate -- --registrar 004_cuentas_fr01.sql
+const { createHash } = require('crypto');
+const { readdirSync, readFileSync } = require('fs');
+const { join } = require('path');
+
+const AL_DIA = 'Base al día, sin migraciones pendientes';
+// Migraciones: 001_nombre.sql. Los scripts *_verificacion.sql no lo son.
+const ES_MIGRACION = /^\d{3}_.+\.sql$/;
+const ES_VERIFICACION = /_verificacion\.sql$/;
+// Evita que dos procesos migren a la vez.
+const CLAVE_BLOQUEO = 727_001;
+
+// Detectan una migración ya aplicada a mano (sin registro). Devuelven true si
+// el esquema ya tiene sus cambios. Solo se consultan si el archivo no está
+// registrado.
+const DETECTORES = {
+  '001_init.sql': `SELECT to_regclass('public.usuarios') IS NOT NULL
+    AND to_regclass('public.cuentas') IS NOT NULL
+    AND to_regclass('public.movimientos') IS NOT NULL AS aplicada`,
+  '004_cuentas_fr01.sql': `SELECT count(*) = 3 AS aplicada
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'cuentas'
+      AND column_name IN ('color', 'archivada_en', 'limite_credito')`,
+  '005_cuentas_borrado_carrera.sql': `SELECT count(*) = 2 AS aplicada
+    FROM pg_trigger
+    WHERE tgname IN ('trg_movimientos_cuenta_no_borrada',
+                     'trg_cuentas_no_borrar_con_movimientos')
+      AND tgrelid IN (to_regclass('public.movimientos'),
+                      to_regclass('public.cuentas'))`,
+};
+
+/** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
+function checksum(texto) {
+  return createHash('sha256')
+    .update(texto.replace(/\r\n/g, '\n'))
+    .digest('hex');
+}
+
+function listarMigraciones(dir) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(
+      (e) =>
+        e.isFile() &&
+        ES_MIGRACION.test(e.name) &&
+        !ES_VERIFICACION.test(e.name),
+    )
+    .map((e) => e.name)
+    .sort();
+}
+
+const leer = (dir, nombre) => readFileSync(join(dir, nombre), 'utf8');
+
+async function asegurarTabla(client) {
+  await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    nombre      text PRIMARY KEY,
+    aplicada_en timestamptz NOT NULL DEFAULT now(),
+    checksum    text NOT NULL
+  )`);
+}
+
+async function anotar(client, nombre, contenido) {
+  await client.query(
+    'INSERT INTO schema_migrations (nombre, checksum) VALUES ($1, $2)',
+    [nombre, checksum(contenido)],
+  );
+}
+
+async function migrar(client, { dir, log = console.log }) {
+  await asegurarTabla(client);
+  await client.query('SELECT pg_advisory_lock($1)', [CLAVE_BLOQUEO]);
+  try {
+    const archivos = listarMigraciones(dir);
+    const { rows } = await client.query(
+      'SELECT nombre, checksum FROM schema_migrations',
+    );
+    const registradas = new Map(rows.map((r) => [r.nombre, r.checksum]));
+
+    // Antes de tocar nada: un archivo ya aplicado no puede haber cambiado.
+    for (const nombre of archivos) {
+      if (
+        registradas.has(nombre) &&
+        registradas.get(nombre) !== checksum(leer(dir, nombre))
+      ) {
+        throw new Error(
+          `${nombre} cambió después de aplicarse (checksum distinto). No se aplicó nada. Crea una migración nueva en vez de editarla.`,
+        );
+      }
+    }
+
+    const resultado = { aplicadas: [], registradas: [] };
+    for (const nombre of archivos.filter((n) => !registradas.has(n))) {
+      const contenido = leer(dir, nombre);
+      const detector = DETECTORES[nombre];
+      if (detector && (await client.query(detector)).rows[0].aplicada) {
+        await anotar(client, nombre, contenido);
+        resultado.registradas.push(nombre);
+        log(`Ya estaba aplicada, registrada sin ejecutar: ${nombre}`);
+        continue;
+      }
+      await client.query('BEGIN');
+      try {
+        await client.query(contenido);
+        await anotar(client, nombre, contenido);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw new Error(`Falló ${nombre}: ${error.message}`);
+      }
+      resultado.aplicadas.push(nombre);
+      log(`Aplicada: ${nombre}`);
+    }
+    if (!resultado.aplicadas.length && !resultado.registradas.length) {
+      log(AL_DIA);
+    }
+    return resultado;
+  } finally {
+    await client.query('SELECT pg_advisory_unlock($1)', [CLAVE_BLOQUEO]);
+  }
+}
+
+/**
+ * Estado de la base respecto de los archivos, sin escribir nada: lo usa el
+ * arranque de la app. No crea schema_migrations ni aplica migraciones.
+ */
+async function estado(client, { dir }) {
+  const { rows: tabla } = await client.query(
+    "SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existe",
+  );
+  const tablaExiste = tabla[0].existe;
+  const { rows } = tablaExiste
+    ? await client.query('SELECT nombre, checksum FROM schema_migrations')
+    : { rows: [] };
+  const registradas = new Map(rows.map((r) => [r.nombre, r.checksum]));
+  const archivos = listarMigraciones(dir);
+  return {
+    tablaExiste,
+    pendientes: archivos.filter((n) => !registradas.has(n)),
+    modificadas: archivos.filter(
+      (n) =>
+        registradas.has(n) && registradas.get(n) !== checksum(leer(dir, n)),
+    ),
+  };
+}
+
+/** Lanza un error claro si hay migraciones pendientes o un archivo cambió. */
+async function verificar(client, { dir }) {
+  const { tablaExiste, pendientes, modificadas } = await estado(client, {
+    dir,
+  });
+  if (modificadas.length) {
+    throw new Error(
+      `La migración ${modificadas.join(', ')} cambió después de aplicarse (checksum distinto). La app no arranca. Restaura el archivo original y crea una migración nueva.`,
+    );
+  }
+  if (pendientes.length) {
+    const n = pendientes.length;
+    const hay =
+      n === 1 ? 'Hay 1 migración pendiente' : `Hay ${n} migraciones pendientes`;
+    const nota = tablaExiste
+      ? ''
+      : ' Si ya las aplicaste a mano, db:migrate las registra sin volver a correrlas.';
+    throw new Error(
+      `${hay}: ${pendientes.join(', ')}. Ejecutá npm run db:migrate.${nota}`,
+    );
+  }
+}
+
+/** Anota un archivo como aplicado sin ejecutarlo (base migrada a mano). */
+async function registrar(client, { dir, archivo, log = console.log }) {
+  if (!listarMigraciones(dir).includes(archivo)) {
+    throw new Error(`No existe la migración ${archivo} en ${dir}`);
+  }
+  await asegurarTabla(client);
+  await anotar(client, archivo, leer(dir, archivo));
+  log(`Registrada sin ejecutar: ${archivo}`);
+}
+
+async function main() {
+  require('dotenv').config({
+    path: `.env.${process.env.NODE_ENV}.local`,
+  });
+  const { Client } = require('pg');
+  const env = process.env.NODE_ENV;
+  if (!env) {
+    throw new Error(
+      'NODE_ENV no está definido: usa npm run db:migrate (o db:migrate:w en Windows)',
+    );
+  }
+  if (!['development', 'stage', 'test'].includes(env)) {
+    throw new Error('Producción requiere confirmación y no usa este script');
+  }
+  const i = process.argv.indexOf('--registrar');
+  const client = new Client({
+    host: process.env.DATABASE_HOST,
+    port: Number(process.env.DATABASE_PORT) || 5432,
+    user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD,
+    database: process.env.DATABASE_BASEDATOS,
+  });
+  console.log(
+    `Conectando a ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}...`,
+  );
+  await client.connect();
+  try {
+    if (i >= 0) {
+      await registrar(client, { dir: __dirname, archivo: process.argv[i + 1] });
+    } else {
+      await migrar(client, { dir: __dirname });
+    }
+  } finally {
+    await client.end();
+  }
+}
+
+module.exports = {
+  migrar,
+  registrar,
+  estado,
+  verificar,
+  checksum,
+  listarMigraciones,
+  AL_DIA,
+};
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+}

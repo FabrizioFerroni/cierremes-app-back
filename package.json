@@ -30,10 +30,10 @@
     "test:e2e": "NODE_ENV=test jest --config ./test/jest-e2e.json --detectOpenHandles --no-cache --forceExit",
     "test:e2e:w": "cross-env NODE_ENV=test jest --config ./test/jest-e2e.json --detectOpenHandles --no-cache --forceExit",
     "test:integration": "jest --config ./test/jest-integration.json --runInBand --forceExit",
-    "db:esquema": "node database/aplicar.js esquema",
-    "db:esquema:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/aplicar.js esquema",
-    "db:seeds": "node database/aplicar.js seeds",
-    "db:seeds:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/aplicar.js seeds"
+    "db:migrate": "NODE_ENV=development TZ=America/Argentina/Cordoba node database/migrar.js",
+    "db:migrate:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/migrar.js",
+    "db:seeds": "NODE_ENV=development TZ=America/Argentina/Cordoba node database/seed.js seeds",
+    "db:seeds:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba node database/seed.js seeds"
   },
   "dependencies": {
     "@nestjs/axios": "^3.0.2",
