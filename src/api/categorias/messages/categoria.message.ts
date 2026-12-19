@@ -17,6 +17,7 @@ export enum CategoriaErrorMensaje {
   CATEGORY_NOMBRE_EXIST = 'La categoria con ese nombre ya esta registrada, por favor ingrese otro',
   CATEGORY_HAS_MOVEMENTS = 'La categoría tiene movimientos: reasignalos a otra o archivala',
   CATEGORY_HAS_CHILDREN = 'La categoría tiene subcategorías: quitales el padre o eliminalas primero',
+  CATEGORY_PARENT_ARCHIVED = 'La categoría padre está archivada: desarchivala primero o quitale el padre a la subcategoría',
   CATEGORY_BAD_TARGET = 'La categoría de destino debe ser otra, activa y del mismo tipo',
   CATEGORY_TYPE_HIERARCHY = 'La categoría padre y sus subcategorías deben ser del mismo tipo',
 }

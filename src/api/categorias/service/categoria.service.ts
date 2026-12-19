@@ -215,8 +215,10 @@ export class CategoriaService {
     await this.exigirPropia(id, usuario_id);
     if (archivar) {
       await this.categoriaRepository.archivar(id, usuario_id);
-    } else {
-      await this.categoriaRepository.desarchivar(id);
+    } else if (!(await this.categoriaRepository.desarchivar(id))) {
+      throw new ConflictException(
+        CategoriaErrorMensaje.CATEGORY_PARENT_ARCHIVED,
+      );
     }
     await this.cache.invalidar(usuario_id, 'categorias', 'movimientos');
     registrarDato(

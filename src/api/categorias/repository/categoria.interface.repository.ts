@@ -24,7 +24,7 @@ export abstract class CategoriaInterfaceRepository extends BaseAbstractRepositor
     estado?: EstadoListadoCategoria,
   ): Promise<[CategoriaEntity[], number]>;
   abstract archivar(id: string, usuarioId: string): Promise<void>;
-  abstract desarchivar(id: string): Promise<void>;
+  abstract desarchivar(id: string): Promise<boolean>;
   abstract tieneHijas(id: string): Promise<boolean>;
   /** Devuelve cuántos movimientos pasó al destino, o por qué no pudo. */
   abstract reasignarYBorrar(

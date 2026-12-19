@@ -152,16 +152,39 @@ export class CategoriaRepository
 
   /** Archiva la categoría y sus subcategorías. */
   async archivar(id: string, usuarioId: string): Promise<void> {
-    await this.repository.query(
-      `UPDATE categorias SET archivada_en = now(), updated_at = now()
-        WHERE (id = $1 OR padre_id = $1) AND usuario_id = $2
-          AND deleted_at IS NULL AND archivada_en IS NULL`,
-      [id, usuarioId],
-    );
+    await this.repository.manager.transaction(async (manager) => {
+      // Espera a un desarchivado en curso: el UPDATE ve lo que dejó.
+      await manager.query(
+        'SELECT 1 FROM categorias WHERE id = $1 FOR NO KEY UPDATE',
+        [id],
+      );
+      await manager.query(
+        `UPDATE categorias SET archivada_en = now(), updated_at = now()
+          WHERE (id = $1 OR padre_id = $1) AND usuario_id = $2
+            AND deleted_at IS NULL AND archivada_en IS NULL`,
+        [id, usuarioId],
+      );
+    });
   }
 
-  async desarchivar(id: string): Promise<void> {
-    await this.repository.update(id, { archivadaEn: null });
+  /** Devuelve false si el padre está archivado. */
+  async desarchivar(id: string): Promise<boolean> {
+    return await this.repository.manager.transaction(async (manager) => {
+      // Mismo orden de bloqueo que los triggers de 006: por id.
+      const filas: {
+        id: string;
+        archivada_en: Date | null;
+      }[] = await manager.query(
+        `SELECT id, archivada_en FROM categorias
+          WHERE id = $1
+             OR id = (SELECT padre_id FROM categorias WHERE id = $1)
+          ORDER BY id FOR NO KEY UPDATE`,
+        [id],
+      );
+      if (filas.some((f) => f.id !== id && f.archivada_en)) return false;
+      await manager.update(CategoriaEntity, id, { archivadaEn: null });
+      return true;
+    });
   }
 
   async tieneHijas(id: string): Promise<boolean> {

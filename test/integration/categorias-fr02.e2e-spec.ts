@@ -227,6 +227,18 @@ describe('FR-02 Categorías', () => {
       expect((await fila(otra)).archivada_en).not.toBeNull();
     });
 
+    it('no se desarchiva una hija con el padre archivado (409)', async () => {
+      const p = await crearPersona(app, db);
+      const padre = await crear(p);
+      const hija = await crear(p, { padreId: padre });
+      await p.post(`/categorias/${padre}/archivar`).expect(200);
+      const res = await p.post(`/categorias/${hija}/desarchivar`).expect(409);
+      expect(res.body.message.message).toBe(
+        CategoriaErrorMensaje.CATEGORY_PARENT_ARCHIVED,
+      );
+      expect((await fila(hija)).archivada_en).not.toBeNull();
+    });
+
     it('archivar una hija no toca al padre', async () => {
       const p = await crearPersona(app, db);
       const padre = await crear(p);
@@ -390,6 +402,44 @@ describe('FR-02 Categorías', () => {
       await hastaQueEspere();
       await otra.query('COMMIT');
       expect((await alta).status).toBe(409);
+    });
+
+    it('desarchivar una hija mientras se archiva el padre da 409', async () => {
+      const p = await crearPersona(app, db);
+      const padre = await crear(p);
+      const hija = await crear(p, { padreId: padre });
+      await p.post(`/categorias/${hija}/archivar`).expect(200);
+      await otra.query('BEGIN');
+      await otra.query(
+        'UPDATE categorias SET archivada_en = now() WHERE id = $1',
+        [padre],
+      );
+      const alta = p.post(`/categorias/${hija}/desarchivar`).then((r) => r);
+      await hastaQueEspere();
+      await otra.query('COMMIT');
+      expect((await alta).status).toBe(409);
+      expect((await fila(hija)).archivada_en).not.toBeNull();
+    });
+
+    it('archivar el padre espera un desarchivado en curso y lo incluye', async () => {
+      const p = await crearPersona(app, db);
+      const padre = await crear(p);
+      const hija = await crear(p, { padreId: padre });
+      await p.post(`/categorias/${hija}/archivar`).expect(200);
+      await otra.query('BEGIN');
+      await otra.query(
+        'SELECT 1 FROM categorias WHERE id = $1 FOR NO KEY UPDATE',
+        [padre],
+      );
+      await otra.query(
+        'UPDATE categorias SET archivada_en = NULL WHERE id = $1',
+        [hija],
+      );
+      const baja = p.post(`/categorias/${padre}/archivar`).then((r) => r);
+      await hastaQueEspere();
+      await otra.query('COMMIT');
+      expect((await baja).status).toBe(200);
+      expect((await fila(hija)).archivada_en).not.toBeNull();
     });
   });
 });
