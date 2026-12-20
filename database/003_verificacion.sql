@@ -184,8 +184,7 @@ BEGIN
             '92000000-0000-4000-8000-000000000001',
             '90000000-0000-4000-8000-000000000001');
     RAISE EXCEPTION 'Se aceptó un egreso con categoría de ingreso';
-  -- CM009 (008) avisa antes que la FK; las dos rechazan el tipo cruzado.
-  EXCEPTION WHEN foreign_key_violation OR SQLSTATE 'CM009' THEN
+  EXCEPTION WHEN foreign_key_violation THEN
     RAISE NOTICE 'OK: tipo de categoría coherente con el movimiento';
   END;
 END $$;

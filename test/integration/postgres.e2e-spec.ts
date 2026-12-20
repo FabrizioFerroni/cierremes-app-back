@@ -149,7 +149,16 @@ describe('Comportamiento que MySQL daba gratis', () => {
   });
 
   it('el SQL de verificación y los seeds corren, los seeds dos veces', async () => {
-    const limpio = sql('003_verificacion.sql').replace(/^\\.*$/gm, '');
+    // La 003 es una migración ya registrada: no se edita. En una base con la
+    // 008, el tipo cruzado lo rechaza CM009 antes que la clave foránea (eso se
+    // prueba en movimientos-fr03); aquí solo se acepta ese código en memoria.
+    const original = sql('003_verificacion.sql');
+    const aceptaCm009 = original.replace(
+      'EXCEPTION WHEN foreign_key_violation THEN',
+      "EXCEPTION WHEN foreign_key_violation OR SQLSTATE 'CM009' THEN",
+    );
+    expect(aceptaCm009).not.toBe(original);
+    const limpio = aceptaCm009.replace(/^\\.*$/gm, '');
     await db.query(limpio);
 
     const sembrar = (clave: string) =>
