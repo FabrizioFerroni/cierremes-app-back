@@ -30,6 +30,18 @@ const DETECTORES = {
                      'trg_cuentas_no_borrar_con_movimientos')
       AND tgrelid IN (to_regclass('public.movimientos'),
                       to_regclass('public.cuentas'))`,
+  '008_movimientos_fr03.sql': `SELECT count(*) = 5 AS aplicada
+    FROM (
+      SELECT column_name AS n FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'movimientos'
+        AND column_name IN ('contraparte', 'nota')
+      UNION ALL
+      SELECT tgname FROM pg_trigger
+      WHERE tgrelid = to_regclass('public.movimientos') AND tgenabled <> 'D'
+        AND tgname IN ('trg_movimientos_cuenta_activa',
+                       'trg_movimientos_fecha_futura',
+                       'trg_movimientos_categoria_tipo')
+    ) t`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

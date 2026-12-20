@@ -11,6 +11,7 @@ import { QueryFailedError } from 'typeorm';
 import { CuentaErrorMensaje } from '../../api/cuentas/messages/cuenta.message';
 import { ApiRoutes } from '@utils/index';
 import { registrarRechazo } from '../registro/eventos-datos';
+import { errorDeMovimiento } from './errores-movimientos';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
 
 /**
@@ -39,7 +40,8 @@ export class CustomExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(CustomExceptionFilter.name);
 
   catch(error: HttpException, host: ArgumentsHost) {
-    const exception = conflictoDeCuenta(error) ?? error;
+    const exception =
+      conflictoDeCuenta(error) ?? errorDeMovimiento(error) ?? error;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
     const request = ctx.getRequest();

@@ -158,7 +158,9 @@ describe('Borrado definitivo de una cuenta archivada', () => {
     expect(await contar(p.cuentaId)).toEqual({ cuentas: 1, movimientos: 2 });
   });
 
-  it('también borra un movimiento que se confirma mientras espera', async () => {
+  // Antes de la 008 un movimiento podía colarse en una cuenta archivada
+  // mientras el borrado esperaba. Ahora la base lo rechaza (CM007).
+  it('una cuenta archivada no admite movimientos nuevos aunque el borrado esté esperando', async () => {
     const p = await conHistorial();
     const otra = new Client({
       host: process.env.DATABASE_HOST,
@@ -170,28 +172,18 @@ describe('Borrado definitivo de una cuenta archivada', () => {
     await otra.connect();
     try {
       await otra.query('BEGIN');
-      await otra.query(
-        `INSERT INTO movimientos
-           (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id, usuario_id)
-         VALUES ('Egreso', 1, '2026-12-01', 'compra', 100, $1, $2, $3)`,
-        [p.egresoId, p.cuentaId, p.id],
-      );
-      const peticion = borrar(p, p.cuentaId, { confirmar: true }).then(
-        (r) => r,
-      );
-      for (let i = 0; ; i++) {
-        const filas = await db.query(
-          `SELECT 1 FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        if (filas.length) break;
-        if (i > 200) throw new Error('El borrado nunca esperó el bloqueo');
-        await new Promise((r) => setTimeout(r, 25));
-      }
-      await otra.query('COMMIT');
-      const res = await peticion;
+      await expect(
+        otra.query(
+          `INSERT INTO movimientos
+             (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id, usuario_id)
+           VALUES ('Egreso', 1, '2026-12-01', 'compra', 100, $1, $2, $3)`,
+          [p.egresoId, p.cuentaId, p.id],
+        ),
+      ).rejects.toThrow(/cuenta está archivada/);
+      await otra.query('ROLLBACK');
+      const res = await borrar(p, p.cuentaId, { confirmar: true });
       expect(res.status).toBe(200);
-      expect(res.body.data.movimientos_borrados).toBe(3);
+      expect(res.body.data.movimientos_borrados).toBe(2);
     } finally {
       await otra.end();
     }

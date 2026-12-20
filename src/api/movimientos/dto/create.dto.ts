@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
@@ -50,4 +51,17 @@ export class AgregarMovimientoDto {
   @IsNotEmpty()
   @ApiProperty()
   cuenta_id: string;
+
+  @IsString()
+  @Matches(/\S/, {
+    message: 'La contraparte no puede estar vacía ni tener solo espacios',
+  })
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  contraparte?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  nota?: string | null;
 }

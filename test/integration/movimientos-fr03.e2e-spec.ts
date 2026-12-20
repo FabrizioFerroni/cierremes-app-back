@@ -1,0 +1,359 @@
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { crearApp, crearCuenta, crearPersona, saldoDe } from '../support/app';
+
+// FR-03 (issue #34). Pruebas escritas antes del código: deben fallar hasta
+// que se implementen los campos contraparte y nota, y los triggers 008.
+const PAGADO = 1;
+const PENDIENTE = 0;
+const ZONA = 'America/Argentina/Cordoba';
+
+/** Fecha de hoy en Córdoba (YYYY-MM-DD), independiente de la zona del proceso. */
+const hoyEnCordoba = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+const diaSiguiente = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+describe('FR-03 Movimientos (integración)', () => {
+  let app: INestApplication;
+  let db: DataSource;
+
+  beforeAll(async () => ({ app, db } = await crearApp()));
+  afterAll(() => app.close());
+
+  type Persona = Awaited<ReturnType<typeof crearPersona>>;
+
+  const mov = (p: Persona, extra: object = {}) => ({
+    tipo: 'Egreso',
+    estado: PAGADO,
+    fecha: '2026-12-01',
+    concepto: 'compra',
+    movimiento: 100,
+    categoria_id: p.egresoId,
+    cuenta_id: p.cuentaId,
+    ...extra,
+  });
+
+  const alta = async (p: Persona, extra: object = {}) => {
+    await p.post('/movimientos', mov(p, extra)).expect(201);
+    const [fila] = await db.query(
+      'SELECT id FROM movimientos WHERE usuario_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [p.id],
+    );
+    return fila.id as string;
+  };
+
+  const fila = async (id: string) =>
+    (
+      await db.query(
+        'SELECT contraparte, nota, deleted_at, importe FROM movimientos WHERE id = $1',
+        [id],
+      )
+    )[0];
+
+  /** Error de la base, con su código SQLSTATE o personalizado. */
+  const errorDeBase = async (promesa: Promise<unknown>) => {
+    const error = (await promesa.catch((e: unknown) => e)) as {
+      code?: string;
+      driverError?: { code?: string; constraint?: string };
+      message?: string;
+    };
+    return {
+      code: error?.driverError?.code ?? error?.code,
+      constraint: error?.driverError?.constraint,
+      message: error?.message ?? '',
+    };
+  };
+
+  // --- AC-03.1 ------------------------------------------------------------
+
+  it('AC-03.1: egreso pagado de 100 sobre 500 deja 400; pendiente deja 500', async () => {
+    const pagado = await crearPersona(app, db, 500);
+    await alta(pagado);
+    expect(await saldoDe(db, pagado.cuentaId)).toBe(400);
+
+    const pendiente = await crearPersona(app, db, 500);
+    await alta(pendiente, { estado: PENDIENTE });
+    expect(await saldoDe(db, pendiente.cuentaId)).toBe(500);
+  });
+
+  // --- AC-03.2 ------------------------------------------------------------
+
+  it('AC-03.2: pendiente de 100 pasa a pagado y descuenta 100 una sola vez', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, { estado: PENDIENTE });
+    await p.put(`/movimientos/${id}`, { estado: PAGADO }).expect(200);
+    await p.put(`/movimientos/${id}`, { estado: PAGADO }).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(400);
+  });
+
+  // --- AC-03.3 ------------------------------------------------------------
+
+  it('AC-03.3: editar de 100 a 150 descuenta 50 adicionales', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    await p.put(`/movimientos/${id}`, { movimiento: 150 }).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(350);
+  });
+
+  it('AC-03.3: cambiar la cuenta mueve el saldo de ambas', async () => {
+    const p = await crearPersona(app, db, 500);
+    const destino = await crearCuenta(db, p.id, 0);
+    const id = await alta(p);
+    await p.put(`/movimientos/${id}`, { cuenta_id: destino.id }).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+    expect(await saldoDe(db, destino.id)).toBe(-100);
+  });
+
+  // --- AC-03.4 ------------------------------------------------------------
+
+  it('AC-03.4: borrar un ingreso pagado de 200 resta 200; restaurarlo los vuelve a sumar', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      movimiento: 200,
+    });
+    expect(await saldoDe(db, p.cuentaId)).toBe(700);
+
+    await p.delete(`/movimientos/${id}`).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+
+    await p.post(`/movimientos/${id}`).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(700);
+  });
+
+  // --- AC-03.5 ------------------------------------------------------------
+
+  it('AC-03.5: categoría de ingreso en un egreso da 400 con mensaje explicativo', async () => {
+    const p = await crearPersona(app, db, 500);
+    const res = await p
+      .post('/movimientos', mov(p, { categoria_id: p.ingresoId }))
+      .expect(400);
+    expect(JSON.stringify(res.body)).toMatch(/tipo/i);
+  });
+
+  it('AC-03.5: categoría de otro usuario da 404 (no revela que existe), no 500', async () => {
+    const p = await crearPersona(app, db, 500);
+    const ajena = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', mov(p, { categoria_id: ajena.egresoId }))
+      .expect(404);
+  });
+
+  it('AC-03.5: la base rechaza categoría de otro tipo (CM009) con su código', async () => {
+    const p = await crearPersona(app, db, 500);
+    const error = await errorDeBase(
+      db.query(
+        `INSERT INTO movimientos (tipo, estado, fecha, concepto, importe,
+           categoria_id, cuenta_id, usuario_id)
+         VALUES ('Egreso', 1, '2026-12-01', 'x', 10, $1, $2, $3)`,
+        [p.ingresoId, p.cuentaId, p.id],
+      ),
+    );
+    // El SQLSTATE no llega a QueryFailedError en esta app: se verifica el mensaje del trigger.
+    expect(error.message).toMatch(/categoría no corresponde al tipo/);
+  });
+
+  // --- AC-03.6 ------------------------------------------------------------
+
+  it('AC-03.6: crear, editar y borrar pendientes no cambia el saldo', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, { estado: PENDIENTE });
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+
+    await p.put(`/movimientos/${id}`, { movimiento: 150 }).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+
+    await p.delete(`/movimientos/${id}`).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+  });
+
+  // --- AC-03.7 ------------------------------------------------------------
+
+  it('AC-03.7: contraparte "Juan Pérez" y nota se guardan y vuelven en el detalle', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      contraparte: 'Juan Pérez',
+      nota: 'Pagado en efectivo',
+    });
+    const guardada = await fila(id);
+    expect(guardada.contraparte).toBe('Juan Pérez');
+    expect(guardada.nota).toBe('Pagado en efectivo');
+
+    const res = await p.get(`/movimientos/${id}`).expect(200);
+    expect(res.body.data.contraparte).toBe('Juan Pérez');
+    expect(res.body.data.nota).toBe('Pagado en efectivo');
+  });
+
+  it('AC-03.7: un gasto común sin contraparte se guarda igual', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    const guardada = await fila(id);
+    expect(guardada.contraparte).toBeNull();
+    expect(await saldoDe(db, p.cuentaId)).toBe(400);
+  });
+
+  // --- Contraparte y nota (extras) ----------------------------------------
+
+  it('contraparte vacía o solo espacios se rechaza con mensaje y no se guarda', async () => {
+    const p = await crearPersona(app, db, 500);
+    const res = await p
+      .post('/movimientos', mov(p, { contraparte: '   ' }))
+      .expect(400);
+    expect(JSON.stringify(res.body)).toMatch(
+      /contraparte.*(vac[ií]a|espacios)/i,
+    );
+    const [{ total }] = await db.query(
+      'SELECT count(*)::int AS total FROM movimientos WHERE usuario_id = $1',
+      [p.id],
+    );
+    expect(total).toBe(0);
+  });
+
+  it('la base rechaza contraparte en blanco (23514, ck_mov_contraparte)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const error = await errorDeBase(
+      db.query(
+        `INSERT INTO movimientos (tipo, estado, fecha, concepto, importe,
+           categoria_id, cuenta_id, usuario_id, contraparte)
+         VALUES ('Egreso', 1, '2026-12-01', 'x', 10, $1, $2, $3, '   ')`,
+        [p.egresoId, p.cuentaId, p.id],
+      ),
+    );
+    // El SQLSTATE no llega a QueryFailedError en esta app: se verifica el nombre de la constraint en el mensaje.
+    expect(error.message).toMatch(/ck_mov_contraparte/);
+  });
+
+  it('nota se guarda tal cual y se puede omitir', async () => {
+    const p = await crearPersona(app, db, 500);
+    const conNota = await alta(p, { nota: 'Factura 0042' });
+    const sinNota = await alta(p);
+    expect((await fila(conNota)).nota).toBe('Factura 0042');
+    expect((await fila(sinNota)).nota).toBeNull();
+  });
+
+  it('importe con más de 2 decimales se rechaza (400)', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p.post('/movimientos', mov(p, { movimiento: 100.125 })).expect(400);
+  });
+
+  // --- Fecha futura (008, CM008) ------------------------------------------
+
+  it('fecha futura con estado Pagado da 400 (CM008)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const res = await p
+      .post(
+        '/movimientos',
+        mov(p, { fecha: diaSiguiente(hoyEnCordoba()), estado: PAGADO }),
+      )
+      .expect(400);
+    expect(JSON.stringify(res.body)).toMatch(/Pendiente/);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+  });
+
+  it('fecha futura con estado Pendiente se permite', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post(
+        '/movimientos',
+        mov(p, { fecha: diaSiguiente(hoyEnCordoba()), estado: PENDIENTE }),
+      )
+      .expect(201);
+  });
+
+  it('pasar a Pagado un pendiente con fecha futura da 400 y no cambia el saldo', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      fecha: diaSiguiente(hoyEnCordoba()),
+      estado: PENDIENTE,
+    });
+    await p.put(`/movimientos/${id}`, { estado: PAGADO }).expect(400);
+    expect(await saldoDe(db, p.cuentaId)).toBe(500);
+  });
+
+  it('pagado con fecha de hoy en Córdoba se permite', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', mov(p, { fecha: hoyEnCordoba(), estado: PAGADO }))
+      .expect(201);
+  });
+
+  // --- Zona horaria de la conexión (Larry la fija) -------------------------
+
+  it('la conexión a PostgreSQL usa la zona America/Argentina/Cordoba', async () => {
+    const [{ zona }] = await db.query(
+      `SELECT current_setting('TimeZone') AS zona`,
+    );
+    expect(zona).toBe(ZONA);
+  });
+
+  it('current_date del servidor es el día de hoy en Córdoba (cerca de medianoche puede fallar si la zona es UTC)', async () => {
+    const [{ hoy }] = await db.query(
+      `SELECT to_char(current_date, 'YYYY-MM-DD') AS hoy`,
+    );
+    expect(hoy).toBe(hoyEnCordoba());
+  });
+
+  // --- Cuenta archivada (008, CM007) --------------------------------------
+
+  it('alta de movimiento en cuenta archivada da 409 (CM007)', async () => {
+    const p = await crearPersona(app, db, 500);
+    await db.query('UPDATE cuentas SET archivada_en = now() WHERE id = $1', [
+      p.cuentaId,
+    ]);
+    const res = await p.post('/movimientos', mov(p)).expect(409);
+    expect(JSON.stringify(res.body)).toMatch(/archivada/i);
+  });
+
+  it('mudar un movimiento a una cuenta archivada da 409 (CM007)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const archivada = await crearCuenta(db, p.id, 0);
+    await db.query('UPDATE cuentas SET archivada_en = now() WHERE id = $1', [
+      archivada.id,
+    ]);
+    const id = await alta(p);
+    await p.put(`/movimientos/${id}`, { cuenta_id: archivada.id }).expect(409);
+  });
+
+  it('editar un movimiento que ya estaba en una cuenta archivada sigue permitido', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    await db.query('UPDATE cuentas SET archivada_en = now() WHERE id = $1', [
+      p.cuentaId,
+    ]);
+    await p.put(`/movimientos/${id}`, { concepto: 'corregido' }).expect(200);
+  });
+
+  it('restaurar un borrado en cuenta archivada reaplica el saldo', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      movimiento: 200,
+    });
+    await p.delete(`/movimientos/${id}`).expect(200);
+    await db.query('UPDATE cuentas SET archivada_en = now() WHERE id = $1', [
+      p.cuentaId,
+    ]);
+    await p.post(`/movimientos/${id}`).expect(200);
+    expect(await saldoDe(db, p.cuentaId)).toBe(700);
+  });
+
+  // --- Pendiente de exportación ------------------------------------------
+
+  // AC-03.7 pide que el export muestre la contraparte. En el código no hay
+  // ruta de export de movimientos: falta definir el endpoint antes de probarlo.
+  it.todo(
+    'AC-03.7: el export de movimientos incluye la contraparte (falta la ruta de export)',
+  );
+});

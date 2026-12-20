@@ -25,6 +25,12 @@ export class ResponseMovimientoDto {
   movimiento: number;
 
   @Expose()
+  contraparte?: string | null;
+
+  @Expose()
+  nota?: string | null;
+
+  @Expose()
   categoria: CategoriaEntity;
 
   @Expose()

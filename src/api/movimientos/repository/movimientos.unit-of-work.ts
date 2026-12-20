@@ -8,6 +8,8 @@ export interface DatosMovimiento {
   movimiento: number;
   categoriaId: string;
   cuentaId: string;
+  contraparte?: string | null;
+  nota?: string | null;
 }
 
 export interface MovimientoRegistrado extends DatosMovimiento {

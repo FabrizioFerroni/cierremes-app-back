@@ -43,6 +43,12 @@ export class MovimientoEntity {
   })
   movimiento: number;
 
+  @Column({ type: 'text', nullable: true })
+  contraparte?: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  nota?: string | null;
+
   @ManyToOne(() => CategoriaEntity, {
     cascade: ['soft-remove'],
     nullable: false,

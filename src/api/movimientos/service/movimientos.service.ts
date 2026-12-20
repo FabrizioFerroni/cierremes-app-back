@@ -133,6 +133,10 @@ export class MovimientosService {
         movimiento: dto.movimiento ?? antes.movimiento,
         categoriaId: dto.categoria_id ?? antes.categoriaId,
         cuentaId: dto.cuenta_id ?? antes.cuentaId,
+        // null borra el dato; sin enviar, queda como estaba.
+        contraparte:
+          dto.contraparte !== undefined ? dto.contraparte : antes.contraparte,
+        nota: dto.nota !== undefined ? dto.nota : antes.nota,
       };
 
       await this.validar(tx, despues, usuario_id, antes);

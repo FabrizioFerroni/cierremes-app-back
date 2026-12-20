@@ -36,6 +36,13 @@ import { VerificadorMigraciones } from './verificador-migraciones.service';
         ],
         // El esquema solo cambia por migraciones.
         synchronize: false,
+        // Las reglas de fecha (FR-03) usan current_date: tiene que ser el día
+        // local, no el de UTC.
+        extra: {
+          options: `-c TimeZone=${
+            process.env.DATABASE_ZONA_HORARIA || 'America/Argentina/Cordoba'
+          }`,
+        },
         verboseRetryLog: true,
         logging:
           configApp().env === 'development'
