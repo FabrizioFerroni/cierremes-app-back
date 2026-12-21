@@ -1,3 +1,4 @@
+import type { Response as SuperResponse } from 'superagent';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearCuenta, crearPersona, saldoDe } from '../support/app';
@@ -14,6 +15,17 @@ const ZONA = 'America/Argentina/Cordoba';
  */
 const sinCampoNoPermitido = (res: { body: unknown }) => {
   expect(JSON.stringify(res.body)).not.toMatch(/should not exist/);
+};
+
+/** Lee el cuerpo crudo (bytes), sin decodificar, para ver el BOM. */
+const binario = (
+  res: SuperResponse,
+  cb: (err: Error | null, body: Buffer) => void,
+) => {
+  const flujo = res as unknown as NodeJS.ReadableStream;
+  const trozos: Buffer[] = [];
+  flujo.on('data', (c: Buffer) => trozos.push(c));
+  flujo.on('end', () => cb(null, Buffer.concat(trozos)));
 };
 
 /** Fecha de hoy en Córdoba (YYYY-MM-DD), independiente de la zona del proceso. */
@@ -746,5 +758,33 @@ describe('FR-03 Movimientos (integración)', () => {
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
     expect(res.body.data.total).toBe(0);
+  });
+
+  // --- BOM UTF-8 del export (Excel lee el CSV como ANSI sin BOM) ----------
+
+  it('BOM: el export empieza con BOM UTF-8 (EF BB BF), el resto es UTF-8 válido y el Content-Type sigue text/csv; charset=utf-8', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p, { concepto: 'café con medialunas' });
+
+    const res = await p
+      .get('/movimientos/export')
+      .buffer(true)
+      .parse(binario)
+      .expect(200);
+    const cuerpo = res.body as Buffer;
+    expect(cuerpo.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))).toBe(
+      true,
+    );
+
+    const resto = cuerpo.subarray(3);
+    const texto = resto.toString('utf8');
+    expect(Buffer.from(texto, 'utf8').equals(resto)).toBe(true);
+    expect(texto.split(/\r?\n/)[0]).toBe(
+      'fecha,descripción,monto,cuenta,categoría,estado,contraparte',
+    );
+    expect(texto).toContain('café con medialunas');
+    expect(res.headers['content-type']).toMatch(
+      /^text\/csv;\s*charset=utf-8$/i,
+    );
   });
 });

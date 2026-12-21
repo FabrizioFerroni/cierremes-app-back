@@ -113,7 +113,8 @@ export class MovimientosController {
         'Content-Disposition': `attachment; filename="movimientos${rango}.csv"`,
         'Cache-Control': 'no-store',
       })
-      .send(csv);
+      // BOM UTF-8: Excel lo necesita para leer bien los acentos
+      .send(`\uFEFF${csv}`);
   }
 
   @Get('total')

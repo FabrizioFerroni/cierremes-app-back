@@ -1,3 +1,4 @@
+import type { Response as SuperResponse } from 'superagent';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearPersona, saldoDe } from './support/app';
@@ -8,6 +9,17 @@ const PAGADO = 1;
 /** Un 400 por campo desconocido no prueba la regla (ver integración). */
 const sinCampoNoPermitido = (res: { body: unknown }) => {
   expect(JSON.stringify(res.body)).not.toMatch(/should not exist/);
+};
+
+/** Lee el cuerpo crudo (bytes), sin decodificar, para ver el BOM. */
+const binario = (
+  res: SuperResponse,
+  cb: (err: Error | null, body: Buffer) => void,
+) => {
+  const flujo = res as unknown as NodeJS.ReadableStream;
+  const trozos: Buffer[] = [];
+  flujo.on('data', (c: Buffer) => trozos.push(c));
+  flujo.on('end', () => cb(null, Buffer.concat(trozos)));
 };
 
 describe('FR-03 Movimientos (e2e)', () => {
@@ -219,5 +231,38 @@ describe('FR-03 Movimientos (e2e)', () => {
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
     expect(res.body.data.total).toBe(-250);
+  });
+
+  it('BOM: el export e2e empieza con BOM UTF-8 y conserva los acentos', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: PAGADO,
+        fecha: '2026-12-01',
+        concepto: 'café con medialunas',
+        movimiento: 10,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
+
+    const res = await p
+      .get('/movimientos/export')
+      .buffer(true)
+      .parse(binario)
+      .expect(200);
+    const cuerpo = res.body as Buffer;
+    expect(cuerpo.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]))).toBe(
+      true,
+    );
+    const resto = cuerpo.subarray(3);
+    expect(Buffer.from(resto.toString('utf8'), 'utf8').equals(resto)).toBe(
+      true,
+    );
+    expect(resto.toString('utf8')).toContain('café con medialunas');
+    expect(res.headers['content-type']).toMatch(
+      /^text\/csv;\s*charset=utf-8$/i,
+    );
   });
 });
