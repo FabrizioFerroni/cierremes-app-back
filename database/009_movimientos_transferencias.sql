@@ -1,1 +1,84 @@
-LS0gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQotLSBDaWVycmVNZXMgLyBjaWVycmVtZXMtYXBwLWJhY2sg4oCUIDAwOV9tb3ZpbWllbnRvc190cmFuc2ZlcmVuY2lhcy5zcWwKLS0gRlItMDMgLyBGUi0wNSAob3BjacOzbiBBKTogbWFyY2FyIG1vdmltaWVudG9zIHF1ZSBzb24gdHJhbnNmZXJlbmNpYXMuCi0tIEFkaXRpdmEgZSBpZGVtcG90ZW50ZS4gRGVwZW5kZSBkZSAwMDggKGNvbnRyYXBhcnRlKS4KLS0KLS0gQWdyZWdhIG1vdmltaWVudG9zLnRyYW5zZmVyZW5jaWFfdGlwbyB2YXJjaGFyKDgpIE5VTEw6Ci0tICAgTlVMTCAgICAgIC0+IG1vdmltaWVudG8gY29tw7puIChubyBlcyB0cmFuc2ZlcmVuY2lhKQotLSAgICdpbnRlcm5hJyAtPiBwYXRhIGRlIHRyYW5zZmVyZW5jaWEgZW50cmUgY3VlbnRhcyBwcm9waWFzCi0tICAgJ2V4dGVybmEnIC0+IHRyYW5zZmVyZW5jaWEgYSB1biB0ZXJjZXJvIChlZ3Jlc28gY29uIGNvbnRyYXBhcnRlKQotLQotLSBSZWdsYXMgZGUgY29oZXJlbmNpYSAobcOtbmltYXMsIGxhcyBxdWUgcHVlZGUgZ2FyYW50aXphciB1bmEgc29sYSBwYXRhKToKLS0gICAtICdleHRlcm5hJyBzb2xvIGNvbiB0aXBvID0gJ0VncmVzbycgeSBjb250cmFwYXJ0ZSBubyB2YWPDrWEuCi0tICAgLSAnaW50ZXJuYScgY29uIHRpcG8gPSAnRWdyZXNvJyAocGF0YSBxdWUgc2FsZSkgbyAnSW5ncmVzbycgKHBhdGEgcXVlCi0tICAgICBlbnRyYSkuIE3DoXMgYWRlbGFudGUgRlItMDUgbGFzIGFncnVwYSBkZSBhIGRvcy4KLS0gICAtIE5VTEw6IGN1YWxxdWllciB0aXBvLCBzaW4gcmVzdHJpY2Npw7NuIGV4dHJhLgotLQotLSBOZXRvIChsbyBjYWxjdWxhIGxhIEFQSS9yZXBvcnRlcywgbm8gbG8gaW1wb25lIGxhIGJhc2UpOgotLSAgIG5ldG8gPSBTVU0oQ0FTRSB0aXBvIFdIRU4gJ0luZ3Jlc28nIFRIRU4gaW1wb3J0ZSBFTFNFIC1pbXBvcnRlIEVORCkKLS0gICAgICAgICAgc29icmUgZXN0YWRvID0gMSBBTkQgZGVsZXRlZF9hdCBJUyBOVUxMCi0tICAgICAgICAgIEFORCB0cmFuc2ZlcmVuY2lhX3RpcG8gSVMgRElTVElOQ1QgRlJPTSAnaW50ZXJuYScKLS0gICBDb24gbGFzIGRvcyBwYXRhcyBkZSB1bmEgaW50ZXJuYSBwcmVzZW50ZXMsIGVsIG5ldG8gbm8gY2FtYmlhOyBsYSBleHRlcm5hCi0tICAgZW50cmEgY29tbyBlZ3Jlc28gcG9yIHN1IHRpcG8uIExhIDAwOSBOTyBmdWVyemEgcXVlIGxhIGludGVybmEgdGVuZ2EgZG9zCi0tICAgcGF0YXMgbmkgcXVlIHNlYW4gbGEgbWlzbWEgcGVyc29uYS9tb250bzogZXNvIG5lY2VzaXRhIHVuIGlkIGRlIGdydXBvIHF1ZQotLSAgIGRlZmluaXLDoSBGUi0wNS4KLS0gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQoKQkVHSU47CgpBTFRFUiBUQUJMRSBtb3ZpbWllbnRvcwogIEFERCBDT0xVTU4gSUYgTk9UIEVYSVNUUyB0cmFuc2ZlcmVuY2lhX3RpcG8gdmFyY2hhcig4KTsKCkRPICQkCkJFR0lOCiAgSUYgTk9UIEVYSVNUUyAoCiAgICBTRUxFQ1QgMSBGUk9NIHBnX2NvbnN0cmFpbnQKICAgICBXSEVSRSBjb25uYW1lID0gJ2NrX21vdl90cmFuc2ZlcmVuY2lhX3RpcG8nCiAgICAgICBBTkQgY29ucmVsaWQgPSAnbW92aW1pZW50b3MnOjpyZWdjbGFzcwogICkgVEhFTgogICAgQUxURVIgVEFCTEUgbW92aW1pZW50b3MKICAgICAgQUREIENPTlNUUkFJTlQgY2tfbW92X3RyYW5zZmVyZW5jaWFfdGlwbwogICAgICBDSEVDSyAodHJhbnNmZXJlbmNpYV90aXBvIElTIE5VTEwKICAgICAgICAgICAgIE9SIHRyYW5zZmVyZW5jaWFfdGlwbyBJTiAoJ2ludGVybmEnLCAnZXh0ZXJuYScpKTsKICBFTkQgSUY7CkVORCAkJDsKCkRPICQkCkJFR0lOCiAgSUYgTk9UIEVYSVNUUyAoCiAgICBTRUxFQ1QgMSBGUk9NIHBnX2NvbnN0cmFpbnQKICAgICBXSEVSRSBjb25uYW1lID0gJ2NrX21vdl90cmFuc2ZlcmVuY2lhX2NvaGVyZW50ZScKICAgICAgIEFORCBjb25yZWxpZCA9ICdtb3ZpbWllbnRvcyc6OnJlZ2NsYXNzCiAgKSBUSEVOCiAgICBBTFRFUiBUQUJMRSBtb3ZpbWllbnRvcwogICAgICBBREQgQ09OU1RSQUlOVCBja19tb3ZfdHJhbnNmZXJlbmNpYV9jb2hlcmVudGUKICAgICAgQ0hFQ0sgKAogICAgICAgIHRyYW5zZmVyZW5jaWFfdGlwbyBJUyBOVUxMCiAgICAgICAgLS0gVW4gdmFsb3IgaW52w6FsaWRvIGxvIHJlY2hhemEgY2tfbW92X3RyYW5zZmVyZW5jaWFfdGlwbzsgYWPDoSBzZSBkZWphCiAgICAgICAgLS0gcGFzYXIgcGFyYSBxdWUgZWwgZXJyb3Igbm9tYnJlIGxhIHJlc3RyaWNjacOzbiBjb3JyZWN0YS4KICAgICAgICBPUiB0cmFuc2ZlcmVuY2lhX3RpcG8gTk9UIElOICgnaW50ZXJuYScsICdleHRlcm5hJykKICAgICAgICBPUiAodHJhbnNmZXJlbmNpYV90aXBvID0gJ2V4dGVybmEnIEFORCB0aXBvID0gJ0VncmVzbycpCiAgICAgICAgT1IgKHRyYW5zZmVyZW5jaWFfdGlwbyA9ICdpbnRlcm5hJyBBTkQgdGlwbyBJTiAoJ0VncmVzbycsICdJbmdyZXNvJykpCiAgICAgICk7CiAgRU5EIElGOwpFTkQgJCQ7CgotLSBDaWVycmEgbGEgcmVnbGEgZGUgRlItMDMgcXVlIHF1ZWTDsyBwZW5kaWVudGUgZW4gMDA4OiBsYSB0cmFuc2ZlcmVuY2lhCi0tIGV4dGVybmEgZXhpZ2UgY29udHJhcGFydGUgKEFDLTAzLjcgLyBBQy0wNS42KS4KRE8gJCQKQkVHSU4KICBJRiBOT1QgRVhJU1RTICgKICAgIFNFTEVDVCAxIEZST00gcGdfY29uc3RyYWludAogICAgIFdIRVJFIGNvbm5hbWUgPSAnY2tfbW92X3RyYW5zZmVyZW5jaWFfZXh0ZXJuYV9jb250cmFwYXJ0ZScKICAgICAgIEFORCBjb25yZWxpZCA9ICdtb3ZpbWllbnRvcyc6OnJlZ2NsYXNzCiAgKSBUSEVOCiAgICBBTFRFUiBUQUJMRSBtb3ZpbWllbnRvcwogICAgICBBREQgQ09OU1RSQUlOVCBja19tb3ZfdHJhbnNmZXJlbmNpYV9leHRlcm5hX2NvbnRyYXBhcnRlCiAgICAgIENIRUNLICgKICAgICAgICB0cmFuc2ZlcmVuY2lhX3RpcG8gSVMgRElTVElOQ1QgRlJPTSAnZXh0ZXJuYScKICAgICAgICBPUiAoY29udHJhcGFydGUgSVMgTk9UIE5VTEwgQU5EIGJ0cmltKGNvbnRyYXBhcnRlKSA8PiAnJykKICAgICAgKTsKICBFTkQgSUY7CkVORCAkJDsKCkNPTU1JVDsK
+-- ============================================================================
+-- CierreMes / cierremes-app-back — 009_movimientos_transferencias.sql
+-- FR-03 / FR-05 (opción A): marcar movimientos que son transferencias.
+-- Aditiva e idempotente. Depende de 008 (contraparte).
+--
+-- Agrega movimientos.transferencia_tipo varchar(8) NULL:
+--   NULL      -> movimiento común (no es transferencia)
+--   'interna' -> pata de transferencia entre cuentas propias
+--   'externa' -> transferencia a un tercero (egreso con contraparte)
+--
+-- Reglas de coherencia (mínimas, las que puede garantizar una sola pata):
+--   - 'externa' solo con tipo = 'Egreso' y contraparte no vacía.
+--   - 'interna' con tipo = 'Egreso' (pata que sale) o 'Ingreso' (pata que
+--     entra). Más adelante FR-05 las agrupa de a dos.
+--   - NULL: cualquier tipo, sin restricción extra.
+--
+-- Neto (lo calcula la API/reportes, no lo impone la base):
+--   neto = SUM(CASE tipo WHEN 'Ingreso' THEN importe ELSE -importe END)
+--          sobre estado = 1 AND deleted_at IS NULL
+--          AND transferencia_tipo IS DISTINCT FROM 'interna'
+--   Con las dos patas de una interna presentes, el neto no cambia; la externa
+--   entra como egreso por su tipo. La 009 NO fuerza que la interna tenga dos
+--   patas ni que sean la misma persona/monto: eso necesita un id de grupo que
+--   definirá FR-05.
+-- ============================================================================
+
+BEGIN;
+
+ALTER TABLE movimientos
+  ADD COLUMN IF NOT EXISTS transferencia_tipo varchar(8);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'ck_mov_transferencia_tipo'
+       AND conrelid = 'movimientos'::regclass
+  ) THEN
+    ALTER TABLE movimientos
+      ADD CONSTRAINT ck_mov_transferencia_tipo
+      CHECK (transferencia_tipo IS NULL
+             OR transferencia_tipo IN ('interna', 'externa'));
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'ck_mov_transferencia_coherente'
+       AND conrelid = 'movimientos'::regclass
+  ) THEN
+    ALTER TABLE movimientos
+      ADD CONSTRAINT ck_mov_transferencia_coherente
+      CHECK (
+        transferencia_tipo IS NULL
+        -- Un valor inválido lo rechaza ck_mov_transferencia_tipo; acá se deja
+        -- pasar para que el error nombre la restricción correcta.
+        OR transferencia_tipo NOT IN ('interna', 'externa')
+        OR (transferencia_tipo = 'externa' AND tipo = 'Egreso')
+        OR (transferencia_tipo = 'interna' AND tipo IN ('Egreso', 'Ingreso'))
+      );
+  END IF;
+END $$;
+
+-- Cierra la regla de FR-03 que quedó pendiente en 008: la transferencia
+-- externa exige contraparte (AC-03.7 / AC-05.6).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'ck_mov_transferencia_externa_contraparte'
+       AND conrelid = 'movimientos'::regclass
+  ) THEN
+    ALTER TABLE movimientos
+      ADD CONSTRAINT ck_mov_transferencia_externa_contraparte
+      CHECK (
+        transferencia_tipo IS DISTINCT FROM 'externa'
+        OR (contraparte IS NOT NULL AND btrim(contraparte) <> '')
+      );
+  END IF;
+END $$;
+
+COMMIT;
