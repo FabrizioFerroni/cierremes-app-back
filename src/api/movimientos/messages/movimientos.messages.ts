@@ -11,5 +11,6 @@ export enum MovimientoErrorMensaje {
   MOVEMENT_NOT_RESTORED = 'Ups... Hubo un error al restaurar el movimiento. Por favor, inténtelo de nuevo más tarde',
   MOVEMENT_NOT_FOUND = 'No se ha encontrado un movimiento.',
   MOVEMENT_NRO_CUENTA_EXIST = 'El movimiento con ese número de cuenta ya esta registrada, por favor ingrese otra',
+  RANGE_INVALID = 'La fecha "desde" no puede ser posterior a "hasta"',
   MOVEMENT_NOMBRE_EXIST = 'El movimiento con ese nombre ya esta registrada, por favor ingrese otro',
 }

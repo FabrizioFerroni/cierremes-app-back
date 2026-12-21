@@ -1,3 +1,4 @@
+import { TransferenciaTipo } from '../entity/movimientos.entity';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 
 export interface DatosMovimiento {
@@ -8,6 +9,9 @@ export interface DatosMovimiento {
   movimiento: number;
   categoriaId: string;
   cuentaId: string;
+  contraparte?: string | null;
+  nota?: string | null;
+  transferenciaTipo?: TransferenciaTipo | null;
 }
 
 export interface MovimientoRegistrado extends DatosMovimiento {

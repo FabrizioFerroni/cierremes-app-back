@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { armarCsv } from './csv-movimientos';
 import { MovimientoInterfaceRepository } from '../repository/movimiento.interface.repository';
 import { TransformDto } from '@/shared/utils';
 import { MovimientoEntity } from '../entity/movimientos.entity';
@@ -83,6 +84,44 @@ export class MovimientosService {
     return listado;
   }
 
+  /** CSV de los movimientos del usuario, opcionalmente entre dos fechas. */
+  async exportarCsv(usuario_id: string, desde?: string, hasta?: string) {
+    if (desde && hasta && desde > hasta) {
+      throw new BadRequestException(MovimientoErrorMensaje.RANGE_INVALID);
+    }
+    const movimientos = await this.movimientoRepository.exportarPorUsuario(
+      usuario_id,
+      desde,
+      hasta,
+    );
+    return armarCsv(
+      movimientos.map((m) => ({
+        fecha: m.fecha,
+        concepto: m.concepto,
+        movimiento: m.movimiento,
+        cuenta: m.cuenta?.nombre,
+        categoria: m.categoria?.nombre,
+        estado: m.estado,
+        contraparte: m.contraparte,
+      })),
+    );
+  }
+
+  /** Neto del mes AAAA-MM: ingresos pagados menos egresos pagados (los pendientes no cuentan). */
+  async totalDelMes(usuario_id: string, mes: string) {
+    const [anio, numero] = mes.split('-').map(Number);
+    const siguiente =
+      numero === 12
+        ? `${anio + 1}-01-01`
+        : `${anio}-${String(numero + 1).padStart(2, '0')}-01`;
+    const total = await this.movimientoRepository.totalPagado(
+      usuario_id,
+      `${mes}-01`,
+      siguiente,
+    );
+    return { mes, total };
+  }
+
   async getById(id: string, usuario_id: string) {
     const movimiento = await this.movimientoRepository.obtenerPorIdYUserId(
       id,
@@ -98,9 +137,10 @@ export class MovimientosService {
   }
 
   async create(dto: AgregarMovimientoDto, usuario_id: string) {
-    const { categoria_id, cuenta_id, ...resto } = dto;
+    const { categoria_id, cuenta_id, transferencia_tipo, ...resto } = dto;
     const datos = {
       ...resto,
+      transferenciaTipo: transferencia_tipo,
       categoriaId: categoria_id,
       cuentaId: cuenta_id,
     };
@@ -133,6 +173,14 @@ export class MovimientosService {
         movimiento: dto.movimiento ?? antes.movimiento,
         categoriaId: dto.categoria_id ?? antes.categoriaId,
         cuentaId: dto.cuenta_id ?? antes.cuentaId,
+        // null borra el dato; sin enviar, queda como estaba.
+        contraparte:
+          dto.contraparte !== undefined ? dto.contraparte : antes.contraparte,
+        nota: dto.nota !== undefined ? dto.nota : antes.nota,
+        transferenciaTipo:
+          dto.transferencia_tipo !== undefined
+            ? dto.transferencia_tipo
+            : antes.transferenciaTipo,
       };
 
       await this.validar(tx, despues, usuario_id, antes);

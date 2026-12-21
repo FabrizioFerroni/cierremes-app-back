@@ -158,7 +158,8 @@ describe('Borrado definitivo de una cuenta archivada', () => {
     expect(await contar(p.cuentaId)).toEqual({ cuentas: 1, movimientos: 2 });
   });
 
-  it('también borra un movimiento que se confirma mientras espera', async () => {
+  // Con la 008 la base rechaza (CM007) todo movimiento nuevo en una cuenta archivada.
+  it('una cuenta archivada no admite movimientos nuevos (CM007)', async () => {
     const p = await conHistorial();
     const otra = new Client({
       host: process.env.DATABASE_HOST,
@@ -170,12 +171,40 @@ describe('Borrado definitivo de una cuenta archivada', () => {
     await otra.connect();
     try {
       await otra.query('BEGIN');
-      await otra.query(
-        `INSERT INTO movimientos
-           (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id, usuario_id)
-         VALUES ('Egreso', 1, '2026-12-01', 'compra', 100, $1, $2, $3)`,
-        [p.egresoId, p.cuentaId, p.id],
-      );
+      await expect(
+        otra.query(
+          `INSERT INTO movimientos
+             (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id, usuario_id)
+           VALUES ('Egreso', 1, '2026-12-01', 'compra', 100, $1, $2, $3)`,
+          [p.egresoId, p.cuentaId, p.id],
+        ),
+      ).rejects.toThrow(/cuenta está archivada/);
+      await otra.query('ROLLBACK');
+      const res = await borrar(p, p.cuentaId, { confirmar: true });
+      expect(res.status).toBe(200);
+      expect(res.body.data.movimientos_borrados).toBe(2);
+    } finally {
+      await otra.end();
+    }
+  });
+
+  // Carrera: otra conexión bloquea la cuenta, el borrado espera, y un
+  // movimiento que intenta confirmarse durante el bloqueo también se rechaza.
+  it('rechaza un movimiento que se confirma mientras el borrado espera el bloqueo', async () => {
+    const p = await conHistorial();
+    const otra = new Client({
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT) || 5432,
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD,
+      database: process.env.DATABASE_BASEDATOS,
+    });
+    await otra.connect();
+    try {
+      await otra.query('BEGIN');
+      await otra.query('SELECT id FROM cuentas WHERE id = $1 FOR UPDATE', [
+        p.cuentaId,
+      ]);
       const peticion = borrar(p, p.cuentaId, { confirmar: true }).then(
         (r) => r,
       );
@@ -188,10 +217,19 @@ describe('Borrado definitivo de una cuenta archivada', () => {
         if (i > 200) throw new Error('El borrado nunca esperó el bloqueo');
         await new Promise((r) => setTimeout(r, 25));
       }
-      await otra.query('COMMIT');
+      await expect(
+        otra.query(
+          `INSERT INTO movimientos
+             (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id, usuario_id)
+           VALUES ('Egreso', 1, '2026-12-01', 'compra', 100, $1, $2, $3)`,
+          [p.egresoId, p.cuentaId, p.id],
+        ),
+      ).rejects.toThrow(/cuenta está archivada/);
+      await otra.query('ROLLBACK');
       const res = await peticion;
       expect(res.status).toBe(200);
-      expect(res.body.data.movimientos_borrados).toBe(3);
+      expect(res.body.data.movimientos_borrados).toBe(2);
+      expect(await contar(p.cuentaId)).toEqual({ cuentas: 0, movimientos: 0 });
     } finally {
       await otra.end();
     }

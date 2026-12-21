@@ -9,8 +9,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
+import {
+  TRANSFERENCIAS,
+  TransferenciaTipo,
+} from '../entity/movimientos.entity';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 
 export class EditarMovimientoDto {
@@ -50,4 +55,24 @@ export class EditarMovimientoDto {
   @IsOptional()
   @ApiProperty()
   cuenta_id: string;
+
+  @IsString()
+  @Matches(/\S/, {
+    message: 'La contraparte no puede estar vacía ni tener solo espacios',
+  })
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  contraparte?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  nota?: string | null;
+
+  @IsIn(TRANSFERENCIAS, {
+    message: 'transferencia_tipo debe ser "interna" o "externa"',
+  })
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true, enum: TRANSFERENCIAS })
+  transferencia_tipo?: TransferenciaTipo | null;
 }

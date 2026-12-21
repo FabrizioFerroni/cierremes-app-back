@@ -2,6 +2,7 @@ import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
 import { Exclude, Expose, Transform } from 'class-transformer';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
+import { TransferenciaTipo } from '../../entity/movimientos.entity';
 import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
 
 export class ResponseMovimientoDto {
@@ -23,6 +24,15 @@ export class ResponseMovimientoDto {
 
   @Expose()
   movimiento: number;
+
+  @Expose()
+  contraparte?: string | null;
+
+  @Expose()
+  nota?: string | null;
+
+  @Expose()
+  transferenciaTipo?: TransferenciaTipo | null;
 
   @Expose()
   categoria: CategoriaEntity;

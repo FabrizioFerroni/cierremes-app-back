@@ -13,6 +13,7 @@ import { CategoriaErrorMensaje } from '../../api/categorias/messages/categoria.m
 import { CuentaErrorMensaje } from '../../api/cuentas/messages/cuenta.message';
 import { ApiRoutes } from '@utils/index';
 import { registrarRechazo } from '../registro/eventos-datos';
+import { errorDeMovimiento } from './errores-movimientos';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
 
 /** Errores propios de los triggers (005 y 006): código → excepción HTTP. */
@@ -62,7 +63,7 @@ export class CustomExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(CustomExceptionFilter.name);
 
   catch(error: HttpException, host: ArgumentsHost) {
-    const exception = errorDeDatos(error) ?? error;
+    const exception = errorDeDatos(error) ?? errorDeMovimiento(error) ?? error;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
     const request = ctx.getRequest();

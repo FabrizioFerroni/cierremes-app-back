@@ -13,4 +13,15 @@ export abstract class MovimientoInterfaceRepository extends BaseAbstractReposito
     id: string,
     usuarioId: string,
   ): Promise<MovimientoEntity>;
+  abstract exportarPorUsuario(
+    usuarioId: string,
+    desde?: string,
+    hasta?: string,
+  ): Promise<MovimientoEntity[]>;
+  /** Neto pagado (ingresos menos egresos, sin transferencias internas) con fecha en [desde, hastaExcl). */
+  abstract totalPagado(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+  ): Promise<number>;
 }
