@@ -11,7 +11,8 @@ import { Tipos } from '@/shared/utils/enums/tipos.enum';
 export class EditarCategoriaDto {
   @IsString()
   @MinLength(3)
-  @ApiProperty()
+  @IsOptional()
+  @ApiProperty({ required: false })
   nombre: string;
 
   @IsString()
@@ -36,6 +37,11 @@ export class EditarCategoriaDto {
   @IsOptional()
   @ApiProperty()
   tipo: Tipos;
+
+  @IsUUID()
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  padreId?: string | null;
 
   @IsUUID()
   @IsOptional()

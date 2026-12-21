@@ -22,6 +22,12 @@ export class ResponseCategoriaDto {
   @Expose()
   tipo: Tipos;
 
+  @Expose()
+  padreId: string | null;
+
+  @Expose()
+  archivadaEn: Date | null;
+
   @Exclude()
   usuario: UsuarioEntity;
 

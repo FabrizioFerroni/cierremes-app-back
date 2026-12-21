@@ -19,7 +19,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CategoriaService } from '../service/categoria.service';
-import { BusquedaPaginadaDto } from '@/shared/utils/dtos/busqueda-paginada.dto';
+import { BusquedaCategoriaDto } from '../dto/busqueda.categoria';
+import { ReasignarCategoriaDto } from '../dto/reasignar.categoria';
 import { AgregarCategoriaDto } from '../dto/create.categoria';
 import { EditarCategoriaDto } from '../dto/update.categoria';
 import { Authorize } from '@/auth/decorators/authorized.decorator';
@@ -73,13 +74,18 @@ export class CategoriaController {
     required: false,
   })
   @ApiQuery({
+    name: 'estado',
+    enum: ['activas', 'archivadas', 'todas'],
+    required: false,
+  })
+  @ApiQuery({
     name: 'limit',
     type: 'number',
     required: false,
   })
   findAll(
     @User() { id: usuario_id }: UsuarioEntity,
-    @Query() param: BusquedaPaginadaDto,
+    @Query() param: BusquedaCategoriaDto,
   ) {
     return this.categoriaService.findAll(usuario_id, param);
   }
@@ -254,5 +260,48 @@ export class CategoriaController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return await this.categoriaService.recover(id, usuario_id);
+  }
+
+  @Post(':id/archivar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Archiva la categoria y sus subcategorias',
+  })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  async archivar(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.categoriaService.archivar(id, usuario_id, true);
+  }
+
+  @Post(':id/desarchivar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Vuelve a activar una categoria archivada' })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  async desarchivar(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return await this.categoriaService.archivar(id, usuario_id, false);
+  }
+
+  @Post(':id/reasignar')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Pasa los movimientos a otra categoria y elimina esta',
+  })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
+  async reassign(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { destinoId }: ReasignarCategoriaDto,
+  ) {
+    return await this.categoriaService.reassign(id, destinoId, usuario_id);
   }
 }

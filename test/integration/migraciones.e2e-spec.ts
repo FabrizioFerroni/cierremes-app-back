@@ -1,5 +1,11 @@
 import { execFileSync } from 'child_process';
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { Client } from 'pg';
@@ -57,6 +63,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '001_init.sql',
       '004_cuentas_fr01.sql',
       '005_cuentas_borrado_carrera.sql',
+      '006_categorias_fr02.sql',
       '008_movimientos_fr03.sql',
       '009_movimientos_transferencias.sql',
     ]);
@@ -65,6 +72,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '001_init.sql',
       '004_cuentas_fr01.sql',
       '005_cuentas_borrado_carrera.sql',
+      '006_categorias_fr02.sql',
       '008_movimientos_fr03.sql',
       '009_movimientos_transferencias.sql',
     ]);
@@ -81,7 +89,7 @@ describe('Registro de migraciones (db:migrate)', () => {
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(5);
+    expect(await registro()).toHaveLength(6);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -145,6 +153,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
         '008_movimientos_fr03.sql',
         '009_movimientos_transferencias.sql',
       ]);
@@ -153,6 +162,7 @@ describe('Registro de migraciones (db:migrate)', () => {
         '001_init.sql',
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
         '008_movimientos_fr03.sql',
         '009_movimientos_transferencias.sql',
       ]);
@@ -161,10 +171,11 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(mensajes).toContain(AL_DIA);
     });
 
-    it('001, 004, 005, 008 y 009 aplicadas a mano: se registran todas', async () => {
+    it('001, 004, 005, 006, 008 y 009 aplicadas a mano: se registran todas', async () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       await client.query(leer('005_cuentas_borrado_carrera.sql'));
+      await client.query(leer('006_categorias_fr02.sql'));
       await client.query(leer('008_movimientos_fr03.sql'));
       await client.query(leer('009_movimientos_transferencias.sql'));
       const res = await migrar(client, { dir: REAL, log });
@@ -173,6 +184,7 @@ describe('Registro de migraciones (db:migrate)', () => {
         '001_init.sql',
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
         '008_movimientos_fr03.sql',
         '009_movimientos_transferencias.sql',
       ]);
@@ -185,9 +197,56 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(res.aplicadas).toEqual([
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
         '008_movimientos_fr03.sql',
         '009_movimientos_transferencias.sql',
       ]);
+    });
+  });
+
+  describe('006 aplicada a medias', () => {
+    const aMano = async (rotura: string) => {
+      for (const n of [
+        '001_init.sql',
+        '004_cuentas_fr01.sql',
+        '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
+      ]) {
+        await client.query(readFileSync(join(REAL, n), 'utf8'));
+      }
+      await client.query(rotura);
+    };
+
+    it.each([
+      ['trg_categorias_tipo_con_movimientos', 'categorias'],
+      ['trg_categorias_no_borrar_con_movimientos', 'categorias'],
+      ['trg_categorias_no_eliminar_con_movimientos', 'categorias'],
+      ['trg_categorias_jerarquia', 'categorias'],
+      ['trg_movimientos_categoria_valida', 'movimientos'],
+    ])('sin el trigger %s falla y lo nombra', async (trigger, enTabla) => {
+      await aMano(`DROP TRIGGER ${trigger} ON ${enTabla}`);
+      await expect(migrar(client, { dir: REAL, log })).rejects.toThrow(
+        new RegExp(`006_categorias_fr02\\.sql.*a medias.*${trigger}`),
+      );
+      expect((await registro()).map((f) => f.nombre)).not.toContain(
+        '006_categorias_fr02.sql',
+      );
+    });
+
+    it('un trigger deshabilitado cuenta como faltante', async () => {
+      await aMano(
+        'ALTER TABLE categorias DISABLE TRIGGER trg_categorias_jerarquia',
+      );
+      await expect(migrar(client, { dir: REAL, log })).rejects.toThrow(
+        /trg_categorias_jerarquia/,
+      );
+    });
+
+    it('sin la función de categorías por defecto falla y la nombra', async () => {
+      await aMano('DROP FUNCTION crear_categorias_por_defecto(uuid)');
+      await expect(migrar(client, { dir: REAL, log })).rejects.toThrow(
+        /crear_categorias_por_defecto/,
+      );
     });
   });
 

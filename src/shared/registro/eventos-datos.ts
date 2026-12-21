@@ -7,6 +7,9 @@ type AltasF = 'creada' | 'actualizada' | 'borrada' | 'restaurada' | 'listada';
 export type EventoDato =
   | `movimiento_${Altas}`
   | `${'cuenta' | 'categoria'}_${AltasF}`
+  | 'categoria_archivada'
+  | 'categoria_desarchivada'
+  | 'categoria_reasignada'
   | 'cuenta_archivada'
   | 'cuenta_desarchivada'
   | 'cuenta_borrada_definitiva'

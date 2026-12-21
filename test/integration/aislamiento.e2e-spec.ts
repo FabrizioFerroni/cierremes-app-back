@@ -122,7 +122,8 @@ describe('Aislamiento entre usuarios (FR-12)', () => {
 
   it.each([
     ['cuentas', idCuentaVacia],
-    ['categorias', async (p: Persona) => p.egresoId],
+    // Con movimientos no se puede eliminar (AC-02.4): se usa una vacía.
+    ['categorias', async (p: Persona) => p.ingresoId],
   ])('AC-12.1: B no puede ver ni tocar %s de A', async (ruta, propio) => {
     const url = `/${ruta}/${await propio(a)}`;
     await b.get(url).expect(404);

@@ -30,6 +30,33 @@ const DETECTORES = {
                      'trg_cuentas_no_borrar_con_movimientos')
       AND tgrelid IN (to_regclass('public.movimientos'),
                       to_regclass('public.cuentas'))`,
+  // Además de `aplicada`, lista lo que falta: a medias no se registra.
+  '006_categorias_fr02.sql': `WITH objetos (nombre, existe) AS (
+      SELECT 'columna categorias.' || c, EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'categorias'
+            AND column_name = c)
+        FROM unnest(ARRAY['padre_id', 'archivada_en']) AS c
+      UNION ALL
+      SELECT 'función crear_categorias_por_defecto',
+        to_regprocedure('public.crear_categorias_por_defecto(uuid)') IS NOT NULL
+      UNION ALL
+      SELECT 'trigger ' || t.nombre, EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname = t.nombre AND tgrelid = to_regclass(t.tabla)
+            AND tgenabled <> 'D')
+        FROM (VALUES
+          ('trg_categorias_tipo_con_movimientos', 'public.categorias'),
+          ('trg_categorias_no_borrar_con_movimientos', 'public.categorias'),
+          ('trg_categorias_no_eliminar_con_movimientos', 'public.categorias'),
+          ('trg_categorias_jerarquia', 'public.categorias'),
+          ('trg_movimientos_categoria_valida', 'public.movimientos')
+        ) AS t (nombre, tabla)
+    )
+    SELECT bool_and(existe) AS aplicada,
+      CASE WHEN bool_or(existe)
+        THEN array_agg(nombre) FILTER (WHERE NOT existe) END AS faltan
+    FROM objetos`,
   '008_movimientos_fr03.sql': `SELECT count(*) = 5 AS aplicada
     FROM (
       SELECT column_name AS n FROM information_schema.columns
@@ -118,7 +145,13 @@ async function migrar(client, { dir, log = console.log }) {
     for (const nombre of archivos.filter((n) => !registradas.has(n))) {
       const contenido = leer(dir, nombre);
       const detector = DETECTORES[nombre];
-      if (detector && (await client.query(detector)).rows[0].aplicada) {
+      const previo = detector && (await client.query(detector)).rows[0];
+      if (previo?.faltan) {
+        throw new Error(
+          `${nombre} está aplicada a medias y no se registró. Falta: ${previo.faltan.join(', ')}. Volvé a ejecutar el archivo completo o restaurá lo que falta, y repetí npm run db:migrate.`,
+        );
+      }
+      if (previo?.aplicada) {
         await anotar(client, nombre, contenido);
         resultado.registradas.push(nombre);
         log(`Ya estaba aplicada, registrada sin ejecutar: ${nombre}`);
