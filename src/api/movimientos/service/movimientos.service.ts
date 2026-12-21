@@ -107,7 +107,7 @@ export class MovimientosService {
     );
   }
 
-  /** Suma de los movimientos pagados del mes AAAA-MM (los pendientes no cuentan). */
+  /** Neto del mes AAAA-MM: ingresos pagados menos egresos pagados (los pendientes no cuentan). */
   async totalDelMes(usuario_id: string, mes: string) {
     const [anio, numero] = mes.split('-').map(Number);
     const siguiente =

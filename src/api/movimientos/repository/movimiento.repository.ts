@@ -72,7 +72,10 @@ export class MovimientoRepository
   ): Promise<number> {
     const fila = await this.repository
       .createQueryBuilder('m')
-      .select('COALESCE(SUM(m.importe), 0)', 'total')
+      .select(
+        "COALESCE(SUM(CASE WHEN m.tipo = 'Ingreso' THEN m.importe ELSE -m.importe END), 0)",
+        'total',
+      )
       .where('m.usuario_id = :usuarioId', { usuarioId })
       .andWhere('m.estado = 1')
       .andWhere('m.fecha >= :desde AND m.fecha < :hastaExcl', {

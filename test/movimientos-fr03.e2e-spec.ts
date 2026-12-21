@@ -135,15 +135,26 @@ describe('FR-03 Movimientos (e2e)', () => {
     expect(res.text).toContain(`"'=1+1, ""raro"""`);
   });
 
-  it('AC-03.6 total: GET /movimientos/total?mes suma solo los pagados del mes', async () => {
+  it('AC-03.6 total neto: GET /movimientos/total?mes da ingresos pagados menos egresos pagados', async () => {
     const p = await crearPersona(app, db, 5000);
+    await p
+      .post('/movimientos', {
+        tipo: 'Ingreso',
+        estado: PAGADO,
+        fecha: '2026-11-10',
+        concepto: 'sueldo',
+        movimiento: 200,
+        categoria_id: p.ingresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
     await p
       .post('/movimientos', {
         tipo: 'Egreso',
         estado: PAGADO,
-        fecha: '2026-11-10',
-        concepto: 'pagado',
-        movimiento: 100,
+        fecha: '2026-11-20',
+        concepto: 'compra',
+        movimiento: 50,
         categoria_id: p.egresoId,
         cuenta_id: p.cuentaId,
       })
@@ -161,6 +172,6 @@ describe('FR-03 Movimientos (e2e)', () => {
       .expect(201);
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
-    expect(res.body.data.total).toBe(100);
+    expect(res.body.data.total).toBe(150);
   });
 });

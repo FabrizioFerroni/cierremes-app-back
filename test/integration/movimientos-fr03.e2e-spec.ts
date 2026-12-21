@@ -477,15 +477,52 @@ describe('FR-03 Movimientos (integración)', () => {
 
   // --- AC-03.6 total del mes (GET /movimientos/total?mes=AAAA-MM) ----------
 
-  it('AC-03.6 total: el total del mes suma solo los pagados de ese mes', async () => {
+  it('AC-03.6 total neto: ingresos pagados menos egresos pagados del mes; pendientes, borrados y otros meses no cuentan', async () => {
     const p = await crearPersona(app, db, 5000);
-    await alta(p, { fecha: '2026-11-10', movimiento: 100 });
+    await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      fecha: '2026-11-10',
+      movimiento: 200,
+    });
     await alta(p, { fecha: '2026-11-20', movimiento: 50 });
-    await alta(p, { fecha: '2026-11-25', movimiento: 300, estado: PENDIENTE });
-    await alta(p, { fecha: '2026-10-05', movimiento: 999 });
+    await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      fecha: '2026-11-25',
+      movimiento: 300,
+      estado: PENDIENTE,
+    });
+    await alta(p, { fecha: '2026-11-25', movimiento: 40, estado: PENDIENTE });
+    const borrado = await alta(p, { fecha: '2026-11-12', movimiento: 30 });
+    await p.delete(`/movimientos/${borrado}`).expect(200);
+    await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      fecha: '2026-10-05',
+      movimiento: 999,
+    });
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
     expect(res.body.data.total).toBe(150);
+  });
+
+  it('AC-03.6 total neto: solo egresos pagados dan negativo', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, { fecha: '2026-11-10', movimiento: 80 });
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(-80);
+  });
+
+  it('AC-03.6 total: mover un pagado a otra cuenta no cambia el neto del mes', async () => {
+    const p = await crearPersona(app, db, 5000);
+    const destino = await crearCuenta(db, p.id, 0);
+    const id = await alta(p, { fecha: '2026-11-10', movimiento: 100 });
+    await p.put(`/movimientos/${id}`, { cuenta_id: destino.id }).expect(200);
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(-100);
   });
 
   it('AC-03.6 total: un mes sin movimientos pagados da 0', async () => {
