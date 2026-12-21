@@ -78,6 +78,10 @@ export class MovimientoRepository
       )
       .where('m.usuario_id = :usuarioId', { usuarioId })
       .andWhere('m.estado = 1')
+      // Las transferencias internas mueven plata entre cuentas propias: no alteran el neto.
+      .andWhere(
+        "(m.transferencia_tipo IS NULL OR m.transferencia_tipo <> 'interna')",
+      )
       .andWhere('m.fecha >= :desde AND m.fecha < :hastaExcl', {
         desde,
         hastaExcl,

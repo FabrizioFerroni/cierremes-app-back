@@ -12,6 +12,10 @@ import {
   Matches,
   MinLength,
 } from 'class-validator';
+import {
+  TRANSFERENCIAS,
+  TransferenciaTipo,
+} from '../entity/movimientos.entity';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 
 export class AgregarMovimientoDto {
@@ -64,4 +68,11 @@ export class AgregarMovimientoDto {
   @IsOptional()
   @ApiProperty({ required: false, nullable: true })
   nota?: string | null;
+
+  @IsIn(TRANSFERENCIAS, {
+    message: 'transferencia_tipo debe ser "interna" o "externa"',
+  })
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true, enum: TRANSFERENCIAS })
+  transferencia_tipo?: TransferenciaTipo | null;
 }

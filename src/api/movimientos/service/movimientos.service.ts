@@ -137,9 +137,10 @@ export class MovimientosService {
   }
 
   async create(dto: AgregarMovimientoDto, usuario_id: string) {
-    const { categoria_id, cuenta_id, ...resto } = dto;
+    const { categoria_id, cuenta_id, transferencia_tipo, ...resto } = dto;
     const datos = {
       ...resto,
+      transferenciaTipo: transferencia_tipo,
       categoriaId: categoria_id,
       cuentaId: cuenta_id,
     };
@@ -176,6 +177,10 @@ export class MovimientosService {
         contraparte:
           dto.contraparte !== undefined ? dto.contraparte : antes.contraparte,
         nota: dto.nota !== undefined ? dto.nota : antes.nota,
+        transferenciaTipo:
+          dto.transferencia_tipo !== undefined
+            ? dto.transferencia_tipo
+            : antes.transferenciaTipo,
       };
 
       await this.validar(tx, despues, usuario_id, antes);

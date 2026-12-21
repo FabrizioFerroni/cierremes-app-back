@@ -14,6 +14,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export const TRANSFERENCIAS = ['interna', 'externa'] as const;
+export type TransferenciaTipo = (typeof TRANSFERENCIAS)[number];
+
 @Entity({ name: 'movimientos' })
 export class MovimientoEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -48,6 +51,15 @@ export class MovimientoEntity {
 
   @Column({ type: 'text', nullable: true })
   nota?: string | null;
+
+  /** null: movimiento común. interna: pata entre cuentas propias. externa: a un tercero. */
+  @Column({
+    name: 'transferencia_tipo',
+    type: 'varchar',
+    length: 8,
+    nullable: true,
+  })
+  transferenciaTipo?: TransferenciaTipo | null;
 
   @ManyToOne(() => CategoriaEntity, {
     cascade: ['soft-remove'],

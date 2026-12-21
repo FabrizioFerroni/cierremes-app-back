@@ -42,6 +42,18 @@ const DETECTORES = {
                        'trg_movimientos_fecha_futura',
                        'trg_movimientos_categoria_tipo')
     ) t`,
+  '009_movimientos_transferencias.sql': `SELECT count(*) = 4 AS aplicada
+    FROM (
+      SELECT column_name AS n FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'movimientos'
+        AND column_name = 'transferencia_tipo'
+      UNION ALL
+      SELECT conname FROM pg_constraint
+      WHERE conrelid = to_regclass('public.movimientos')
+        AND conname IN ('ck_mov_transferencia_tipo',
+                        'ck_mov_transferencia_coherente',
+                        'ck_mov_transferencia_externa_contraparte')
+    ) t`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

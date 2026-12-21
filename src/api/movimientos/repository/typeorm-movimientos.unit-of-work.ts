@@ -38,6 +38,7 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
       cuentaId: fila.cuenta as unknown as string,
       contraparte: fila.contraparte,
       nota: fila.nota,
+      transferenciaTipo: fila.transferenciaTipo,
       borrado: !!fila.deletedAt,
     };
   }

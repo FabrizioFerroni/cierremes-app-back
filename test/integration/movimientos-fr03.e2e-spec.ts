@@ -8,6 +8,14 @@ const PAGADO = 1;
 const PENDIENTE = 0;
 const ZONA = 'America/Argentina/Cordoba';
 
+/**
+ * Un 400 por campo desconocido (p. ej. transferencia_tipo mientras no exista)
+ * no prueba la regla: whitelist + forbidNonWhitelisted lo responden igual.
+ */
+const sinCampoNoPermitido = (res: { body: unknown }) => {
+  expect(JSON.stringify(res.body)).not.toMatch(/should not exist/);
+};
+
 /** Fecha de hoy en Córdoba (YYYY-MM-DD), independiente de la zona del proceso. */
 const hoyEnCordoba = () =>
   new Intl.DateTimeFormat('en-CA', {
@@ -138,7 +146,8 @@ describe('FR-03 Movimientos (integración)', () => {
     const p = await crearPersona(app, db, 500);
     const res = await p
       .post('/movimientos', mov(p, { categoria_id: p.ingresoId }))
-      .expect(400);
+      .expect(400)
+      .expect(sinCampoNoPermitido);
     expect(JSON.stringify(res.body)).toMatch(/tipo/i);
   });
 
@@ -209,7 +218,8 @@ describe('FR-03 Movimientos (integración)', () => {
     const p = await crearPersona(app, db, 500);
     const res = await p
       .post('/movimientos', mov(p, { contraparte: '   ' }))
-      .expect(400);
+      .expect(400)
+      .expect(sinCampoNoPermitido);
     expect(JSON.stringify(res.body)).toMatch(
       /contraparte.*(vac[ií]a|espacios)/i,
     );
@@ -244,7 +254,10 @@ describe('FR-03 Movimientos (integración)', () => {
 
   it('importe con más de 2 decimales se rechaza (400)', async () => {
     const p = await crearPersona(app, db, 500);
-    await p.post('/movimientos', mov(p, { movimiento: 100.125 })).expect(400);
+    await p
+      .post('/movimientos', mov(p, { movimiento: 100.125 }))
+      .expect(400)
+      .expect(sinCampoNoPermitido);
   });
 
   // --- Fecha futura (008, CM008) ------------------------------------------
@@ -256,7 +269,8 @@ describe('FR-03 Movimientos (integración)', () => {
         '/movimientos',
         mov(p, { fecha: diaSiguiente(hoyEnCordoba()), estado: PAGADO }),
       )
-      .expect(400);
+      .expect(400)
+      .expect(sinCampoNoPermitido);
     expect(JSON.stringify(res.body)).toMatch(/Pendiente/);
     expect(await saldoDe(db, p.cuentaId)).toBe(500);
   });
@@ -277,7 +291,10 @@ describe('FR-03 Movimientos (integración)', () => {
       fecha: diaSiguiente(hoyEnCordoba()),
       estado: PENDIENTE,
     });
-    await p.put(`/movimientos/${id}`, { estado: PAGADO }).expect(400);
+    await p
+      .put(`/movimientos/${id}`, { estado: PAGADO })
+      .expect(400)
+      .expect(sinCampoNoPermitido);
     expect(await saldoDe(db, p.cuentaId)).toBe(500);
   });
 
@@ -528,6 +545,204 @@ describe('FR-03 Movimientos (integración)', () => {
   it('AC-03.6 total: un mes sin movimientos pagados da 0', async () => {
     const p = await crearPersona(app, db, 5000);
     await alta(p, { fecha: '2026-11-25', movimiento: 300, estado: PENDIENTE });
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(0);
+  });
+
+  // --- Transferencias (migración 009, transferencia_tipo) -----------------
+  // Supuesto: el campo de la API se llama transferencia_tipo (como el resto
+  // de los campos del body). Si Larry usa otro nombre, se ajusta.
+
+  const transferenciaDe = async (id: string) =>
+    (
+      await db.query(
+        'SELECT transferencia_tipo FROM movimientos WHERE id = $1',
+        [id],
+      )
+    )[0]?.transferencia_tipo;
+
+  it('TR: un movimiento común nuevo queda con transferencia_tipo null', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    expect(await transferenciaDe(id)).toBeNull();
+  });
+
+  it('TR: interna se acepta como egreso y como ingreso (201)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const egreso = await alta(p, { transferencia_tipo: 'interna' });
+    const ingreso = await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      movimiento: 200,
+      transferencia_tipo: 'interna',
+    });
+    expect(await transferenciaDe(egreso)).toBe('interna');
+    expect(await transferenciaDe(ingreso)).toBe('interna');
+  });
+
+  it('TR: externa como egreso con contraparte da 201', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      transferencia_tipo: 'externa',
+      contraparte: 'María Gómez',
+    });
+    expect(await transferenciaDe(id)).toBe('externa');
+  });
+
+  it('TR: externa sin contraparte da 400', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', mov(p, { transferencia_tipo: 'externa' }))
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+  });
+
+  it('TR: externa como Ingreso da 400', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post(
+        '/movimientos',
+        mov(p, {
+          tipo: 'Ingreso',
+          categoria_id: p.ingresoId,
+          transferencia_tipo: 'externa',
+          contraparte: 'Juan Pérez',
+        }),
+      )
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+  });
+
+  it('TR: valor de transferencia_tipo fuera de la lista da 400', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', mov(p, { transferencia_tipo: 'otra' }))
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+  });
+
+  it('TR: editar un común a externa sin contraparte da 400', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    await p
+      .put(`/movimientos/${id}`, { transferencia_tipo: 'externa' })
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+  });
+
+  it('TR: editar una externa a Ingreso da 400', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      transferencia_tipo: 'externa',
+      contraparte: 'María Gómez',
+    });
+    await p
+      .put(`/movimientos/${id}`, { tipo: 'Ingreso', categoria_id: p.ingresoId })
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+  });
+
+  it('TR (base): ck_mov_transferencia_tipo rechaza un valor fuera de la lista', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    const error = await errorDeBase(
+      db.query(
+        "UPDATE movimientos SET transferencia_tipo = 'otra' WHERE id = $1",
+        [id],
+      ),
+    );
+    expect(error.message).toMatch(/ck_mov_transferencia_tipo/);
+  });
+
+  it('TR (base): ck_mov_transferencia_coherente rechaza externa sobre un ingreso', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      movimiento: 200,
+    });
+    const error = await errorDeBase(
+      db.query(
+        "UPDATE movimientos SET transferencia_tipo = 'externa', contraparte = 'Juan' WHERE id = $1",
+        [id],
+      ),
+    );
+    expect(error.message).toMatch(/ck_mov_transferencia_coherente/);
+  });
+
+  it('TR (base): ck_mov_transferencia_externa_contraparte rechaza externa sin contraparte', async () => {
+    const p = await crearPersona(app, db, 500);
+    const id = await alta(p);
+    const error = await errorDeBase(
+      db.query(
+        "UPDATE movimientos SET transferencia_tipo = 'externa', contraparte = NULL WHERE id = $1",
+        [id],
+      ),
+    );
+    expect(error.message).toMatch(/ck_mov_transferencia_externa_contraparte/);
+  });
+
+  it('TR (base): interna se permite como egreso y como ingreso', async () => {
+    const p = await crearPersona(app, db, 500);
+    const egreso = await alta(p);
+    const ingreso = await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      movimiento: 200,
+    });
+    await expect(
+      db.query(
+        "UPDATE movimientos SET transferencia_tipo = 'interna' WHERE id = ANY($1::uuid[])",
+        [[egreso, ingreso]],
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  // --- Neto con transferencias -------------------------------------------
+
+  it('TR neto: egreso común -100, interna fuera, externa -150, pendiente fuera: total -250', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, { fecha: '2026-11-10', movimiento: 100 });
+    await alta(p, {
+      fecha: '2026-11-11',
+      movimiento: 200,
+      transferencia_tipo: 'interna',
+    });
+    await alta(p, {
+      tipo: 'Ingreso',
+      categoria_id: p.ingresoId,
+      fecha: '2026-11-11',
+      movimiento: 200,
+      transferencia_tipo: 'interna',
+    });
+    await alta(p, {
+      fecha: '2026-11-12',
+      movimiento: 150,
+      transferencia_tipo: 'externa',
+      contraparte: 'María Gómez',
+    });
+    await alta(p, {
+      fecha: '2026-11-13',
+      movimiento: 999,
+      estado: PENDIENTE,
+      transferencia_tipo: 'externa',
+      contraparte: 'Juan Pérez',
+    });
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(-250);
+  });
+
+  it('TR neto: una externa borrada no cuenta en el total', async () => {
+    const p = await crearPersona(app, db, 5000);
+    const id = await alta(p, {
+      fecha: '2026-11-12',
+      movimiento: 150,
+      transferencia_tipo: 'externa',
+      contraparte: 'María Gómez',
+    });
+    await p.delete(`/movimientos/${id}`).expect(200);
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
     expect(res.body.data.total).toBe(0);

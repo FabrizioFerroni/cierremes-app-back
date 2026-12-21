@@ -18,6 +18,26 @@ const POR_MENSAJE: [RegExp, string][] = [
   [/^La categoría no (corresponde al tipo|pertenece al usuario)/, 'CM009'],
 ];
 
+// CHECK de movimientos (008 y 009): el nombre de la restricción da el mensaje.
+const RESTRICCIONES: [string, string][] = [
+  [
+    'ck_mov_transferencia_externa_contraparte',
+    'Una transferencia externa exige contraparte',
+  ],
+  [
+    'ck_mov_transferencia_coherente',
+    'Una transferencia externa solo puede ser un egreso',
+  ],
+  [
+    'ck_mov_transferencia_tipo',
+    'transferencia_tipo debe ser "interna" o "externa"',
+  ],
+  [
+    'ck_mov_contraparte',
+    'La contraparte no puede estar vacía ni tener solo espacios',
+  ],
+];
+
 /**
  * Errores de FR-03 (008) y de los triggers que tocan movimientos: son culpa
  * del pedido, no un fallo del servidor.
@@ -42,13 +62,10 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
       return new BadRequestException(message);
     default:
   }
-  if (
-    (code === '23514' || code === undefined) &&
-    (constraint ?? message ?? '').includes('ck_mov_contraparte')
-  ) {
-    return new BadRequestException(
-      'La contraparte no puede estar vacía ni tener solo espacios',
-    );
+  if (code === '23514' || code === undefined) {
+    const texto = constraint ?? message ?? '';
+    const regla = RESTRICCIONES.find(([nombre]) => texto.includes(nombre));
+    if (regla) return new BadRequestException(regla[1]);
   }
   return undefined;
 }

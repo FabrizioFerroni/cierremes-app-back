@@ -5,6 +5,11 @@ import { crearApp, crearPersona, saldoDe } from './support/app';
 // FR-03 (issue #34), flujos HTTP completos. Escritos antes del código.
 const PAGADO = 1;
 
+/** Un 400 por campo desconocido no prueba la regla (ver integración). */
+const sinCampoNoPermitido = (res: { body: unknown }) => {
+  expect(JSON.stringify(res.body)).not.toMatch(/should not exist/);
+};
+
 describe('FR-03 Movimientos (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
@@ -173,5 +178,46 @@ describe('FR-03 Movimientos (e2e)', () => {
 
     const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
     expect(res.body.data.total).toBe(150);
+  });
+
+  it('TR e2e: interna no altera el neto, externa cuenta como egreso y externa sin contraparte da 400', async () => {
+    const p = await crearPersona(app, db, 5000);
+    const cuerpo = {
+      tipo: 'Egreso',
+      estado: PAGADO,
+      fecha: '2026-11-10',
+      movimiento: 100,
+      categoria_id: p.egresoId,
+      cuenta_id: p.cuentaId,
+    };
+    await p.post('/movimientos', { ...cuerpo, concepto: 'comun' }).expect(201);
+    await p
+      .post('/movimientos', {
+        ...cuerpo,
+        concepto: 'interna',
+        transferencia_tipo: 'interna',
+        movimiento: 200,
+      })
+      .expect(201);
+    await p
+      .post('/movimientos', {
+        ...cuerpo,
+        concepto: 'externa',
+        transferencia_tipo: 'externa',
+        movimiento: 150,
+        contraparte: 'María Gómez',
+      })
+      .expect(201);
+    await p
+      .post('/movimientos', {
+        ...cuerpo,
+        concepto: 'sin contraparte',
+        transferencia_tipo: 'externa',
+      })
+      .expect(400)
+      .expect(sinCampoNoPermitido);
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(-250);
   });
 });
