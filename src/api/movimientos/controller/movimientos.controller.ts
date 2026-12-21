@@ -10,7 +10,9 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -21,6 +23,7 @@ import {
 import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
 import { MovimientosService } from '../service/movimientos.service';
 import { AgregarMovimientoDto } from '../dto/create.dto';
+import { ExportarMovimientosDto, TotalMesDto } from '../dto/export.dto';
 import { EditarMovimientoDto } from '../dto/update.dto';
 import { User } from '@/auth/decorators/user.decorator';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
@@ -73,6 +76,64 @@ export class MovimientosController {
     @Query() param: PaginationDto,
   ) {
     return this.movimientoService.findAll(usuario_id, param);
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary:
+      'Exporta los movimientos del usuario en CSV (desde/hasta opcionales)',
+  })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Archivo CSV adjunto' })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    type: ErrorResponseDto,
+    description: 'Fechas inválidas o desde posterior a hasta',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    type: ErrorResponseDto,
+    description: 'No autorizado',
+  })
+  async exportar(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Query() { desde, hasta }: ExportarMovimientosDto,
+    @Res() res: Response,
+  ) {
+    const csv = await this.movimientoService.exportarCsv(
+      usuario_id,
+      desde,
+      hasta,
+    );
+    const rango =
+      desde || hasta ? `_${desde ?? 'inicio'}_${hasta ?? 'hoy'}` : '';
+    res
+      .status(HttpStatus.OK)
+      .set({
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="movimientos${rango}.csv"`,
+        'Cache-Control': 'no-store',
+      })
+      .send(csv);
+  }
+
+  @Get('total')
+  @ApiOperation({ summary: 'Total de los movimientos pagados de un mes' })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    type: ErrorResponseDto,
+    description: 'mes ausente o con formato distinto de AAAA-MM',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    type: ErrorResponseDto,
+    description: 'No autorizado',
+  })
+  async total(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Query() { mes }: TotalMesDto,
+  ) {
+    return await this.movimientoService.totalDelMes(usuario_id, mes);
   }
 
   @Get(':id')

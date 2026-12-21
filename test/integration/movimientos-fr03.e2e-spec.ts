@@ -349,11 +349,150 @@ describe('FR-03 Movimientos (integración)', () => {
     expect(await saldoDe(db, p.cuentaId)).toBe(700);
   });
 
-  // --- Pendiente de exportación ------------------------------------------
+  // --- AC-03.7 export (GET /movimientos/export, CSV) -----------------------
 
-  // AC-03.7 pide que el export muestre la contraparte. En el código no hay
-  // ruta de export de movimientos: falta definir el endpoint antes de probarlo.
-  it.todo(
-    'AC-03.7: el export de movimientos incluye la contraparte (falta la ruta de export)',
+  it('AC-03.7 export: CSV con cabecera fecha,descripción,monto,cuenta,categoría,estado,contraparte', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p, { contraparte: 'Juan Pérez' });
+    await alta(p);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    const [cabecera] = res.text.trim().split(/\r?\n/);
+    expect(cabecera).toBe(
+      'fecha,descripción,monto,cuenta,categoría,estado,contraparte',
+    );
+  });
+
+  it('AC-03.7 export: la fila con contraparte la muestra; sin contraparte la celda queda vacía', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p, { contraparte: 'Juan Pérez' });
+    await alta(p);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    const filas = res.text.trim().split(/\r?\n/).slice(1);
+    expect(filas).toHaveLength(2);
+
+    const conContraparte = filas.filter((f) => f.includes('Juan Pérez'));
+    expect(conContraparte).toHaveLength(1);
+
+    const sinContraparte = filas.filter((f) => !f.includes('Juan Pérez'));
+    expect(sinContraparte).toHaveLength(1);
+    expect(sinContraparte[0].endsWith(',')).toBe(true);
+  });
+
+  it('AC-03.7 export (RFC 4180): campo con coma y comillas va entre comillas y las comillas internas se duplican', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p, {
+      concepto: 'almuerzo, "el bueno"',
+      contraparte: 'Pérez, Juan',
+    });
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.text).toContain('"almuerzo, ""el bueno"""');
+    expect(res.text).toContain('"Pérez, Juan"');
+  });
+
+  it.each([
+    ['=', '=1+1'],
+    ['+', '+5'],
+    ['-', '-3'],
+    ['@', '@SUMA(A1)'],
+  ])(
+    'AC-03.7 export (inyección): una celda que empieza con %s se escapa con comilla simple',
+    async (_prefijo, concepto) => {
+      const p = await crearPersona(app, db, 500);
+      await alta(p, { concepto });
+
+      const res = await p.get('/movimientos/export').expect(200);
+      const celdas = res.text.trim().split(/\r?\n/)[1].split(',');
+      expect(celdas).toContain(`'${concepto}`);
+      expect(celdas).not.toContain(concepto);
+    },
   );
+
+  it('AC-03.7 export: fecha en AAAA-MM-DD y monto con punto decimal sin separador de miles', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, {
+      fecha: '2026-12-01',
+      concepto: 'compra',
+      movimiento: 1234.5,
+    });
+
+    const res = await p.get('/movimientos/export').expect(200);
+    const fila = res.text.trim().split(/\r?\n/)[1];
+    const [fecha, , monto] = fila.split(',');
+    expect(fecha).toBe('2026-12-01');
+    expect(monto).toMatch(/^1234\.5(0)?$/);
+    expect(res.text).not.toMatch(/1[.,]234[.,]5/);
+  });
+
+  it('AC-03.7 export: filtra por rango desde/hasta (solo movimientos dentro del rango)', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, { fecha: '2026-10-01', concepto: 'antes' });
+    await alta(p, { fecha: '2026-11-15', concepto: 'dentro' });
+    await alta(p, { fecha: '2026-12-01', concepto: 'despues' });
+
+    const res = await p
+      .get('/movimientos/export?desde=2026-11-01&hasta=2026-11-30')
+      .expect(200);
+    expect(res.text).toContain('dentro');
+    expect(res.text).not.toContain('antes');
+    expect(res.text).not.toContain('despues');
+  });
+
+  it('AC-03.7 export: solo incluye movimientos del usuario autenticado', async () => {
+    const p = await crearPersona(app, db, 500);
+    const otro = await crearPersona(app, db, 500);
+    await alta(p, { concepto: 'propio' });
+    await alta(otro, { concepto: 'ajeno-de-otro-usuario' });
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.text).toContain('propio');
+    expect(res.text).not.toContain('ajeno-de-otro-usuario');
+  });
+
+  it('AC-03.7 export: cabeceras Content-Disposition attachment con nombre .csv y Content-Type text/csv; charset=utf-8', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.headers['content-disposition']).toMatch(
+      /^attachment;\s*filename="[^"]+\.csv"$/,
+    );
+    expect(res.headers['content-type']).toMatch(
+      /^text\/csv;\s*charset=utf-8$/i,
+    );
+  });
+
+  it('AC-03.7 export: sin contraparte la celda queda vacía y nunca aparece la palabra null', async () => {
+    const p = await crearPersona(app, db, 500);
+    await alta(p);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.text).not.toMatch(/\bnull\b/i);
+    const [, fila] = res.text.trim().split(/\r?\n/);
+    expect(fila.endsWith(',')).toBe(true);
+  });
+
+  // --- AC-03.6 total del mes (GET /movimientos/total?mes=AAAA-MM) ----------
+
+  it('AC-03.6 total: el total del mes suma solo los pagados de ese mes', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, { fecha: '2026-11-10', movimiento: 100 });
+    await alta(p, { fecha: '2026-11-20', movimiento: 50 });
+    await alta(p, { fecha: '2026-11-25', movimiento: 300, estado: PENDIENTE });
+    await alta(p, { fecha: '2026-10-05', movimiento: 999 });
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(150);
+  });
+
+  it('AC-03.6 total: un mes sin movimientos pagados da 0', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await alta(p, { fecha: '2026-11-25', movimiento: 300, estado: PENDIENTE });
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(0);
+  });
 });

@@ -74,9 +74,93 @@ describe('FR-03 Movimientos (e2e)', () => {
     expect(JSON.stringify(conRestaurado.body)).toContain(id);
   });
 
-  // AC-03.7 también pide que el export muestre la contraparte. No hay ruta de
-  // export de movimientos en el código: falta definirla antes de probarla.
-  it.todo(
-    'AC-03.7: el export de movimientos incluye la contraparte (falta la ruta de export)',
-  );
+  it('AC-03.7 export: GET /movimientos/export devuelve CSV con contraparte y sin ella vacía', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: PAGADO,
+        fecha: '2026-12-01',
+        concepto: 'honorarios',
+        movimiento: 100,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+        contraparte: 'Juan Pérez',
+      })
+      .expect(201);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: PAGADO,
+        fecha: '2026-12-01',
+        concepto: 'compra',
+        movimiento: 50,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    const [cabecera, ...filas] = res.text.trim().split(/\r?\n/);
+    expect(cabecera).toBe(
+      'fecha,descripción,monto,cuenta,categoría,estado,contraparte',
+    );
+    expect(filas).toHaveLength(2);
+    expect(filas.some((f) => f.includes('Juan Pérez'))).toBe(true);
+    expect(
+      filas.filter((f) => !f.includes('Juan Pérez'))[0].endsWith(','),
+    ).toBe(true);
+  });
+
+  it('AC-03.7 export: descarga adjunta .csv, escapa =fórmulas y entrecomilla campos con coma', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: PAGADO,
+        fecha: '2026-12-01',
+        concepto: '=1+1, "raro"',
+        movimiento: 10,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
+
+    const res = await p.get('/movimientos/export').expect(200);
+    expect(res.headers['content-disposition']).toMatch(/^attachment;.*\.csv"$/);
+    expect(res.headers['content-type']).toMatch(
+      /^text\/csv;\s*charset=utf-8$/i,
+    );
+    expect(res.text).toContain(`"'=1+1, ""raro"""`);
+  });
+
+  it('AC-03.6 total: GET /movimientos/total?mes suma solo los pagados del mes', async () => {
+    const p = await crearPersona(app, db, 5000);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: PAGADO,
+        fecha: '2026-11-10',
+        concepto: 'pagado',
+        movimiento: 100,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
+    await p
+      .post('/movimientos', {
+        tipo: 'Egreso',
+        estado: 0,
+        fecha: '2026-11-25',
+        concepto: 'pendiente',
+        movimiento: 300,
+        categoria_id: p.egresoId,
+        cuenta_id: p.cuentaId,
+      })
+      .expect(201);
+
+    const res = await p.get('/movimientos/total?mes=2026-11').expect(200);
+    expect(res.body.data.total).toBe(100);
+  });
 });

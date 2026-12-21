@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { armarCsv } from './csv-movimientos';
 import { MovimientoInterfaceRepository } from '../repository/movimiento.interface.repository';
 import { TransformDto } from '@/shared/utils';
 import { MovimientoEntity } from '../entity/movimientos.entity';
@@ -81,6 +82,44 @@ export class MovimientosService {
     );
     registrarDato('movimiento_listado', usuario_id);
     return listado;
+  }
+
+  /** CSV de los movimientos del usuario, opcionalmente entre dos fechas. */
+  async exportarCsv(usuario_id: string, desde?: string, hasta?: string) {
+    if (desde && hasta && desde > hasta) {
+      throw new BadRequestException(MovimientoErrorMensaje.RANGE_INVALID);
+    }
+    const movimientos = await this.movimientoRepository.exportarPorUsuario(
+      usuario_id,
+      desde,
+      hasta,
+    );
+    return armarCsv(
+      movimientos.map((m) => ({
+        fecha: m.fecha,
+        concepto: m.concepto,
+        movimiento: m.movimiento,
+        cuenta: m.cuenta?.nombre,
+        categoria: m.categoria?.nombre,
+        estado: m.estado,
+        contraparte: m.contraparte,
+      })),
+    );
+  }
+
+  /** Suma de los movimientos pagados del mes AAAA-MM (los pendientes no cuentan). */
+  async totalDelMes(usuario_id: string, mes: string) {
+    const [anio, numero] = mes.split('-').map(Number);
+    const siguiente =
+      numero === 12
+        ? `${anio + 1}-01-01`
+        : `${anio}-${String(numero + 1).padStart(2, '0')}-01`;
+    const total = await this.movimientoRepository.totalPagado(
+      usuario_id,
+      `${mes}-01`,
+      siguiente,
+    );
+    return { mes, total };
   }
 
   async getById(id: string, usuario_id: string) {

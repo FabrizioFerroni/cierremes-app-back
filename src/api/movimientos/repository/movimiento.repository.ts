@@ -1,6 +1,12 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { MovimientoEntity } from '../entity/movimientos.entity';
-import { Repository } from 'typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { ResponseMovimientoDto } from '../dto/response/response.movimiento.dto';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';
@@ -39,6 +45,42 @@ export class MovimientoRepository
       relations: { cuenta: true, categoria: true },
       order: { fecha: 'DESC', id: 'DESC' },
     });
+  }
+
+  async exportarPorUsuario(
+    usuarioId: string,
+    desde?: string,
+    hasta?: string,
+  ): Promise<MovimientoEntity[]> {
+    const where: FindOptionsWhere<MovimientoEntity> = {
+      usuario: { id: usuarioId },
+    };
+    if (desde && hasta) where.fecha = Between(desde, hasta) as never;
+    else if (desde) where.fecha = MoreThanOrEqual(desde) as never;
+    else if (hasta) where.fecha = LessThanOrEqual(hasta) as never;
+    return await this.repository.find({
+      where,
+      relations: { cuenta: true, categoria: true },
+      order: { fecha: 'ASC', createdAt: 'ASC', id: 'ASC' },
+    });
+  }
+
+  async totalPagado(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+  ): Promise<number> {
+    const fila = await this.repository
+      .createQueryBuilder('m')
+      .select('COALESCE(SUM(m.importe), 0)', 'total')
+      .where('m.usuario_id = :usuarioId', { usuarioId })
+      .andWhere('m.estado = 1')
+      .andWhere('m.fecha >= :desde AND m.fecha < :hastaExcl', {
+        desde,
+        hastaExcl,
+      })
+      .getRawOne<{ total: string }>();
+    return Number(fila?.total ?? 0);
   }
 
   async obtenerPorIdYUserId(
