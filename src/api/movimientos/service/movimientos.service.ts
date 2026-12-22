@@ -6,6 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { armarCsv } from './csv-movimientos';
+import {
+  calcularResumen,
+  mesAnterior,
+  mesSiguiente,
+  periodoDelMes,
+  variacionPorcentual,
+} from './resumen-mensual';
+import { MensualMovimientosDto } from '../dto/mensual.dto';
 import { MovimientoInterfaceRepository } from '../repository/movimiento.interface.repository';
 import { TransformDto } from '@/shared/utils';
 import { MovimientoEntity } from '../entity/movimientos.entity';
@@ -28,6 +36,17 @@ import {
 } from '../repository/movimientos.unit-of-work';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
+
+/** Mes actual (AAAA-MM) en la zona horaria de Córdoba. */
+function mesActualCordoba(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Cordoba',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .slice(0, 7);
+}
 
 @Injectable()
 export class MovimientosService {
@@ -120,6 +139,66 @@ export class MovimientosService {
       siguiente,
     );
     return { mes, total };
+  }
+
+  /** Vista mensual: período, resumen (respeta los filtros) y página del detalle. */
+  async vistaMensual(usuario_id: string, param: MensualMovimientosDto) {
+    const mes = param.mes ?? mesActualCordoba();
+    const page = param.page ?? 1;
+    const limit = param.limit ?? DefaultPageSize.MOVEMENT;
+    const filtros = {
+      concepto: param.concepto?.trim() || undefined,
+      cuentaId: param.cuenta_id,
+      categoriaId: param.categoria_id,
+      tipo: param.tipo,
+      estado: param.estado,
+    };
+
+    return await this.cache.leer(
+      'movimientos',
+      usuario_id,
+      `mensual:${mes}:${page}:${limit}:${JSON.stringify(filtros)}`,
+      async () => {
+        const periodo = periodoDelMes(mes);
+        const limiteSup = `${mesSiguiente(mes)}-01`;
+        const [data, count] = await this.movimientoRepository.listarMensual(
+          usuario_id,
+          periodo.desde,
+          limiteSup,
+          filtros,
+          this.paginationService.calculateOffset(limit, page),
+          limit,
+        );
+        const actual = calcularResumen(
+          await this.movimientoRepository.agregadosMensual(
+            usuario_id,
+            periodo.desde,
+            limiteSup,
+            filtros,
+          ),
+        );
+        const previo = calcularResumen(
+          await this.movimientoRepository.agregadosMensual(
+            usuario_id,
+            `${mesAnterior(mes)}-01`,
+            periodo.desde,
+            filtros,
+          ),
+        );
+        return {
+          periodo,
+          resumen: {
+            ...actual,
+            variacionPct: variacionPorcentual(actual.neto, previo.neto),
+          },
+          movimientos: this.transform.transformDtoArray(
+            data,
+            ResponseMovimientoDto,
+          ),
+          meta: this.paginationService.createMetaTotal(limit, page, count),
+        };
+      },
+    );
   }
 
   async getById(id: string, usuario_id: string) {

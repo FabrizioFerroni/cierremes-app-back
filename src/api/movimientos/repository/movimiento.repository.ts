@@ -10,7 +10,11 @@ import {
 import { ResponseMovimientoDto } from '../dto/response/response.movimiento.dto';
 import { TransformDto } from '@/shared/utils';
 import { Inject, Logger } from '@nestjs/common';
-import { MovimientoInterfaceRepository } from './movimiento.interface.repository';
+import {
+  AgregadoMensual,
+  FiltrosMensual,
+  MovimientoInterfaceRepository,
+} from './movimiento.interface.repository';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 
 export class MovimientoRepository
@@ -88,6 +92,81 @@ export class MovimientoRepository
       })
       .getRawOne<{ total: string }>();
     return Number(fila?.total ?? 0);
+  }
+
+  private mensualQb(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+    f: FiltrosMensual,
+  ) {
+    const qb = this.repository
+      .createQueryBuilder('m')
+      .where('m.usuario_id = :usuarioId', { usuarioId })
+      .andWhere('m.fecha >= :desde AND m.fecha < :hastaExcl', {
+        desde,
+        hastaExcl,
+      });
+    if (f.concepto) {
+      // Se escapan % y _ para que el texto se busque tal cual.
+      const texto = f.concepto.replace(/[\\%_]/g, (c) => `\\${c}`);
+      qb.andWhere("m.concepto ILIKE :concepto ESCAPE '\\'", {
+        concepto: `%${texto}%`,
+      });
+    }
+    if (f.cuentaId)
+      qb.andWhere('m.cuenta_id = :cuentaId', { cuentaId: f.cuentaId });
+    if (f.categoriaId) {
+      qb.andWhere('m.categoria_id = :categoriaId', {
+        categoriaId: f.categoriaId,
+      });
+    }
+    if (f.tipo) qb.andWhere('m.tipo = :tipo', { tipo: f.tipo });
+    if (f.estado !== undefined) {
+      qb.andWhere('m.estado = :estado', { estado: f.estado });
+    }
+    return qb;
+  }
+
+  async listarMensual(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+    filtros: FiltrosMensual,
+    skip: number,
+    take: number,
+  ): Promise<[MovimientoEntity[], number]> {
+    return await this.mensualQb(usuarioId, desde, hastaExcl, filtros)
+      .leftJoinAndSelect('m.cuenta', 'cuenta')
+      .leftJoinAndSelect('m.categoria', 'categoria')
+      .orderBy('m.fecha', 'DESC')
+      .addOrderBy('m.id', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+  }
+
+  async agregadosMensual(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+    filtros: FiltrosMensual,
+  ): Promise<AgregadoMensual[]> {
+    const filas = await this.mensualQb(usuarioId, desde, hastaExcl, filtros)
+      .select('m.tipo', 'tipo')
+      .addSelect('m.estado', 'estado')
+      .addSelect('m.transferencia_tipo', 'transferenciaTipo')
+      .addSelect('COALESCE(SUM(m.importe), 0)', 'movimiento')
+      .groupBy('m.tipo')
+      .addGroupBy('m.estado')
+      .addGroupBy('m.transferencia_tipo')
+      .getRawMany();
+    return filas.map((f) => ({
+      tipo: f.tipo,
+      estado: Number(f.estado),
+      transferenciaTipo: f.transferenciaTipo ?? null,
+      movimiento: Number(f.movimiento),
+    }));
   }
 
   async obtenerPorIdYUserId(
