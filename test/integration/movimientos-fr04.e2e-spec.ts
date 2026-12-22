@@ -130,13 +130,14 @@ describe('FR-04 Vista mensual (integración)', () => {
 
     it('el período va del día 1 al último día, incluido febrero bisiesto, y deja fuera los días vecinos', async () => {
       const p = await crearPersona(app, db, 10000);
-      await egreso(p, { fecha: '2028-01-31', concepto: 'antes' });
-      await egreso(p, { fecha: '2028-02-29', concepto: 'ultimo dia' });
-      await egreso(p, { fecha: '2028-03-01', concepto: 'despues' });
+      // Fechas pasadas: CM008 rechaza fechas futuras en estado Pagado.
+      await egreso(p, { fecha: '2024-01-31', concepto: 'antes' });
+      await egreso(p, { fecha: '2024-02-29', concepto: 'ultimo dia' });
+      await egreso(p, { fecha: '2024-03-01', concepto: 'despues' });
 
-      const r = await datos(p, 'mes=2028-02');
+      const r = await datos(p, 'mes=2024-02');
 
-      expect(r.periodo).toEqual({ desde: '2028-02-01', hasta: '2028-02-29' });
+      expect(r.periodo).toEqual({ desde: '2024-02-01', hasta: '2024-02-29' });
       expect(
         r.movimientos.map((m: { concepto: string }) => m.concepto),
       ).toEqual(['ultimo dia']);
@@ -236,16 +237,17 @@ describe('FR-04 Vista mensual (integración)', () => {
 
     it('variación: porcentaje del neto contra el mes anterior, con signo', async () => {
       const p = await crearPersona(app, db, 100000);
-      await ingreso(p, { fecha: '2026-11-10', movimiento: 200 });
-      await ingreso(p, { fecha: '2026-12-10', movimiento: 300 });
-      await ingreso(p, { fecha: '2027-01-10', movimiento: 300 });
-      await egreso(p, { fecha: '2027-02-10', movimiento: 150 });
-      await egreso(p, { fecha: '2027-04-10', movimiento: 100 });
-      await egreso(p, { fecha: '2027-05-10', movimiento: 50 });
+      // Meses ya pasados: CM008 rechaza fechas futuras en estado Pagado.
+      await ingreso(p, { fecha: '2025-11-10', movimiento: 200 });
+      await ingreso(p, { fecha: '2025-12-10', movimiento: 300 });
+      await ingreso(p, { fecha: '2026-01-10', movimiento: 300 });
+      await egreso(p, { fecha: '2026-02-10', movimiento: 150 });
+      await egreso(p, { fecha: '2026-04-10', movimiento: 100 });
+      await egreso(p, { fecha: '2026-05-10', movimiento: 50 });
 
-      expect((await datos(p, 'mes=2026-12')).resumen.variacionPct).toBe(50);
-      expect((await datos(p, 'mes=2027-02')).resumen.variacionPct).toBe(-150);
-      expect((await datos(p, 'mes=2027-05')).resumen.variacionPct).toBe(50);
+      expect((await datos(p, 'mes=2025-12')).resumen.variacionPct).toBe(50);
+      expect((await datos(p, 'mes=2026-02')).resumen.variacionPct).toBe(-150);
+      expect((await datos(p, 'mes=2026-05')).resumen.variacionPct).toBe(50);
     });
   });
 
@@ -271,12 +273,15 @@ describe('FR-04 Vista mensual (integración)', () => {
         movimiento: 1000,
         fecha: '2026-12-01',
       });
+      // Otra categoría: si compartiera Super, "café" + Super devolvería dos.
+      const cafeteria = await crearCategoria(p, 'Egreso', 'Cafetería');
       const cafePendiente = await egreso(p, {
         concepto: 'café en otra cuenta',
         movimiento: 30,
         fecha: '2026-12-04',
         estado: PENDIENTE,
         cuenta_id: cuenta2,
+        categoria_id: cafeteria,
       });
       return { p, ferreteria, cuenta2, cafe, clavos, sueldo, cafePendiente };
     };
