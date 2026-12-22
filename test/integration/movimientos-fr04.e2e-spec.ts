@@ -488,6 +488,137 @@ describe('FR-04 Vista mensual (integración)', () => {
     });
   });
 
+  // Cuentas y categorías archivadas: el listado mensual usa inner join con
+  // inclusión de borrados lógicos, así que el movimiento sigue apareciendo
+  // con su cuenta y categoría completas, y suma en el resumen.
+  describe('cuentas y categorías archivadas', () => {
+    const nombreDe = async (tabla: 'cuentas' | 'categorias', id: string) =>
+      (await db.query(`SELECT nombre FROM ${tabla} WHERE id = $1`, [id]))[0]
+        .nombre as string;
+
+    const borrarLogico = (tabla: 'cuentas' | 'categorias', id: string) =>
+      db.query(`UPDATE ${tabla} SET deleted_at = now() WHERE id = $1`, [id]);
+
+    const archivar = async (
+      p: Persona,
+      tabla: 'cuentas' | 'categorias',
+      id: string,
+    ) => {
+      const ruta = tabla === 'cuentas' ? 'cuentas' : 'categorias';
+      await p.post(`/${ruta}/${id}/archivar`).expect((res) => {
+        expect(res.status).toBeLessThan(300);
+      });
+    };
+
+    // Omitido: el borrado lógico con movimientos está prohibido por la base
+    // (trg_cuentas_no_borrar_con_movimientos, CM002). Pendiente de decisión.
+    it.skip('cuenta con borrado lógico: el movimiento aparece con su cuenta y suma en el resumen', async () => {
+      const p = await crearPersona(app, db, 100000);
+      const cuentaId = await otraCuenta(p);
+      const nombre = await nombreDe('cuentas', cuentaId);
+      const id = await alta(p, {
+        tipo: 'Ingreso',
+        categoria_id: p.ingresoId,
+        cuenta_id: cuentaId,
+        movimiento: 250,
+        fecha: '2026-12-03',
+        concepto: 'cuenta borrada',
+      });
+      await borrarLogico('cuentas', cuentaId);
+
+      const r = await datos(p, 'mes=2026-12');
+
+      const fila = r.movimientos.find((m: { id: string }) => m.id === id);
+      expect(fila).toBeDefined();
+      expect(fila.cuenta.id).toBe(cuentaId);
+      expect(fila.cuenta.nombre).toBe(nombre);
+      expect(fila.categoria).toBeTruthy();
+      expect(r.resumen.ingresosPagados).toBe(250);
+      expect(r.resumen.neto).toBe(250);
+    });
+
+    // Omitido: el borrado lógico con movimientos está prohibido por la base
+    // (trg_categorias_no_borrar_con_movimientos, CM004). Pendiente de decisión.
+    it.skip('categoría con borrado lógico: el movimiento aparece con su categoría y suma en el resumen', async () => {
+      const p = await crearPersona(app, db, 100000);
+      const categoriaId = await crearCategoria(
+        p,
+        'Egreso',
+        'Categoría borrada',
+      );
+      const nombre = await nombreDe('categorias', categoriaId);
+      const id = await alta(p, {
+        tipo: 'Egreso',
+        categoria_id: categoriaId,
+        movimiento: 80,
+        fecha: '2026-12-04',
+        concepto: 'categoría borrada',
+      });
+      await borrarLogico('categorias', categoriaId);
+
+      const r = await datos(p, 'mes=2026-12');
+
+      const fila = r.movimientos.find((m: { id: string }) => m.id === id);
+      expect(fila).toBeDefined();
+      expect(fila.categoria.id).toBe(categoriaId);
+      expect(fila.categoria.nombre).toBe(nombre);
+      expect(fila.cuenta).toBeTruthy();
+      expect(r.resumen.egresosPagados).toBe(80);
+      expect(r.resumen.neto).toBe(-80);
+    });
+
+    it('cuenta archivada (archivada_en): el movimiento aparece con su cuenta y suma en el resumen', async () => {
+      const p = await crearPersona(app, db, 100000);
+      const cuentaId = await otraCuenta(p);
+      const nombre = await nombreDe('cuentas', cuentaId);
+      const id = await alta(p, {
+        tipo: 'Egreso',
+        categoria_id: p.egresoId,
+        cuenta_id: cuentaId,
+        movimiento: 60,
+        fecha: '2026-12-06',
+        concepto: 'cuenta archivada',
+      });
+      await archivar(p, 'cuentas', cuentaId);
+
+      const r = await datos(p, 'mes=2026-12');
+
+      const fila = r.movimientos.find((m: { id: string }) => m.id === id);
+      expect(fila).toBeDefined();
+      expect(fila.cuenta.id).toBe(cuentaId);
+      expect(fila.cuenta.nombre).toBe(nombre);
+      expect(r.resumen.egresosPagados).toBe(60);
+      expect(r.resumen.neto).toBe(-60);
+    });
+
+    it('categoría archivada (archivada_en): el movimiento aparece con su categoría y suma en el resumen', async () => {
+      const p = await crearPersona(app, db, 100000);
+      const categoriaId = await crearCategoria(
+        p,
+        'Ingreso',
+        'Categoría archivada',
+      );
+      const nombre = await nombreDe('categorias', categoriaId);
+      const id = await alta(p, {
+        tipo: 'Ingreso',
+        categoria_id: categoriaId,
+        movimiento: 90,
+        fecha: '2026-12-07',
+        concepto: 'categoría archivada',
+      });
+      await archivar(p, 'categorias', categoriaId);
+
+      const r = await datos(p, 'mes=2026-12');
+
+      const fila = r.movimientos.find((m: { id: string }) => m.id === id);
+      expect(fila).toBeDefined();
+      expect(fila.categoria.id).toBe(categoriaId);
+      expect(fila.categoria.nombre).toBe(nombre);
+      expect(r.resumen.ingresosPagados).toBe(90);
+      expect(r.resumen.neto).toBe(90);
+    });
+  });
+
   // AC-04.6 (inicio de mes el día 5): fuera de alcance de FR-04, depende de FR-11.
   it.todo(
     'AC-04.6: con inicio de mes el día 5, un movimiento del 4 de diciembre pertenece al período "5 nov – 4 dic" (pendiente, FR-11)',
