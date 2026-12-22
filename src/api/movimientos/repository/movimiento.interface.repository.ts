@@ -1,22 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { MovimientoEntity } from '../entity/movimientos.entity';
-
-/** Filtros de la vista mensual (todos opcionales, se combinan con AND). */
-export interface FiltrosMensual {
-  concepto?: string;
-  cuentaId?: string;
-  categoriaId?: string;
-  tipo?: string;
-  estado?: number;
-}
-
-export interface AgregadoMensual {
-  tipo: string;
-  estado: number;
-  transferenciaTipo: string | null;
-  movimiento: number;
-}
+import {
+  AgregadoMensual,
+  FiltrosMensual,
+} from '../interfaces/mensual.interface';
 
 @Injectable()
 export abstract class MovimientoInterfaceRepository extends BaseAbstractRepository<MovimientoEntity> {
