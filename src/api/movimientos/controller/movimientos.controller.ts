@@ -24,6 +24,7 @@ import { PaginationDto } from '@/shared/utils/dtos/pagination.dto';
 import { MovimientosService } from '../service/movimientos.service';
 import { AgregarMovimientoDto } from '../dto/create.dto';
 import { ExportarMovimientosDto, TotalMesDto } from '../dto/export.dto';
+import { MensualMovimientosDto } from '../dto/mensual.dto';
 import { EditarMovimientoDto } from '../dto/update.dto';
 import { User } from '@/auth/decorators/user.decorator';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
@@ -135,6 +136,29 @@ export class MovimientosController {
     @Query() { mes }: TotalMesDto,
   ) {
     return await this.movimientoService.totalDelMes(usuario_id, mes);
+  }
+
+  @Get('mensual')
+  @ApiOperation({
+    summary:
+      'Vista mensual: período, resumen y movimientos, con filtros combinables',
+  })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    type: ErrorResponseDto,
+    description: 'Parámetros inválidos',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    type: ErrorResponseDto,
+    description: 'No autorizado',
+  })
+  async mensual(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Query() param: MensualMovimientosDto,
+  ) {
+    return await this.movimientoService.vistaMensual(usuario_id, param);
   }
 
   @Get(':id')
