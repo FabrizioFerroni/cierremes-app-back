@@ -137,8 +137,12 @@ export class MovimientoRepository
     take: number,
   ): Promise<[MovimientoEntity[], number]> {
     return await this.mensualQb(usuarioId, desde, hastaExcl, filtros)
-      .leftJoinAndSelect('m.cuenta', 'cuenta')
-      .leftJoinAndSelect('m.categoria', 'categoria')
+      // Cuenta y categoría son NOT NULL con FK: inner join, e incluye las
+      // archivadas (borrado lógico). Los movimientos borrados siguen fuera.
+      .withDeleted()
+      .andWhere('m.deleted_at IS NULL')
+      .innerJoinAndSelect('m.cuenta', 'cuenta')
+      .innerJoinAndSelect('m.categoria', 'categoria')
       .orderBy('m.fecha', 'DESC')
       .addOrderBy('m.id', 'DESC')
       .skip(skip)
