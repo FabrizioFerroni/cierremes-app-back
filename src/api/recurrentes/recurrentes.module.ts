@@ -5,6 +5,13 @@ import { UsuarioModule } from '../usuario/usuario.module';
 import { RecurrenteEntity } from './entity/recurrente.entity';
 import { RecurrentesController } from './controller/recurrentes.controller';
 import { RecurrentesService } from './service/recurrentes.service';
+import { ScheduleModule } from '@nestjs/schedule';
+import {
+  TareaRecurrentes,
+  tareaRecurrentesHabilitada,
+} from './tarea/tarea-recurrentes';
+
+const conTarea = tareaRecurrentesHabilitada();
 
 @Module({
   controllers: [RecurrentesController],
@@ -12,8 +19,9 @@ import { RecurrentesService } from './service/recurrentes.service';
     TypeOrmModule.forFeature([RecurrenteEntity]),
     UsuarioModule,
     CoreModule,
+    ...(conTarea ? [ScheduleModule.forRoot()] : []),
   ],
-  providers: [RecurrentesService],
+  providers: [RecurrentesService, ...(conTarea ? [TareaRecurrentes] : [])],
   exports: [RecurrentesService],
 })
 export class RecurrentesModule {}
