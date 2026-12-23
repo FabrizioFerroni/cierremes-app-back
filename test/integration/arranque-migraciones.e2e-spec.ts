@@ -41,7 +41,7 @@ describe('Arranque: verificación de migraciones', () => {
 
   it('con la base sin migrar no arranca y lista los archivos pendientes', async () => {
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 7 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql, 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 8 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql, 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -64,7 +64,7 @@ describe('Arranque: verificación de migraciones', () => {
     );
     await migrar(client, { dir, log: () => undefined });
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 4 migraciones pendientes: 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 5 migraciones pendientes: 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -93,7 +93,7 @@ describe('Arranque: verificación de migraciones', () => {
     delete process.env.ENCRYPTION_ENABLED; // en prod el cifrado es obligatorio
     try {
       await expect(arrancarApp()).rejects.toThrow(
-        /Hay 7 migraciones pendientes/,
+        /Hay 8 migraciones pendientes/,
       );
       expect(await existe('schema_migrations')).toBe(false);
     } finally {
@@ -121,7 +121,7 @@ describe('Arranque: verificación de migraciones', () => {
         salida = `${error.stdout}${error.stderr}`;
       }
       expect(codigo).toBe(1);
-      expect(salida).toMatch(/Hay 7 migraciones pendientes/);
+      expect(salida).toMatch(/Hay 8 migraciones pendientes/);
     },
   );
 });

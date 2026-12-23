@@ -93,6 +93,16 @@ const DETECTORES = {
       WHERE pronamespace = 'public'::regnamespace
         AND proname = 'crear_categorias_sistema'
     ) t`,
+  '011_fr06_recurrentes.sql': `SELECT count(*) = 4 AS aplicada
+    FROM (
+      SELECT table_name AS n FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name IN ('recurrentes', 'procesos_recurrentes')
+      UNION ALL
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'movimientos'
+        AND column_name IN ('recurrente_id', 'recurrente_fecha')
+    ) t`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
