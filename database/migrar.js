@@ -81,6 +81,18 @@ const DETECTORES = {
                         'ck_mov_transferencia_coherente',
                         'ck_mov_transferencia_externa_contraparte')
     ) t`,
+  '010_fr05_transferencias.sql': `SELECT count(*) = 4 AS aplicada
+    FROM (
+      SELECT column_name AS n FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND ((table_name = 'movimientos'
+              AND column_name IN ('alias_cbu', 'transferencia_id'))
+          OR (table_name = 'categorias' AND column_name = 'clave_sistema'))
+      UNION ALL
+      SELECT proname FROM pg_proc
+      WHERE pronamespace = 'public'::regnamespace
+        AND proname = 'crear_categorias_sistema'
+    ) t`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

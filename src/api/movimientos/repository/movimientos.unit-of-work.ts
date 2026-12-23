@@ -10,8 +10,10 @@ export interface DatosMovimiento {
   categoriaId: string;
   cuentaId: string;
   contraparte?: string | null;
+  aliasCbu?: string | null;
   nota?: string | null;
   transferenciaTipo?: TransferenciaTipo | null;
+  transferenciaId?: string | null;
 }
 
 export interface MovimientoRegistrado extends DatosMovimiento {
@@ -38,6 +40,22 @@ export abstract class TransaccionMovimientos {
     usuarioId: string,
     incluirBorradas: boolean,
   ): Promise<Tipos | null>;
+  /** Moneda de una cuenta vigente del usuario, o null si no existe. */
+  abstract monedaDeCuenta(
+    id: string,
+    usuarioId: string,
+  ): Promise<string | null>;
+  /** Categoría de sistema (010) del usuario por clave y tipo; la crea si falta. */
+  abstract categoriaSistema(
+    usuarioId: string,
+    clave: string,
+    tipo: Tipos,
+  ): Promise<string>;
+  /** Patas activas de una transferencia interna, con la fila bloqueada. */
+  abstract bloquearTransferencia(
+    transferenciaId: string,
+    usuarioId: string,
+  ): Promise<string[]>;
   abstract crear(usuarioId: string, datos: DatosMovimiento): Promise<string>;
   abstract actualizar(id: string, datos: DatosMovimiento): Promise<void>;
   abstract borrar(id: string): Promise<void>;

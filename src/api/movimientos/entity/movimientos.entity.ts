@@ -52,6 +52,14 @@ export class MovimientoEntity {
   @Column({ type: 'text', nullable: true })
   nota?: string | null;
 
+  /** Alias o CBU de la contraparte (transferencia externa); opcional. */
+  @Column({ name: 'alias_cbu', type: 'text', nullable: true })
+  aliasCbu?: string | null;
+
+  /** Mismo valor en las dos patas de una transferencia interna. */
+  @Column({ name: 'transferencia_id', type: 'uuid', nullable: true })
+  transferenciaId?: string | null;
+
   /** null: movimiento común. interna: pata entre cuentas propias. externa: a un tercero. */
   @Column({
     name: 'transferencia_tipo',

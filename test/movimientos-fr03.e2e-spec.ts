@@ -1,7 +1,7 @@
 import type { Response as SuperResponse } from 'superagent';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { crearApp, crearPersona, saldoDe } from './support/app';
+import { crearApp, crearCuenta, crearPersona, saldoDe } from './support/app';
 
 // FR-03 (issue #34), flujos HTTP completos. Escritos antes del código.
 const PAGADO = 1;
@@ -203,12 +203,14 @@ describe('FR-03 Movimientos (e2e)', () => {
       cuenta_id: p.cuentaId,
     };
     await p.post('/movimientos', { ...cuerpo, concepto: 'comun' }).expect(201);
+    const otra = await crearCuenta(db, p.id, 0);
     await p
-      .post('/movimientos', {
-        ...cuerpo,
-        concepto: 'interna',
-        transferencia_tipo: 'interna',
-        movimiento: 200,
+      .post('/transferencias', {
+        cuenta_origen_id: p.cuentaId,
+        cuenta_destino_id: otra.id,
+        importe: 200,
+        fecha: '2026-11-10',
+        estado: PAGADO,
       })
       .expect(201);
     await p

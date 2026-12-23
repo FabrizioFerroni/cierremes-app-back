@@ -49,6 +49,19 @@ describe('FR-04 Vista mensual (integración)', () => {
   const otraCuenta = async (p: Persona) =>
     (await crearCuenta(db, p.id, 0)).id as string;
 
+  /** Transferencia interna (dos patas) por la API, desde la cuenta del usuario. */
+  const interna = async (p: Persona, fecha: string, importe: number) => {
+    await p
+      .post('/transferencias', {
+        cuenta_origen_id: p.cuentaId,
+        cuenta_destino_id: await otraCuenta(p),
+        importe,
+        fecha,
+        estado: PAGADO,
+      })
+      .expect(201);
+  };
+
   /** Alta por la API; devuelve el id de la fila creada. */
   const alta = async (p: Persona, extra: Record<string, unknown>) => {
     const base = {
@@ -170,16 +183,7 @@ describe('FR-04 Vista mensual (integración)', () => {
       });
       await egreso(p, { fecha, movimiento: 40, estado: PENDIENTE });
       await ingreso(p, { fecha, movimiento: 60, estado: PENDIENTE });
-      await ingreso(p, {
-        fecha,
-        movimiento: 200,
-        transferencia_tipo: 'interna',
-      });
-      await egreso(p, {
-        fecha,
-        movimiento: 200,
-        transferencia_tipo: 'interna',
-      });
+      await interna(p, fecha, 200);
       const borrado = await egreso(p, { fecha, movimiento: 999 });
       const del = await p.delete(`/movimientos/${borrado}`);
       expect(del.status).toBeLessThan(300);
@@ -207,16 +211,7 @@ describe('FR-04 Vista mensual (integración)', () => {
         movimiento: 40,
         estado: PENDIENTE,
       });
-      await ingreso(p, {
-        fecha: '2026-12-09',
-        movimiento: 200,
-        transferencia_tipo: 'interna',
-      });
-      await egreso(p, {
-        fecha: '2026-12-09',
-        movimiento: 200,
-        transferencia_tipo: 'interna',
-      });
+      await interna(p, '2026-12-09', 200);
 
       const r = await datos(p, 'mes=2026-12');
       const detalle = await todasLasPaginas(p, 'mes=2026-12');

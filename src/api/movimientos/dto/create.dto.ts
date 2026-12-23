@@ -10,13 +10,17 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   MinLength,
+  Validate,
+  ValidateIf,
 } from 'class-validator';
 import {
   TRANSFERENCIAS,
   TransferenciaTipo,
 } from '../entity/movimientos.entity';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
+import { ExternaSoloEgreso } from '../validations/externa-solo-egreso.validator';
 
 export class AgregarMovimientoDto {
   @IsEnum(Tipos)
@@ -56,13 +60,28 @@ export class AgregarMovimientoDto {
   @ApiProperty()
   cuenta_id: string;
 
+  // Obligatoria en una transferencia externa; opcional en el resto.
+  @ValidateIf(
+    (o: AgregarMovimientoDto) =>
+      o.transferencia_tipo === 'externa' ||
+      (o.contraparte !== undefined && o.contraparte !== null),
+  )
+  @IsNotEmpty({
+    message: 'contraparte es obligatoria en una transferencia externa',
+  })
   @IsString()
   @Matches(/\S/, {
     message: 'La contraparte no puede estar vacía ni tener solo espacios',
   })
-  @IsOptional()
   @ApiProperty({ required: false, nullable: true })
   contraparte?: string | null;
+
+  /** Alias o CBU de la contraparte (transferencia externa). Opcional. */
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  alias_cbu?: string | null;
 
   @IsString()
   @IsOptional()
@@ -72,6 +91,7 @@ export class AgregarMovimientoDto {
   @IsIn(TRANSFERENCIAS, {
     message: 'transferencia_tipo debe ser "interna" o "externa"',
   })
+  @Validate(ExternaSoloEgreso)
   @IsOptional()
   @ApiProperty({ required: false, nullable: true, enum: TRANSFERENCIAS })
   transferencia_tipo?: TransferenciaTipo | null;

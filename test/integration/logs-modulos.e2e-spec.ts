@@ -84,6 +84,7 @@ describe('Logs de todos los módulos', () => {
         'MovimientosController',
         'StatusController',
         'TokenController',
+        'TransferenciasController',
         'UsuarioController',
       ]);
     });
