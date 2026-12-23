@@ -3,7 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { AgregarMovimientoDto } from './create.dto';
 
-// FR-05 (issue #54): validación del DTO de movimientos para transferencias
+// FR-05 (issue #38): validación del DTO de movimientos para transferencias
 // externas (egreso con contraparte) y alias/CBU en campo aparte.
 // Pruebas escritas antes del código. Supuesto de contrato: el campo se llama
 // `alias_cbu` (a confirmar).
