@@ -5,6 +5,7 @@ import { CategoriasModule } from './categorias/categorias.module';
 import { CuentasModule } from './cuentas/cuentas.module';
 import { UsuarioModule } from './usuario/usuario.module';
 import { MovimientosModule } from './movimientos/movimientos.module';
+import { RecurrentesModule } from './recurrentes/recurrentes.module';
 import { TokenModule } from './token/token.module';
 
 @Module({
@@ -12,11 +13,18 @@ import { TokenModule } from './token/token.module';
     CategoriasModule,
     CuentasModule,
     MovimientosModule,
+    RecurrentesModule,
     UsuarioModule,
     TokenModule,
   ],
   controllers: [StatusController],
   providers: [StatusService],
-  exports: [CategoriasModule, CuentasModule, MovimientosModule, UsuarioModule],
+  exports: [
+    CategoriasModule,
+    CuentasModule,
+    MovimientosModule,
+    RecurrentesModule,
+    UsuarioModule,
+  ],
 })
 export class ApiModule {}

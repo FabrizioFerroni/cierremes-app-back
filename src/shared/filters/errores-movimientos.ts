@@ -29,6 +29,10 @@ const POR_MENSAJE: [RegExp, string][] = [
     /^(Las categorías de sistema|No se puede cambiar (la clave|el tipo) de una categoría de sistema|No se puede convertir una categoría común)/,
     'CM013',
   ],
+  [
+    /^(Un movimiento generado por un recurrente|La fecha del movimiento debe coincidir con la ocurrencia|No se puede cambiar el recurrente)/,
+    'CM015',
+  ],
 ];
 
 // CHECK de movimientos (008 y 009): el nombre de la restricción da el mensaje.
@@ -92,6 +96,9 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM009':
     case 'CM011':
     case 'CM012':
+    case 'CM015':
+    case 'CM016':
+    case 'CM017':
       return new BadRequestException(message);
     default:
   }

@@ -38,6 +38,9 @@ export class ResponseMovimientoDto {
   transferenciaTipo?: TransferenciaTipo | null;
 
   @Expose()
+  recurrenteId?: string | null;
+
+  @Expose()
   categoria: CategoriaEntity;
 
   @Expose()

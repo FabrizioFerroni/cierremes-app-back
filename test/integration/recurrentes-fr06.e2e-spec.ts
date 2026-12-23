@@ -125,8 +125,11 @@ describe('FR-06 Recurrentes (integración)', () => {
     await p.put(`/recurrentes/${id}`, { estado: 'activa' });
     await correrDias('2027-04-01', '2027-05-31');
 
+    // Pausada en febrero y marzo no genera; al reanudar sigue desde la próxima
+    // fecha (abril), sin rellenar los meses pausados.
     expect((await generados(id)).map((f) => f.fecha)).toEqual([
       '2027-01-05',
+      '2027-04-05',
       '2027-05-05',
     ]);
   });
