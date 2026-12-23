@@ -16,6 +16,19 @@ const POR_MENSAJE: [RegExp, string][] = [
   [/^La cuenta está archivada/, 'CM007'],
   [/^La fecha futura solo se permite/, 'CM008'],
   [/^La categoría no (corresponde al tipo|pertenece al usuario)/, 'CM009'],
+  [/^Una transferencia interna debe tener exactamente/, 'CM010'],
+  [
+    /^(El grupo de transferencia interna|Las dos patas de una transferencia|Las cuentas de origen y destino)/,
+    'CM011',
+  ],
+  [
+    /^(La transferencia interna debe usar|La categoría de sistema Transferencia solo)/,
+    'CM012',
+  ],
+  [
+    /^(Las categorías de sistema|No se puede cambiar (la clave|el tipo) de una categoría de sistema|No se puede convertir una categoría común)/,
+    'CM013',
+  ],
 ];
 
 // CHECK de movimientos (008 y 009): el nombre de la restricción da el mensaje.
@@ -31,6 +44,22 @@ const RESTRICCIONES: [string, string][] = [
   [
     'ck_mov_transferencia_tipo',
     'transferencia_tipo debe ser "interna" o "externa"',
+  ],
+  [
+    'ck_mov_alias_cbu_externa',
+    'El alias/CBU solo se admite en una transferencia externa',
+  ],
+  [
+    'ck_mov_alias_cbu',
+    'El alias/CBU no puede estar vacío ni tener solo espacios',
+  ],
+  [
+    'ck_mov_transferencia_interna_id',
+    'Una transferencia interna se crea con POST /transferencias',
+  ],
+  [
+    'ck_mov_transferencia_id_solo_interna',
+    'transferencia_id solo corresponde a una transferencia interna',
   ],
   [
     'ck_mov_contraparte',
@@ -56,9 +85,13 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM001':
     case 'CM006':
     case 'CM007':
+    case 'CM010':
+    case 'CM013':
       return new ConflictException(message);
     case 'CM008':
     case 'CM009':
+    case 'CM011':
+    case 'CM012':
       return new BadRequestException(message);
     default:
   }

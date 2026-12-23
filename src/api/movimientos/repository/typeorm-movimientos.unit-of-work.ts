@@ -2,6 +2,7 @@ import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { MovimientoEntity } from '../entity/movimientos.entity';
 import {
   DatosMovimiento,
@@ -37,8 +38,10 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
       categoriaId: fila.categoria as unknown as string,
       cuentaId: fila.cuenta as unknown as string,
       contraparte: fila.contraparte,
+      aliasCbu: fila.aliasCbu,
       nota: fila.nota,
       transferenciaTipo: fila.transferenciaTipo,
+      transferenciaId: fila.transferenciaId,
       borrado: !!fila.deletedAt,
     };
   }
@@ -60,6 +63,45 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
       withDeleted: incluirBorradas,
     });
     return categoria?.tipo ?? null;
+  }
+
+  async monedaDeCuenta(id: string, usuarioId: string) {
+    const cuenta = await this.manager.findOne(CuentaEntity, {
+      where: { id, usuario: { id: usuarioId } },
+    });
+    return cuenta?.moneda ?? null;
+  }
+
+  async categoriaSistema(usuarioId: string, clave: string, tipo: Tipos) {
+    const buscar = () =>
+      this.manager.findOne(CategoriaEntity, {
+        where: { usuario: { id: usuarioId }, claveSistema: clave, tipo },
+      });
+    let categoria = await buscar();
+    if (!categoria) {
+      // Usuarios anteriores a la 010 o creados sin las categorías de sistema.
+      await this.manager.query('SELECT crear_categorias_sistema($1)', [
+        usuarioId,
+      ]);
+      categoria = await buscar();
+    }
+    return categoria.id;
+  }
+
+  async bloquearTransferencia(transferenciaId: string, usuarioId: string) {
+    const filas = await this.manager
+      .createQueryBuilder(MovimientoEntity, 'm')
+      .select('m.id')
+      .where(
+        'm.transferencia_id = :transferenciaId AND m.usuario_id = :usuarioId',
+        {
+          transferenciaId,
+          usuarioId,
+        },
+      )
+      .setLock('pessimistic_write')
+      .getMany();
+    return filas.map((f) => f.id);
   }
 
   async crear(usuarioId: string, datos: DatosMovimiento) {

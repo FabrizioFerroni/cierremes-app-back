@@ -26,6 +26,9 @@ export class ResponseCategoriaDto {
   padreId: string | null;
 
   @Expose()
+  claveSistema: string | null;
+
+  @Expose()
   archivadaEn: Date | null;
 
   @Exclude()

@@ -216,10 +216,12 @@ export class MovimientosService {
   }
 
   async create(dto: AgregarMovimientoDto, usuario_id: string) {
-    const { categoria_id, cuenta_id, transferencia_tipo, ...resto } = dto;
+    const { categoria_id, cuenta_id, transferencia_tipo, alias_cbu, ...resto } =
+      dto;
     const datos = {
       ...resto,
       transferenciaTipo: transferencia_tipo,
+      aliasCbu: alias_cbu,
       categoriaId: categoria_id,
       cuentaId: cuenta_id,
     };
@@ -255,6 +257,7 @@ export class MovimientosService {
         // null borra el dato; sin enviar, queda como estaba.
         contraparte:
           dto.contraparte !== undefined ? dto.contraparte : antes.contraparte,
+        aliasCbu: dto.alias_cbu !== undefined ? dto.alias_cbu : antes.aliasCbu,
         nota: dto.nota !== undefined ? dto.nota : antes.nota,
         transferenciaTipo:
           dto.transferencia_tipo !== undefined

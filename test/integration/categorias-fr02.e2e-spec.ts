@@ -70,7 +70,7 @@ describe('FR-02 Categorías', () => {
     await db.query(sql('006_categorias_fr02.sql'));
   });
 
-  it('AC-02.1: un usuario registrado tiene las 10 categorías por defecto', async () => {
+  it('AC-02.1: un usuario registrado tiene las 13 categorías por defecto (10 comunes + 3 de sistema)', async () => {
     jest
       .spyOn(MailService.prototype, 'sendMail')
       .mockResolvedValue({ ok: true } as never);

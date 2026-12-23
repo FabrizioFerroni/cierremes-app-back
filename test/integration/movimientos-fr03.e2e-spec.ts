@@ -580,17 +580,27 @@ describe('FR-03 Movimientos (integración)', () => {
     expect(await transferenciaDe(id)).toBeNull();
   });
 
-  it('TR: interna se acepta como egreso y como ingreso (201)', async () => {
+  // Desde la 010 la interna son dos patas vinculadas: se crea con POST /transferencias.
+  it('TR: interna se crea con sus dos patas (egreso e ingreso) por /transferencias (201)', async () => {
     const p = await crearPersona(app, db, 500);
-    const egreso = await alta(p, { transferencia_tipo: 'interna' });
-    const ingreso = await alta(p, {
-      tipo: 'Ingreso',
-      categoria_id: p.ingresoId,
-      movimiento: 200,
-      transferencia_tipo: 'interna',
-    });
-    expect(await transferenciaDe(egreso)).toBe('interna');
-    expect(await transferenciaDe(ingreso)).toBe('interna');
+    const destino = await crearCuenta(db, p.id, 0);
+    await p
+      .post('/transferencias', {
+        cuenta_origen_id: p.cuentaId,
+        cuenta_destino_id: destino.id,
+        importe: 200,
+        fecha: '2026-11-10',
+        estado: 1,
+      })
+      .expect(201);
+    const filas = await db.query(
+      "SELECT tipo FROM movimientos WHERE usuario_id = $1 AND transferencia_tipo = 'interna' ORDER BY tipo",
+      [p.id],
+    );
+    expect(filas.map((f: { tipo: string }) => f.tipo)).toEqual([
+      'Egreso',
+      'Ingreso',
+    ]);
   });
 
   it('TR: externa como egreso con contraparte da 201', async () => {
@@ -695,20 +705,16 @@ describe('FR-03 Movimientos (integración)', () => {
     expect(error.message).toMatch(/ck_mov_transferencia_externa_contraparte/);
   });
 
-  it('TR (base): interna se permite como egreso y como ingreso', async () => {
+  it('TR (base): una pata interna suelta con categoría común se rechaza (CM012)', async () => {
     const p = await crearPersona(app, db, 500);
-    const egreso = await alta(p);
-    const ingreso = await alta(p, {
-      tipo: 'Ingreso',
-      categoria_id: p.ingresoId,
-      movimiento: 200,
-    });
-    await expect(
-      db.query(
-        "UPDATE movimientos SET transferencia_tipo = 'interna' WHERE id = ANY($1::uuid[])",
-        [[egreso, ingreso]],
-      ),
-    ).resolves.toBeDefined();
+    const id = await alta(p);
+    const error = await db
+      .query(
+        "UPDATE movimientos SET transferencia_tipo = 'interna' WHERE id = $1",
+        [id],
+      )
+      .catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
   });
 
   // --- Neto con transferencias -------------------------------------------
@@ -716,18 +722,16 @@ describe('FR-03 Movimientos (integración)', () => {
   it('TR neto: egreso común -100, interna fuera, externa -150, pendiente fuera: total -250', async () => {
     const p = await crearPersona(app, db, 5000);
     await alta(p, { fecha: '2026-11-10', movimiento: 100 });
-    await alta(p, {
-      fecha: '2026-11-11',
-      movimiento: 200,
-      transferencia_tipo: 'interna',
-    });
-    await alta(p, {
-      tipo: 'Ingreso',
-      categoria_id: p.ingresoId,
-      fecha: '2026-11-11',
-      movimiento: 200,
-      transferencia_tipo: 'interna',
-    });
+    const otra = await crearCuenta(db, p.id, 0);
+    await p
+      .post('/transferencias', {
+        cuenta_origen_id: p.cuentaId,
+        cuenta_destino_id: otra.id,
+        importe: 200,
+        fecha: '2026-11-11',
+        estado: 1,
+      })
+      .expect(201);
     await alta(p, {
       fecha: '2026-11-12',
       movimiento: 150,

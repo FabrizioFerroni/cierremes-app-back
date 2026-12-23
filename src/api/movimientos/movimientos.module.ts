@@ -8,12 +8,14 @@ import { MovimientoInterfaceRepository } from './repository/movimiento.interface
 import { MovimientoRepository } from './repository/movimiento.repository';
 import { MovimientosService } from './service/movimientos.service';
 import { MovimientosController } from './controller/movimientos.controller';
+import { TransferenciasController } from './controller/transferencias.controller';
+import { TransferenciasService } from './service/transferencias.service';
 
 import { UnidadDeTrabajoMovimientos } from './repository/movimientos.unit-of-work';
 import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimientos.unit-of-work';
 
 @Module({
-  controllers: [MovimientosController],
+  controllers: [MovimientosController, TransferenciasController],
   imports: [
     TypeOrmModule.forFeature([MovimientoEntity]),
     UsuarioModule,
@@ -21,6 +23,7 @@ import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimien
   ],
   providers: [
     MovimientosService,
+    TransferenciasService,
     {
       provide: MovimientoInterfaceRepository,
       useClass: MovimientoRepository,

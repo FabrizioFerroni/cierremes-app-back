@@ -35,6 +35,15 @@ export class CategoriaEntity {
   @Column({ name: 'padre_id', type: 'uuid', nullable: true })
   padreId: string | null;
 
+  /** null: común. 'transferencia_interna' | 'transferencia_terceros': de sistema (010). */
+  @Column({
+    name: 'clave_sistema',
+    type: 'varchar',
+    length: 40,
+    nullable: true,
+  })
+  claveSistema: string | null;
+
   @Column({ name: 'archivada_en', type: 'timestamptz', nullable: true })
   archivadaEn: Date | null;
 

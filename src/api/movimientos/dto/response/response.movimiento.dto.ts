@@ -29,6 +29,9 @@ export class ResponseMovimientoDto {
   contraparte?: string | null;
 
   @Expose()
+  aliasCbu?: string | null;
+
+  @Expose()
   nota?: string | null;
 
   @Expose()

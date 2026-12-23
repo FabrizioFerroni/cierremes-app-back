@@ -10,6 +10,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import {
@@ -63,6 +64,12 @@ export class EditarMovimientoDto {
   @IsOptional()
   @ApiProperty({ required: false, nullable: true })
   contraparte?: string | null;
+
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  @ApiProperty({ required: false, nullable: true })
+  alias_cbu?: string | null;
 
   @IsString()
   @IsOptional()
