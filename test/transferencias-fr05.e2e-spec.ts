@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearCuenta, crearPersona } from './support/app';
 
-// FR-05 (issue #38), nivel HTTP: códigos exactos y forma de la respuesta.
+// FR-05 (issue #54), nivel HTTP: códigos exactos y forma de la respuesta.
 // Pruebas escritas antes del código: deben fallar hasta que exista
 // POST /transferencias, DELETE /transferencias/:id y alias_cbu.
 const RUTA = '/transferencias';

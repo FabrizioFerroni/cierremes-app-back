@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearCuenta, crearPersona, saldoDe } from '../support/app';
 
-// FR-05 (issue #38), nivel integración: API + base temporal.
+// FR-05 (issue #54), nivel integración: API + base temporal.
 // Pruebas escritas antes del código. Supuestos de contrato a confirmar:
 //  - POST /transferencias { cuenta_origen_id, cuenta_destino_id, importe,
 //    fecha, estado, nota? } responde 201 con data.id (id de la transferencia).
