@@ -220,4 +220,33 @@ INSERT INTO procesos_recurrentes (id)
 VALUES ('6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 ON CONFLICT (id) DO NOTHING;
 
+-- ---------------------------------------------------------------------------
+-- 4. Vista de plantillas vigentes: activas, no borradas, con cuenta y
+--    categoría activas (ni borradas ni archivadas). El generador filtra esta
+--    vista por rango de fechas y usuario.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW vw_recurrentes_vigentes AS
+SELECT
+  RE.id,
+  RE.usuario_id,
+  RE.cuenta_id,
+  RE.categoria_id,
+  RE.tipo,
+  RE.concepto,
+  RE.importe,
+  RE.frecuencia,
+  RE.dia_ejecucion,
+  RE.fecha_inicio,
+  RE.fecha_fin
+FROM recurrentes AS RE
+JOIN cuentas AS CU ON CU.id = RE.cuenta_id
+JOIN categorias AS CA ON CA.id = RE.categoria_id
+WHERE
+  RE.deleted_at IS NULL
+  AND RE.estado = 'activa'
+  AND CU.deleted_at IS NULL
+  AND CU.archivada_en IS NULL
+  AND CA.deleted_at IS NULL
+  AND CA.archivada_en IS NULL;
+
 COMMIT;

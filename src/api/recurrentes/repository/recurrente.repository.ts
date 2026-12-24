@@ -107,21 +107,24 @@ export class RecurrenteRepository
 
       plantillasActivas: async (desde, hasta, usuarioId) =>
         await tx.query(
-          `SELECT r.id, r.usuario_id AS "usuarioId", r.cuenta_id AS "cuentaId",
-                  r.categoria_id AS "categoriaId", r.tipo, r.concepto,
-                  r.importe::float8 AS importe, r.frecuencia,
-                  r.dia_ejecucion AS "diaEjecucion",
-                  r.fecha_inicio::text AS "fechaInicio", r.fecha_fin::text AS "fechaFin"
-             FROM recurrentes r
-             JOIN cuentas c ON c.id = r.cuenta_id
-             JOIN categorias k ON k.id = r.categoria_id
-            WHERE r.deleted_at IS NULL AND r.estado = 'activa'
-              AND r.fecha_inicio <= $2::date
-              AND (r.fecha_fin IS NULL OR r.fecha_fin >= $1::date)
-              AND c.deleted_at IS NULL AND c.archivada_en IS NULL
-              AND k.deleted_at IS NULL AND k.archivada_en IS NULL
-              AND ($3::uuid IS NULL OR r.usuario_id = $3::uuid)
-            ORDER BY r.id`,
+          `SELECT
+             VR.id,
+             VR.usuario_id AS "usuarioId",
+             VR.cuenta_id AS "cuentaId",
+             VR.categoria_id AS "categoriaId",
+             VR.tipo,
+             VR.concepto,
+             VR.importe::FLOAT8 AS importe,
+             VR.frecuencia,
+             VR.dia_ejecucion AS "diaEjecucion",
+             VR.fecha_inicio::TEXT AS "fechaInicio",
+             VR.fecha_fin::TEXT AS "fechaFin"
+           FROM vw_recurrentes_vigentes AS VR
+           WHERE
+             VR.fecha_inicio <= $2::DATE
+             AND (VR.fecha_fin IS NULL OR VR.fecha_fin >= $1::DATE)
+             AND ($3::UUID IS NULL OR VR.usuario_id = $3::UUID)
+           ORDER BY VR.id`,
           [desde, hasta, usuarioId ?? null],
         ),
 

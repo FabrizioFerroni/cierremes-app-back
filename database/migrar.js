@@ -93,11 +93,15 @@ const DETECTORES = {
       WHERE pronamespace = 'public'::regnamespace
         AND proname = 'crear_categorias_sistema'
     ) t`,
-  '011_fr06_recurrentes.sql': `SELECT count(*) = 4 AS aplicada
+  '011_fr06_recurrentes.sql': `SELECT count(*) = 5 AS aplicada
     FROM (
       SELECT table_name AS n FROM information_schema.tables
       WHERE table_schema = 'public'
         AND table_name IN ('recurrentes', 'procesos_recurrentes')
+      UNION ALL
+      SELECT table_name FROM information_schema.views
+      WHERE table_schema = 'public'
+        AND table_name = 'vw_recurrentes_vigentes'
       UNION ALL
       SELECT column_name FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'movimientos'
