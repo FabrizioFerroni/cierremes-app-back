@@ -9,10 +9,12 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -24,6 +26,7 @@ import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
 import { RecurrentesService } from '../service/recurrentes.service';
 import { CrearRecurrenteDto } from '../dto/create-recurrente.dto';
+import { BusquedaRecurrenteDto } from '../dto/busqueda.recurrente.dto';
 import { EditarRecurrenteDto } from '../dto/update-recurrente.dto';
 
 @Controller('recurrentes')
@@ -61,8 +64,13 @@ export class RecurrentesController {
   @ApiOperation({ summary: 'Lista las plantillas del usuario' })
   @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, type: ErrorResponseDto })
-  findAll(@User() { id: usuario_id }: UsuarioEntity) {
-    return this.recurrentes.listar(usuario_id);
+  @ApiQuery({ name: 'page', type: 'number', required: false })
+  @ApiQuery({ name: 'limit', type: 'number', required: false })
+  findAll(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Query() param: BusquedaRecurrenteDto,
+  ) {
+    return this.recurrentes.listar(usuario_id, param);
   }
 
   @Get(':id')

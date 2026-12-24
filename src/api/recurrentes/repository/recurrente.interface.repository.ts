@@ -8,6 +8,9 @@ export type DatosRecurrente = Omit<
   'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
 >;
 
+/** Filtros del listado: hoy ninguno; se agregan acá (estado, frecuencia, tipo, texto). */
+export type FiltrosRecurrentes = Record<string, never>;
+
 /** Operaciones de una misma transacción de generación (todo o nada). */
 export interface ContextoGeneracion {
   /** Último día procesado ('YYYY-MM-DD') o null si nunca corrió. `bloquear` toma el candado de la fila. */
@@ -29,7 +32,12 @@ export interface ContextoGeneracion {
 @Injectable()
 export abstract class RecurrenteInterfaceRepository extends BaseAbstractRepository<RecurrenteEntity> {
   abstract guardar(data: DatosRecurrente): Promise<RecurrenteEntity>;
-  abstract listarPorUsuario(usuarioId: string): Promise<RecurrenteEntity[]>;
+  abstract listarPorUsuario(
+    usuarioId: string,
+    skip: number,
+    take: number,
+    filtros?: FiltrosRecurrentes,
+  ): Promise<[RecurrenteEntity[], number]>;
   abstract obtenerPorIdYUsuario(
     id: string,
     usuarioId: string,

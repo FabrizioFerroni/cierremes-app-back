@@ -5,6 +5,9 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PaginationService } from '@/core/services/pagination.service';
+import { DefaultPageSize } from '@/shared/utils/constants/querying';
+import { BusquedaRecurrenteDto } from '../dto/busqueda.recurrente.dto';
 import { TransformDto } from '@/shared/utils';
 import { ResponseRecurrenteDto } from '../dto/response/response.recurrente.dto';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
@@ -35,6 +38,7 @@ export class RecurrentesService {
   constructor(
     private readonly recurrentes: RecurrenteInterfaceRepository,
     private readonly cache: CacheLecturaService,
+    private readonly paginationService: PaginationService,
     @Inject(TransformDto)
     private readonly transform: TransformDto<
       ResponseRecurrenteDto,
@@ -61,10 +65,20 @@ export class RecurrentesService {
     return this.obtener(id, usuarioId);
   }
 
-  async listar(usuarioId: string) {
-    const lista = await this.recurrentes.listarPorUsuario(usuarioId);
+  async listar(usuarioId: string, param: BusquedaRecurrenteDto) {
+    const page = param.page ?? 1;
+    const take = param.limit ?? DefaultPageSize.RECURRENTE;
+    const skip = this.paginationService.calculateOffset(take, page);
+    const [lista, total] = await this.recurrentes.listarPorUsuario(
+      usuarioId,
+      skip,
+      take,
+    );
     registrarDato('recurrente_listada', usuarioId);
-    return lista.map((r) => this.aRespuesta(r));
+    return {
+      recurrentes: lista.map((r) => this.aRespuesta(r)),
+      meta: this.paginationService.createMetaTotal(take, page, total),
+    };
   }
 
   async obtener(id: string, usuarioId: string) {

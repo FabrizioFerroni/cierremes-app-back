@@ -6,6 +6,7 @@ import { ID_PROCESO_RECURRENTES } from '../domain/proceso';
 import {
   ContextoGeneracion,
   DatosRecurrente,
+  FiltrosRecurrentes,
   RecurrenteInterfaceRepository,
 } from './recurrente.interface.repository';
 
@@ -24,10 +25,18 @@ export class RecurrenteRepository
     return await this.save(data);
   }
 
-  async listarPorUsuario(usuarioId: string): Promise<RecurrenteEntity[]> {
-    return await this.findAll({
+  async listarPorUsuario(
+    usuarioId: string,
+    skip: number,
+    take: number,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _filtros: FiltrosRecurrentes = {},
+  ): Promise<[RecurrenteEntity[], number]> {
+    return await this.findAndCount({
       where: { usuarioId },
-      order: { fechaInicio: 'ASC', concepto: 'ASC' },
+      order: { fechaInicio: 'ASC', concepto: 'ASC', id: 'ASC' },
+      skip,
+      take,
     });
   }
 

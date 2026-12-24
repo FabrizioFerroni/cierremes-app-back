@@ -6,6 +6,7 @@ import {
   RecurrenteInterfaceRepository,
 } from '../repository/recurrente.interface.repository';
 import { RecurrenteErrorMensaje } from '../messages/recurrente.message';
+import { PaginationService } from '@/core/services/pagination.service';
 import { TransformDto } from '@/shared/utils';
 import { instanceToPlain } from 'class-transformer';
 import { ResponseRecurrenteDto } from '../dto/response/response.recurrente.dto';
@@ -51,6 +52,7 @@ const crearServicio = (
   const servicio = new RecurrentesService(
     repo as unknown as RecurrenteInterfaceRepository,
     cache as unknown as CacheLecturaService,
+    new PaginationService(),
     new TransformDto<ResponseRecurrenteDto, ResponseRecurrenteDto>(),
   );
   return { servicio, repo, ctx, cache };
