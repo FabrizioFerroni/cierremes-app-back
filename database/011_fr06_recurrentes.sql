@@ -210,14 +210,14 @@ FOR EACH ROW EXECUTE FUNCTION trg_movimientos_recurrente_coherente();
 --    última barrera contra duplicados (doble click, endpoint manual + tarea).
 -- ---------------------------------------------------------------------------
 CREATE TABLE procesos_recurrentes (
-  id               smallint     PRIMARY KEY,
+  id               uuid         PRIMARY KEY,
   ultimo_proceso   date,
   actualizado_en   timestamptz  NOT NULL DEFAULT now(),
-  CONSTRAINT ck_procesos_recurrentes_singleton CHECK (id = 1)
+  CONSTRAINT ck_procesos_recurrentes_singleton CHECK (id = '6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 );
 
 INSERT INTO procesos_recurrentes (id)
-VALUES (1)
+VALUES ('6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

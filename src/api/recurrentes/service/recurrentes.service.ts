@@ -13,6 +13,7 @@ import { CrearRecurrenteDto } from '../dto/create-recurrente.dto';
 import { EditarRecurrenteDto } from '../dto/update-recurrente.dto';
 import { calcularOcurrencias } from '../domain/ocurrencias';
 import { diaEjecucionValido, vigenciaValida } from '../domain/plantilla';
+import { ID_PROCESO_RECURRENTES } from '../domain/proceso';
 import { hoyCordoba, sumarDias } from '../domain/fechas';
 
 const MENSAJE_NO_ENCONTRADA = 'No se ha encontrado la plantilla recurrente.';
@@ -115,7 +116,8 @@ export class RecurrentesService {
     const usuarios = await this.dataSource.transaction(async (tx) => {
       const [{ ultimo }] = await tx.query(
         `SELECT ultimo_proceso::text AS ultimo FROM procesos_recurrentes
-          WHERE id = 1 ${usuarioId ? '' : 'FOR UPDATE'}`,
+          WHERE id = $1 ${usuarioId ? '' : 'FOR UPDATE'}`,
+        [ID_PROCESO_RECURRENTES],
       );
       const desde = ultimo && ultimo < hoy ? sumarDias(ultimo, 1) : hoy;
       const afectados = await this.generarRango(tx, desde, hoy, usuarioId);
@@ -124,8 +126,8 @@ export class RecurrentesService {
           `UPDATE procesos_recurrentes
               SET ultimo_proceso = GREATEST(COALESCE(ultimo_proceso, $1::date), $1::date),
                   actualizado_en = now()
-            WHERE id = 1`,
-          [hoy],
+            WHERE id = $2::uuid`,
+          [hoy, ID_PROCESO_RECURRENTES],
         );
       }
       return afectados;

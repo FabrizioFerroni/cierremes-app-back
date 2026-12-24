@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearPersona } from '../support/app';
+import { ID_PROCESO_RECURRENTES } from '@/api/recurrentes/domain/proceso';
 import { RecurrentesService } from '@/api/recurrentes/service/recurrentes.service';
 
 // FR-06: reglas del servicio que las pruebas de aceptación no cubren.
@@ -129,5 +130,21 @@ describe('FR-06 Recurrentes: reglas del servicio (integración)', () => {
 
     expect(await generados(idArchivada)).toHaveLength(0);
     expect(await generados(idNormal)).toHaveLength(1);
+  });
+  it('procesos_recurrentes usa un id uuid fijo y admite una sola fila', async () => {
+    const [col] = await db.query(
+      `SELECT data_type FROM information_schema.columns
+        WHERE table_name = 'procesos_recurrentes' AND column_name = 'id'`,
+    );
+    expect(col.data_type).toBe('uuid');
+    const filas = await db.query(
+      'SELECT id::text AS id FROM procesos_recurrentes',
+    );
+    expect(filas).toEqual([{ id: ID_PROCESO_RECURRENTES }]);
+    await expect(
+      db.query(
+        'INSERT INTO procesos_recurrentes (id) VALUES (gen_random_uuid())',
+      ),
+    ).rejects.toThrow();
   });
 });
