@@ -37,7 +37,7 @@ export class RecurrentesService {
     private readonly cache: CacheLecturaService,
     @Inject(TransformDto)
     private readonly transform: TransformDto<
-      RecurrenteEntity,
+      ResponseRecurrenteDto,
       ResponseRecurrenteDto
     >,
   ) {}
@@ -183,6 +183,19 @@ export class RecurrentesService {
   }
 
   private aRespuesta(r: RecurrenteEntity): ResponseRecurrenteDto {
-    return this.transform.transformDtoObject(r, ResponseRecurrenteDto);
+    const visible: ResponseRecurrenteDto = {
+      id: r.id,
+      concepto: r.concepto,
+      tipo: r.tipo,
+      importe: r.importe,
+      categoriaId: r.categoriaId,
+      cuentaId: r.cuentaId,
+      frecuencia: r.frecuencia,
+      diaEjecucion: r.diaEjecucion,
+      fechaInicio: r.fechaInicio,
+      fechaFin: r.fechaFin,
+      estado: r.estado,
+    };
+    return this.transform.transformDtoObject(visible, ResponseRecurrenteDto);
   }
 }

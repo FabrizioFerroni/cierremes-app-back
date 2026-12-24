@@ -51,7 +51,7 @@ const crearServicio = (
   const servicio = new RecurrentesService(
     repo as unknown as RecurrenteInterfaceRepository,
     cache as unknown as CacheLecturaService,
-    new TransformDto<RecurrenteEntity, ResponseRecurrenteDto>(),
+    new TransformDto<ResponseRecurrenteDto, ResponseRecurrenteDto>(),
   );
   return { servicio, repo, ctx, cache };
 };
@@ -74,6 +74,22 @@ describe('RecurrentesService (con repositorio simulado)', () => {
     );
     const res = await servicio.obtener('r1', 'u1');
     expect(res).toBeInstanceOf(ResponseRecurrenteDto);
+    // Sin depender del interceptor global: el objeto mismo no trae datos internos.
+    expect(Object.keys(res).sort()).toEqual(
+      [
+        'categoriaId',
+        'concepto',
+        'cuentaId',
+        'diaEjecucion',
+        'estado',
+        'fechaFin',
+        'fechaInicio',
+        'frecuencia',
+        'id',
+        'importe',
+        'tipo',
+      ].sort(),
+    );
     expect(instanceToPlain(res)).toEqual({
       id: 'r1',
       concepto: 'Gimnasio',

@@ -1,8 +1,9 @@
-import { Exclude, Expose } from 'class-transformer';
+import { Expose } from 'class-transformer';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { Frecuencia } from '../../domain/ocurrencias';
 import { EstadoRecurrente } from '../../domain/plantilla';
 
+/** No incluye usuarioId, createdAt, updatedAt ni deletedAt: no salen de la capa de servicio. */
 export class ResponseRecurrenteDto {
   @Expose()
   id: string;
@@ -36,16 +37,4 @@ export class ResponseRecurrenteDto {
 
   @Expose()
   estado: EstadoRecurrente;
-
-  @Exclude()
-  usuarioId: string;
-
-  @Exclude()
-  createdAt: Date;
-
-  @Exclude()
-  updatedAt: Date;
-
-  @Exclude()
-  deletedAt: Date | null;
 }
