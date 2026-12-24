@@ -1,5 +1,6 @@
 export enum RecurrenteMensaje {
-  BORRADA = 'Se ha borrado la plantilla con éxito',
+  ACTUALIZADA = 'Plantilla recurrente actualizada con éxito',
+  BORRADA = 'Plantilla recurrente eliminada con éxito',
 }
 
 export enum RecurrenteErrorMensaje {

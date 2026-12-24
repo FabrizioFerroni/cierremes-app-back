@@ -94,7 +94,7 @@ export class RecurrentesService {
     await this.validar({ ...actual, ...cambios }, usuarioId);
     await this.recurrentes.actualizar(id, cambios);
     registrarDato('recurrente_actualizada', usuarioId, id);
-    return this.obtener(id, usuarioId);
+    return RecurrenteMensaje.ACTUALIZADA;
   }
 
   /** Borrado lógico: los movimientos ya generados se conservan. */

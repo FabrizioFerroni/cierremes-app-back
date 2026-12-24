@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import { crearApp, crearPersona } from './support/app';
+import { RecurrenteMensaje } from '@/api/recurrentes/messages/recurrente.message';
 
 // FR-06 Ingresos y gastos recurrentes (issue #40), nivel HTTP: códigos exactos
 // y forma de la respuesta. Pruebas escritas antes del código: deben fallar
@@ -95,21 +96,25 @@ describe('FR-06 Recurrentes (HTTP)', () => {
     expect((await otro.delete(`/recurrentes/${id}`)).status).toBe(404);
   });
 
-  it('PUT pausa la plantilla propia y responde 200 con estado pausada', async () => {
+  it('PUT pausa la plantilla propia y responde 200 con mensaje (como cuentas y categorías)', async () => {
     const p = await crearPersona(app, db);
     const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id as string;
 
     const res = await p.put(`/recurrentes/${id}`, { estado: 'pausada' });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.estado).toBe('pausada');
+    expect(res.body.data).toBe(RecurrenteMensaje.ACTUALIZADA);
+    const leida = await p.get(`/recurrentes/${id}`);
+    expect(leida.body.data.estado).toBe('pausada');
   });
 
   it('DELETE borra la plantilla propia (200) y después GET responde 404', async () => {
     const p = await crearPersona(app, db);
     const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id as string;
 
-    expect((await p.delete(`/recurrentes/${id}`)).status).toBe(200);
+    const borrado = await p.delete(`/recurrentes/${id}`);
+    expect(borrado.status).toBe(200);
+    expect(borrado.body.data).toBe(RecurrenteMensaje.BORRADA);
     expect((await p.get(`/recurrentes/${id}`)).status).toBe(404);
   });
 
