@@ -119,11 +119,10 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT
-      1
+	1
     FROM pg_constraint AS PC
-    WHERE
-      PC.conname = 'ck_mov_recurrente_coherente'
-      AND PC.conrelid = 'movimientos'::REGCLASS
+    WHERE PC.conname = 'ck_mov_recurrente_coherente'
+	AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     ALTER TABLE movimientos
       ADD CONSTRAINT ck_mov_recurrente_coherente
@@ -135,11 +134,10 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT
-      1
+	1
     FROM pg_constraint AS PC
-    WHERE
-      PC.conname = 'fk_mov_recurrente'
-      AND PC.conrelid = 'movimientos'::REGCLASS
+    WHERE PC.conname = 'fk_mov_recurrente'
+	AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     -- Integridad de tenant: el movimiento y la plantilla deben ser del mismo
     -- usuario. RESTRICT + soft delete de la plantilla conserva el historial.
@@ -154,11 +152,10 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT
-      1
+	1
     FROM pg_constraint AS PC
-    WHERE
-      PC.conname = 'uq_mov_recurrente_fecha'
-      AND PC.conrelid = 'movimientos'::REGCLASS
+    WHERE PC.conname = 'uq_mov_recurrente_fecha'
+	AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     -- Clave de idempotencia: una sola fila por plantilla y ocurrencia.
     -- Los movimientos comunes tienen ambos campos NULL y PostgreSQL permite
@@ -226,7 +223,7 @@ CREATE TABLE procesos_recurrentes (
 );
 
 INSERT INTO procesos_recurrentes (
-  id
+	id
 )
 VALUES ('6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 ON CONFLICT (id) DO NOTHING;
@@ -238,26 +235,25 @@ ON CONFLICT (id) DO NOTHING;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW vw_recurrentes_vigentes AS
 SELECT
-  RE.id,
-  RE.usuario_id,
-  RE.cuenta_id,
-  RE.categoria_id,
-  RE.tipo,
-  RE.concepto,
-  RE.importe,
-  RE.frecuencia,
-  RE.dia_ejecucion,
-  RE.fecha_inicio,
-  RE.fecha_fin
+	RE.id,
+	RE.usuario_id,
+	RE.cuenta_id,
+	RE.categoria_id,
+	RE.tipo,
+	RE.concepto,
+	RE.importe,
+	RE.frecuencia,
+	RE.dia_ejecucion,
+	RE.fecha_inicio,
+	RE.fecha_fin
 FROM recurrentes AS RE
 INNER JOIN cuentas AS CU ON CU.id = RE.cuenta_id
 INNER JOIN categorias AS CA ON CA.id = RE.categoria_id
-WHERE
-  RE.deleted_at IS NULL
-  AND RE.estado = 'activa'
-  AND CU.deleted_at IS NULL
-  AND CU.archivada_en IS NULL
-  AND CA.deleted_at IS NULL
-  AND CA.archivada_en IS NULL;
+WHERE RE.deleted_at IS NULL
+	AND RE.estado = 'activa'
+	AND CU.deleted_at IS NULL
+	AND CU.archivada_en IS NULL
+	AND CA.deleted_at IS NULL
+	AND CA.archivada_en IS NULL;
 
 COMMIT;
