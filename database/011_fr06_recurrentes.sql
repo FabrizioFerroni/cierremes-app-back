@@ -118,9 +118,12 @@ ALTER TABLE movimientos
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-     WHERE conname = 'ck_mov_recurrente_coherente'
-       AND conrelid = 'movimientos'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE
+      PC.conname = 'ck_mov_recurrente_coherente'
+      AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     ALTER TABLE movimientos
       ADD CONSTRAINT ck_mov_recurrente_coherente
@@ -131,9 +134,12 @@ END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-     WHERE conname = 'fk_mov_recurrente'
-       AND conrelid = 'movimientos'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE
+      PC.conname = 'fk_mov_recurrente'
+      AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     -- Integridad de tenant: el movimiento y la plantilla deben ser del mismo
     -- usuario. RESTRICT + soft delete de la plantilla conserva el historial.
@@ -147,9 +153,12 @@ END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-     WHERE conname = 'uq_mov_recurrente_fecha'
-       AND conrelid = 'movimientos'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE
+      PC.conname = 'uq_mov_recurrente_fecha'
+      AND PC.conrelid = 'movimientos'::REGCLASS
   ) THEN
     -- Clave de idempotencia: una sola fila por plantilla y ocurrencia.
     -- Los movimientos comunes tienen ambos campos NULL y PostgreSQL permite
@@ -216,7 +225,9 @@ CREATE TABLE procesos_recurrentes (
   CONSTRAINT ck_procesos_recurrentes_singleton CHECK (id = '6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 );
 
-INSERT INTO procesos_recurrentes (id)
+INSERT INTO procesos_recurrentes (
+  id
+)
 VALUES ('6f0c3a52-9d1e-4b7a-8c4d-2a5e1f7b9c01'::uuid)
 ON CONFLICT (id) DO NOTHING;
 

@@ -63,9 +63,14 @@ export class RecurrenteRepository
     usuarioId: string,
   ): Promise<boolean> {
     const filas: { existe: number }[] = await this.repository.query(
-      `SELECT 1 AS existe FROM cuentas
-        WHERE id = $1 AND usuario_id = $2
-          AND deleted_at IS NULL AND archivada_en IS NULL`,
+      `SELECT
+         1 AS existe
+       FROM cuentas AS CU
+       WHERE
+         CU.id = $1::UUID
+         AND CU.usuario_id = $2::UUID
+         AND CU.deleted_at IS NULL
+         AND CU.archivada_en IS NULL`,
       [cuentaId, usuarioId],
     );
     return filas.length > 0;
@@ -77,10 +82,16 @@ export class RecurrenteRepository
     tipo: string,
   ): Promise<boolean> {
     const filas: { existe: number }[] = await this.repository.query(
-      `SELECT 1 AS existe FROM categorias
-        WHERE id = $1 AND usuario_id = $2 AND tipo = $3
-          AND clave_sistema IS NULL
-          AND deleted_at IS NULL AND archivada_en IS NULL`,
+      `SELECT
+         1 AS existe
+       FROM categorias AS CA
+       WHERE
+         CA.id = $1::UUID
+         AND CA.usuario_id = $2::UUID
+         AND CA.tipo = $3
+         AND CA.clave_sistema IS NULL
+         AND CA.deleted_at IS NULL
+         AND CA.archivada_en IS NULL`,
       [categoriaId, usuarioId, tipo],
     );
     return filas.length > 0;
@@ -98,8 +109,12 @@ export class RecurrenteRepository
     return {
       ultimoProceso: async (bloquear) => {
         const filas: { ultimo: string | null }[] = await tx.query(
-          `SELECT ultimo_proceso::text AS ultimo FROM procesos_recurrentes
-            WHERE id = $1 ${bloquear ? 'FOR UPDATE' : ''}`,
+          `SELECT
+             PR.ultimo_proceso::TEXT AS ultimo
+           FROM procesos_recurrentes AS PR
+           WHERE
+             PR.id = $1::UUID
+           ${bloquear ? 'FOR UPDATE' : ''}`,
           [ID_PROCESO_RECURRENTES],
         );
         return filas[0]?.ultimo ?? null;
@@ -122,19 +137,44 @@ export class RecurrenteRepository
            FROM vw_recurrentes_vigentes AS VR
            WHERE
              VR.fecha_inicio <= $2::DATE
-             AND (VR.fecha_fin IS NULL OR VR.fecha_fin >= $1::DATE)
-             AND ($3::UUID IS NULL OR VR.usuario_id = $3::UUID)
+             AND (
+               VR.fecha_fin IS NULL
+               OR VR.fecha_fin >= $1::DATE
+             )
+             AND (
+               $3::UUID IS NULL
+               OR VR.usuario_id = $3::UUID
+             )
            ORDER BY VR.id`,
           [desde, hasta, usuarioId ?? null],
         ),
 
       insertarOcurrencias: async (r, fechas) => {
         const nuevos: { id: string }[] = await tx.query(
-          `INSERT INTO movimientos
-             (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id,
-              usuario_id, recurrente_id, recurrente_fecha)
-           SELECT $1, 0, f, $2, $3, $4, $5, $6, $7, f
-             FROM unnest($8::date[]) AS f
+          `INSERT INTO movimientos (
+             tipo,
+             estado,
+             fecha,
+             concepto,
+             importe,
+             categoria_id,
+             cuenta_id,
+             usuario_id,
+             recurrente_id,
+             recurrente_fecha
+           )
+           SELECT
+             $1,
+             0,
+             FE.fecha,
+             $2,
+             $3,
+             $4::UUID,
+             $5::UUID,
+             $6::UUID,
+             $7::UUID,
+             FE.fecha
+           FROM UNNEST($8::DATE[]) AS FE(fecha)
            ON CONFLICT (recurrente_id, recurrente_fecha) DO NOTHING
            RETURNING id`,
           [
@@ -154,9 +194,11 @@ export class RecurrenteRepository
       avanzarUltimoProceso: async (hoy) => {
         await tx.query(
           `UPDATE procesos_recurrentes
-              SET ultimo_proceso = GREATEST(COALESCE(ultimo_proceso, $1::date), $1::date),
-                  actualizado_en = now()
-            WHERE id = $2::uuid`,
+           SET
+             ultimo_proceso = GREATEST(COALESCE(ultimo_proceso, $1::DATE), $1::DATE),
+             actualizado_en = NOW()
+           WHERE
+             id = $2::UUID`,
           [hoy, ID_PROCESO_RECURRENTES],
         );
       },
