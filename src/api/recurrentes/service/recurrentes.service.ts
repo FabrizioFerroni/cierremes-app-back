@@ -1,9 +1,12 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { TransformDto } from '@/shared/utils';
+import { ResponseRecurrenteDto } from '../dto/response/response.recurrente.dto';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
 import { RecurrenteEntity } from '../entity/recurrente.entity';
@@ -32,6 +35,11 @@ export class RecurrentesService {
   constructor(
     private readonly recurrentes: RecurrenteInterfaceRepository,
     private readonly cache: CacheLecturaService,
+    @Inject(TransformDto)
+    private readonly transform: TransformDto<
+      RecurrenteEntity,
+      ResponseRecurrenteDto
+    >,
   ) {}
 
   async crear(dto: CrearRecurrenteDto, usuarioId: string) {
@@ -174,19 +182,7 @@ export class RecurrentesService {
     }
   }
 
-  private aRespuesta(r: RecurrenteEntity) {
-    return {
-      id: r.id,
-      concepto: r.concepto,
-      tipo: r.tipo,
-      importe: r.importe,
-      categoriaId: r.categoriaId,
-      cuentaId: r.cuentaId,
-      frecuencia: r.frecuencia,
-      diaEjecucion: r.diaEjecucion,
-      fechaInicio: r.fechaInicio,
-      fechaFin: r.fechaFin,
-      estado: r.estado,
-    };
+  private aRespuesta(r: RecurrenteEntity): ResponseRecurrenteDto {
+    return this.transform.transformDtoObject(r, ResponseRecurrenteDto);
   }
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { TransformDto } from '@/shared/utils';
 import { CoreModule } from '@/core/core.module';
 import { UsuarioModule } from '../usuario/usuario.module';
 import { RecurrenteEntity } from './entity/recurrente.entity';
@@ -25,6 +26,7 @@ const conTarea = tareaRecurrentesHabilitada();
   ],
   providers: [
     RecurrentesService,
+    TransformDto,
     { provide: RecurrenteInterfaceRepository, useClass: RecurrenteRepository },
     ...(conTarea ? [TareaRecurrentes] : []),
   ],

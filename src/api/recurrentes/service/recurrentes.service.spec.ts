@@ -6,6 +6,9 @@ import {
   RecurrenteInterfaceRepository,
 } from '../repository/recurrente.interface.repository';
 import { RecurrenteErrorMensaje } from '../messages/recurrente.message';
+import { TransformDto } from '@/shared/utils';
+import { instanceToPlain } from 'class-transformer';
+import { ResponseRecurrenteDto } from '../dto/response/response.recurrente.dto';
 import { RecurrentesService } from './recurrentes.service';
 
 // El servicio solo tiene lógica de negocio: todo acceso a datos pasa por el repositorio.
@@ -48,6 +51,7 @@ const crearServicio = (
   const servicio = new RecurrentesService(
     repo as unknown as RecurrenteInterfaceRepository,
     cache as unknown as CacheLecturaService,
+    new TransformDto<RecurrenteEntity, ResponseRecurrenteDto>(),
   );
   return { servicio, repo, ctx, cache };
 };
@@ -61,6 +65,28 @@ describe('RecurrentesService (con repositorio simulado)', () => {
     expect((error as NotFoundException).message).toBe(
       RecurrenteErrorMensaje.NO_ENCONTRADA,
     );
+  });
+
+  it('obtener responde un ResponseRecurrenteDto sin datos internos', async () => {
+    const { servicio, repo } = crearServicio(null, []);
+    repo.obtenerPorIdYUsuario.mockResolvedValue(
+      plantilla({ createdAt: new Date(), updatedAt: new Date() }),
+    );
+    const res = await servicio.obtener('r1', 'u1');
+    expect(res).toBeInstanceOf(ResponseRecurrenteDto);
+    expect(instanceToPlain(res)).toEqual({
+      id: 'r1',
+      concepto: 'Gimnasio',
+      tipo: 'Egreso',
+      importe: 800,
+      categoriaId: 'k1',
+      cuentaId: 'c1',
+      frecuencia: 'mensual',
+      diaEjecucion: 5,
+      fechaInicio: '2027-01-01',
+      fechaFin: null,
+      estado: 'activa',
+    });
   });
 
   it('crear con una cuenta que no es del usuario da 400 sobre cuenta_id', async () => {
