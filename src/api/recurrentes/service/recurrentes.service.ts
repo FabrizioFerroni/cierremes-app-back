@@ -62,7 +62,7 @@ export class RecurrentesService {
     await this.validar(plantilla, usuarioId);
     const { id } = await this.recurrentes.guardar({ ...plantilla, usuarioId });
     registrarDato('recurrente_creada', usuarioId, id);
-    return this.obtener(id, usuarioId);
+    return RecurrenteMensaje.CREADA;
   }
 
   async listar(usuarioId: string, param: BusquedaRecurrenteDto) {

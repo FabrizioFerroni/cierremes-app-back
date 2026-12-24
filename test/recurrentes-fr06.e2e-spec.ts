@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import { crearApp, crearPersona } from './support/app';
+import { crearRecurrente } from './support/recurrentes';
 import { RecurrenteMensaje } from '@/api/recurrentes/messages/recurrente.message';
 
 // FR-06 Ingresos y gastos recurrentes (issue #40), nivel HTTP: códigos exactos
@@ -32,13 +33,15 @@ describe('FR-06 Recurrentes (HTTP)', () => {
     ...extra,
   });
 
-  it('POST /recurrentes con datos válidos responde 201 con data.id', async () => {
+  it('POST /recurrentes con datos válidos responde 201 solo con el mensaje (como cuentas y categorías)', async () => {
     const p = await crearPersona(app, db);
     const res = await p.post('/recurrentes', cuerpo(p));
 
     expect(res.status).toBe(201);
-    expect(res.body.data.id).toEqual(expect.any(String));
-    expect(res.body.data.frecuencia).toBe('mensual');
+    expect(res.body.data).toBe(RecurrenteMensaje.CREADA);
+    const lista = await p.get('/recurrentes');
+    expect(lista.body.data.recurrentes).toHaveLength(1);
+    expect(lista.body.data.recurrentes[0].frecuencia).toBe('mensual');
   });
 
   it('AC-06.6: importe 0 responde 400 y nombra el campo importe', async () => {
@@ -86,8 +89,7 @@ describe('FR-06 Recurrentes (HTTP)', () => {
   it('AC-06.7: GET, PUT y DELETE de una plantilla ajena responden 404', async () => {
     const dueno = await crearPersona(app, db);
     const otro = await crearPersona(app, db);
-    const creada = await dueno.post('/recurrentes', cuerpo(dueno));
-    const id = creada.body.data.id as string;
+    const id = await crearRecurrente(db, dueno, cuerpo(dueno));
 
     expect((await otro.get(`/recurrentes/${id}`)).status).toBe(404);
     expect((await otro.put(`/recurrentes/${id}`, { importe: 1 })).status).toBe(
@@ -98,7 +100,7 @@ describe('FR-06 Recurrentes (HTTP)', () => {
 
   it('PUT pausa la plantilla propia y responde 200 con mensaje (como cuentas y categorías)', async () => {
     const p = await crearPersona(app, db);
-    const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id as string;
+    const id = await crearRecurrente(db, p, cuerpo(p));
 
     const res = await p.put(`/recurrentes/${id}`, { estado: 'pausada' });
 
@@ -110,7 +112,7 @@ describe('FR-06 Recurrentes (HTTP)', () => {
 
   it('DELETE borra la plantilla propia (200) y después GET responde 404', async () => {
     const p = await crearPersona(app, db);
-    const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id as string;
+    const id = await crearRecurrente(db, p, cuerpo(p));
 
     const borrado = await p.delete(`/recurrentes/${id}`);
     expect(borrado.status).toBe(200);
@@ -124,15 +126,11 @@ describe('FR-06 Recurrentes (HTTP)', () => {
       timeZone: 'America/Argentina/Cordoba',
     }).format(new Date());
     const p = await crearPersona(app, db);
-    const id = (
-      await p.post(
-        '/recurrentes',
-        cuerpo(p, {
-          dia_ejecucion: Number(hoy.slice(8)),
-          fecha_inicio: hoy,
-        }),
-      )
-    ).body.data.id as string;
+    const id = await crearRecurrente(
+      db,
+      p,
+      cuerpo(p, { dia_ejecucion: Number(hoy.slice(8)), fecha_inicio: hoy }),
+    );
 
     expect((await p.post('/recurrentes/generar')).status).toBe(200);
     expect((await p.post('/recurrentes/generar')).status).toBe(200);

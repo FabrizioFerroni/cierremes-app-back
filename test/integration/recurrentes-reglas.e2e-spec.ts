@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearPersona } from '../support/app';
+import { crearRecurrente } from '../support/recurrentes';
 import { ID_PROCESO_RECURRENTES } from '@/api/recurrentes/domain/proceso';
 import { RecurrentesService } from '@/api/recurrentes/service/recurrentes.service';
 
@@ -64,7 +65,7 @@ describe('FR-06 Recurrentes: reglas del servicio (integración)', () => {
 
   it('al editar se valida la plantilla completa: pasar a anual con otro día es 400', async () => {
     const p = await crearPersona(app, db);
-    const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id;
+    const id = await crearRecurrente(db, p, cuerpo(p));
     const res = await p.put(`/recurrentes/${id}`, { frecuencia: 'anual' });
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain('dia_ejecucion');
@@ -77,10 +78,8 @@ describe('FR-06 Recurrentes: reglas del servicio (integración)', () => {
     const propia = await crearPersona(app, db);
     const ajena = await crearPersona(app, db);
     const dia = { dia_ejecucion: Number(hoy.slice(8)), fecha_inicio: hoy };
-    const idPropia = (await propia.post('/recurrentes', cuerpo(propia, dia)))
-      .body.data.id;
-    const idAjena = (await ajena.post('/recurrentes', cuerpo(ajena, dia))).body
-      .data.id;
+    const idPropia = await crearRecurrente(db, propia, cuerpo(propia, dia));
+    const idAjena = await crearRecurrente(db, ajena, cuerpo(ajena, dia));
 
     const res = await propia.post('/recurrentes/generar');
 
@@ -91,7 +90,7 @@ describe('FR-06 Recurrentes: reglas del servicio (integración)', () => {
 
   it('mover la fecha del pendiente no hace que se regenere la ocurrencia', async () => {
     const p = await crearPersona(app, db);
-    const id = (await p.post('/recurrentes', cuerpo(p))).body.data.id;
+    const id = await crearRecurrente(db, p, cuerpo(p));
     await app.get(RecurrentesService).generar('2028-03-05');
     const [mov] = await generados(id);
     expect(mov.estado).toBe(0);
@@ -116,10 +115,12 @@ describe('FR-06 Recurrentes: reglas del servicio (integración)', () => {
     const archivada = await db
       .getRepository('CategoriaEntity')
       .save({ nombre: 'Vieja', tipo: 'Egreso', usuario: { id: p.id } });
-    const idArchivada = (
-      await p.post('/recurrentes', cuerpo(p, { categoria_id: archivada.id }))
-    ).body.data.id;
-    const idNormal = (await p.post('/recurrentes', cuerpo(p))).body.data.id;
+    const idArchivada = await crearRecurrente(
+      db,
+      p,
+      cuerpo(p, { categoria_id: archivada.id }),
+    );
+    const idNormal = await crearRecurrente(db, p, cuerpo(p));
     await db.query('UPDATE categorias SET archivada_en = now() WHERE id = $1', [
       archivada.id,
     ]);

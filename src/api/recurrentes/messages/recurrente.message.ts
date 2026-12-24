@@ -1,4 +1,5 @@
 export enum RecurrenteMensaje {
+  CREADA = 'Plantilla recurrente creada con éxito',
   ACTUALIZADA = 'Plantilla recurrente actualizada con éxito',
   BORRADA = 'Plantilla recurrente eliminada con éxito',
 }

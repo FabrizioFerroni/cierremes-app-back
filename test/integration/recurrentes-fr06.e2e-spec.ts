@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearCuenta, crearPersona } from '../support/app';
+import { crearRecurrente } from '../support/recurrentes';
 import { RecurrentesService } from '@/api/recurrentes/service/recurrentes.service';
 
 // FR-06 Ingresos y gastos recurrentes (issue #40), nivel integración: API +
@@ -59,9 +60,7 @@ describe('FR-06 Recurrentes (integración)', () => {
   });
 
   const crear = async (p: Persona, extra: Record<string, unknown> = {}) => {
-    const res = await p.post('/recurrentes', plantilla(p, extra));
-    expect(res.status).toBe(201);
-    return res.body.data.id as string;
+    return crearRecurrente(db, p, plantilla(p, extra));
   };
 
   /** Movimientos generados por la plantilla, con su fecha de ocurrencia. */
