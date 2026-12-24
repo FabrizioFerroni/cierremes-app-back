@@ -57,11 +57,13 @@ describe('validadores de plantilla (borde de entrada)', () => {
     );
   });
 
-  it('una fecha_inicio inválida se rechaza sobre fecha_inicio', async () => {
+  it('una fecha_inicio inválida se rechaza solo sobre fecha_inicio, sin doble error en fecha_fin', async () => {
     for (const fecha_inicio of ['2027-13-01', 20270101]) {
-      expect(propiedades(await validar({ fecha_inicio }))).toContain(
-        'fecha_inicio',
+      const props = propiedades(
+        await validar({ fecha_inicio, fecha_fin: '2027-12-31' }),
       );
+      expect(props).toContain('fecha_inicio');
+      expect(props).not.toContain('fecha_fin');
     }
   });
 });
