@@ -137,14 +137,8 @@ export class RecurrenteRepository
            FROM vw_recurrentes_vigentes AS VR
            WHERE
              VR.fecha_inicio <= $2::DATE
-             AND (
-               VR.fecha_fin IS NULL
-               OR VR.fecha_fin >= $1::DATE
-             )
-             AND (
-               $3::UUID IS NULL
-               OR VR.usuario_id = $3::UUID
-             )
+             AND COALESCE(VR.fecha_fin, $1::DATE) >= $1::DATE
+             AND COALESCE($3::UUID, VR.usuario_id) = VR.usuario_id
            ORDER BY VR.id`,
           [desde, hasta, usuarioId ?? null],
         ),

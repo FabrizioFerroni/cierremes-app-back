@@ -250,8 +250,8 @@ SELECT
   RE.fecha_inicio,
   RE.fecha_fin
 FROM recurrentes AS RE
-JOIN cuentas AS CU ON CU.id = RE.cuenta_id
-JOIN categorias AS CA ON CA.id = RE.categoria_id
+INNER JOIN cuentas AS CU ON CU.id = RE.cuenta_id
+INNER JOIN categorias AS CA ON CA.id = RE.categoria_id
 WHERE
   RE.deleted_at IS NULL
   AND RE.estado = 'activa'
