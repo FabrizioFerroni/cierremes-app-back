@@ -3,6 +3,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { RecurrenteErrorMensaje } from '../messages/recurrente.message';
 import { esFechaReal } from '../domain/fechas';
 import {
   diaEjecucionValido,
@@ -37,11 +38,9 @@ export class DiaEjecucionPorFrecuencia implements ValidatorConstraintInterface {
   }
   defaultMessage(args: ValidationArguments) {
     const { frecuencia } = args.object as Cuerpo;
-    if (frecuencia === 'semanal')
-      return 'dia_ejecucion debe estar entre 1 (lunes) y 7 (domingo)';
-    if (frecuencia === 'anual')
-      return 'dia_ejecucion debe coincidir con el día de fecha_inicio';
-    return 'dia_ejecucion debe estar entre 1 y 31';
+    if (frecuencia === 'semanal') return RecurrenteErrorMensaje.DIA_SEMANAL;
+    if (frecuencia === 'anual') return RecurrenteErrorMensaje.DIA_ANUAL;
+    return RecurrenteErrorMensaje.DIA_MENSUAL;
   }
 }
 
@@ -58,7 +57,7 @@ export class VigenciaRecurrente implements ValidatorConstraintInterface {
     );
   }
   defaultMessage() {
-    return 'fecha_fin no puede ser anterior a fecha_inicio';
+    return RecurrenteErrorMensaje.FECHA_FIN;
   }
 }
 

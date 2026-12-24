@@ -4,24 +4,24 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
 import { RecurrenteEntity } from '../entity/recurrente.entity';
+import {
+  DatosRecurrente,
+  RecurrenteInterfaceRepository,
+} from '../repository/recurrente.interface.repository';
+import {
+  RecurrenteErrorMensaje,
+  RecurrenteMensaje,
+} from '../messages/recurrente.message';
 import { CrearRecurrenteDto } from '../dto/create-recurrente.dto';
 import { EditarRecurrenteDto } from '../dto/update-recurrente.dto';
 import { calcularOcurrencias } from '../domain/ocurrencias';
 import { diaEjecucionValido, vigenciaValida } from '../domain/plantilla';
-import { ID_PROCESO_RECURRENTES } from '../domain/proceso';
 import { hoyCordoba, sumarDias } from '../domain/fechas';
 
-const MENSAJE_NO_ENCONTRADA = 'No se ha encontrado la plantilla recurrente.';
-
-type Plantilla = Omit<
-  RecurrenteEntity,
-  'id' | 'usuarioId' | 'createdAt' | 'updatedAt' | 'deletedAt'
->;
+type Plantilla = Omit<DatosRecurrente, 'usuarioId'>;
 
 @Injectable()
 export class RecurrentesService {
@@ -30,9 +30,7 @@ export class RecurrentesService {
   });
 
   constructor(
-    @InjectRepository(RecurrenteEntity)
-    private readonly recurrentes: Repository<RecurrenteEntity>,
-    private readonly dataSource: DataSource,
+    private readonly recurrentes: RecurrenteInterfaceRepository,
     private readonly cache: CacheLecturaService,
   ) {}
 
@@ -50,16 +48,13 @@ export class RecurrentesService {
       estado: dto.estado ?? 'activa',
     };
     await this.validar(plantilla, usuarioId);
-    const { id } = await this.recurrentes.save({ ...plantilla, usuarioId });
+    const { id } = await this.recurrentes.guardar({ ...plantilla, usuarioId });
     registrarDato('recurrente_creada', usuarioId, id);
     return this.obtener(id, usuarioId);
   }
 
   async listar(usuarioId: string) {
-    const lista = await this.recurrentes.find({
-      where: { usuarioId },
-      order: { fechaInicio: 'ASC', concepto: 'ASC' },
-    });
+    const lista = await this.recurrentes.listarPorUsuario(usuarioId);
     registrarDato('recurrente_listada', usuarioId);
     return lista.map((r) => this.aRespuesta(r));
   }
@@ -89,7 +84,7 @@ export class RecurrentesService {
       ...(dto.estado !== undefined && { estado: dto.estado }),
     };
     await this.validar({ ...actual, ...cambios }, usuarioId);
-    await this.recurrentes.update(id, cambios);
+    await this.recurrentes.actualizar(id, cambios);
     registrarDato('recurrente_actualizada', usuarioId, id);
     return this.obtener(id, usuarioId);
   }
@@ -97,9 +92,9 @@ export class RecurrentesService {
   /** Borrado lógico: los movimientos ya generados se conservan. */
   async borrar(id: string, usuarioId: string) {
     await this.buscar(id, usuarioId);
-    await this.recurrentes.softDelete(id);
+    await this.recurrentes.borrar(id);
     registrarDato('recurrente_borrada', usuarioId, id);
-    return 'Se ha borrado la plantilla con éxito';
+    return RecurrenteMensaje.BORRADA;
   }
 
   /**
@@ -113,23 +108,22 @@ export class RecurrentesService {
    * con cuenta o categoría archivada o borrada se saltan, sin reintento.
    */
   async generar(hoy: string = hoyCordoba(), usuarioId?: string) {
-    const usuarios = await this.dataSource.transaction(async (tx) => {
-      const [{ ultimo }] = await tx.query(
-        `SELECT ultimo_proceso::text AS ultimo FROM procesos_recurrentes
-          WHERE id = $1 ${usuarioId ? '' : 'FOR UPDATE'}`,
-        [ID_PROCESO_RECURRENTES],
-      );
+    const usuarios = await this.recurrentes.enTransaccion(async (tx) => {
+      const ultimo = await tx.ultimoProceso(!usuarioId);
       const desde = ultimo && ultimo < hoy ? sumarDias(ultimo, 1) : hoy;
-      const afectados = await this.generarRango(tx, desde, hoy, usuarioId);
-      if (!usuarioId) {
-        await tx.query(
-          `UPDATE procesos_recurrentes
-              SET ultimo_proceso = GREATEST(COALESCE(ultimo_proceso, $1::date), $1::date),
-                  actualizado_en = now()
-            WHERE id = $2::uuid`,
-          [hoy, ID_PROCESO_RECURRENTES],
-        );
+      const afectados = new Map<string, number>();
+      for (const r of await tx.plantillasActivas(desde, hoy, usuarioId)) {
+        const fechas = calcularOcurrencias(r, desde, hoy);
+        if (fechas.length === 0) continue;
+        const nuevos = await tx.insertarOcurrencias(r, fechas);
+        if (nuevos > 0) {
+          afectados.set(
+            r.usuarioId,
+            (afectados.get(r.usuarioId) ?? 0) + nuevos,
+          );
+        }
       }
+      if (!usuarioId) await tx.avanzarUltimoProceso(hoy);
       return afectados;
     });
 
@@ -141,72 +135,11 @@ export class RecurrentesService {
     return { generados };
   }
 
-  /** Inserta las ocurrencias del rango; devuelve cuántas por usuario. */
-  private async generarRango(
-    tx: EntityManager,
-    desde: string,
-    hasta: string,
-    usuarioId?: string,
-  ) {
-    const filas: RecurrenteEntity[] = await tx.query(
-      `SELECT r.id, r.usuario_id AS "usuarioId", r.cuenta_id AS "cuentaId",
-              r.categoria_id AS "categoriaId", r.tipo, r.concepto,
-              r.importe::float8 AS importe, r.frecuencia,
-              r.dia_ejecucion AS "diaEjecucion",
-              r.fecha_inicio::text AS "fechaInicio", r.fecha_fin::text AS "fechaFin"
-         FROM recurrentes r
-         JOIN cuentas c ON c.id = r.cuenta_id
-         JOIN categorias k ON k.id = r.categoria_id
-        WHERE r.deleted_at IS NULL AND r.estado = 'activa'
-          AND r.fecha_inicio <= $2::date
-          AND (r.fecha_fin IS NULL OR r.fecha_fin >= $1::date)
-          AND c.deleted_at IS NULL AND c.archivada_en IS NULL
-          AND k.deleted_at IS NULL AND k.archivada_en IS NULL
-          AND ($3::uuid IS NULL OR r.usuario_id = $3::uuid)
-        ORDER BY r.id`,
-      [desde, hasta, usuarioId ?? null],
-    );
-
-    const porUsuario = new Map<string, number>();
-    for (const r of filas) {
-      const fechas = calcularOcurrencias(r, desde, hasta);
-      if (fechas.length === 0) continue;
-      const nuevos: { id: string }[] = await tx.query(
-        `INSERT INTO movimientos
-           (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id,
-            usuario_id, recurrente_id, recurrente_fecha)
-         SELECT $1, 0, f, $2, $3, $4, $5, $6, $7, f
-           FROM unnest($8::date[]) AS f
-         ON CONFLICT (recurrente_id, recurrente_fecha) DO NOTHING
-         RETURNING id`,
-        [
-          r.tipo,
-          r.concepto,
-          r.importe,
-          r.categoriaId,
-          r.cuentaId,
-          r.usuarioId,
-          r.id,
-          fechas,
-        ],
-      );
-      if (nuevos.length > 0) {
-        porUsuario.set(
-          r.usuarioId,
-          (porUsuario.get(r.usuarioId) ?? 0) + nuevos.length,
-        );
-      }
-    }
-    return porUsuario;
-  }
-
   private async buscar(id: string, usuarioId: string) {
-    const fila = await this.recurrentes.findOne({
-      where: { id, usuarioId },
-    });
+    const fila = await this.recurrentes.obtenerPorIdYUsuario(id, usuarioId);
     if (!fila) {
       this.logger.warn(`Plantilla ${id} no encontrada para ${usuarioId}`);
-      throw new NotFoundException(MENSAJE_NO_ENCONTRADA);
+      throw new NotFoundException(RecurrenteErrorMensaje.NO_ENCONTRADA);
     }
     return fila;
   }
@@ -216,39 +149,28 @@ export class RecurrentesService {
     if (!diaEjecucionValido(p.frecuencia, p.diaEjecucion, p.fechaInicio)) {
       throw new BadRequestException(
         p.frecuencia === 'anual'
-          ? 'dia_ejecucion debe coincidir con el día de fecha_inicio'
+          ? RecurrenteErrorMensaje.DIA_ANUAL
           : p.frecuencia === 'semanal'
-            ? 'dia_ejecucion debe estar entre 1 (lunes) y 7 (domingo)'
-            : 'dia_ejecucion debe estar entre 1 y 31',
+            ? RecurrenteErrorMensaje.DIA_SEMANAL
+            : RecurrenteErrorMensaje.DIA_MENSUAL,
       );
     }
     if (!vigenciaValida(p.fechaInicio, p.fechaFin)) {
-      throw new BadRequestException(
-        'fecha_fin no puede ser anterior a fecha_inicio',
-      );
+      throw new BadRequestException(RecurrenteErrorMensaje.FECHA_FIN);
     }
-    const cuenta = await this.dataSource.query(
-      `SELECT 1 FROM cuentas
-        WHERE id = $1 AND usuario_id = $2
-          AND deleted_at IS NULL AND archivada_en IS NULL`,
-      [p.cuentaId, usuarioId],
-    );
-    if (cuenta.length === 0) {
-      throw new BadRequestException(
-        'cuenta_id no corresponde a una cuenta activa del usuario',
-      );
+    if (
+      !(await this.recurrentes.cuentaActivaDelUsuario(p.cuentaId, usuarioId))
+    ) {
+      throw new BadRequestException(RecurrenteErrorMensaje.CUENTA_INVALIDA);
     }
-    const categoria = await this.dataSource.query(
-      `SELECT 1 FROM categorias
-        WHERE id = $1 AND usuario_id = $2 AND tipo = $3
-          AND clave_sistema IS NULL
-          AND deleted_at IS NULL AND archivada_en IS NULL`,
-      [p.categoriaId, usuarioId, p.tipo],
-    );
-    if (categoria.length === 0) {
-      throw new BadRequestException(
-        'categoria_id no corresponde a una categoría activa del usuario para ese tipo',
-      );
+    if (
+      !(await this.recurrentes.categoriaActivaDelUsuario(
+        p.categoriaId,
+        usuarioId,
+        p.tipo,
+      ))
+    ) {
+      throw new BadRequestException(RecurrenteErrorMensaje.CATEGORIA_INVALIDA);
     }
   }
 
