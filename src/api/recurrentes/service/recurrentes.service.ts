@@ -171,7 +171,7 @@ export class RecurrentesService {
     for (const r of filas) {
       const fechas = calcularOcurrencias(r, desde, hasta);
       if (fechas.length === 0) continue;
-      const nuevos: unknown[] = await tx.query(
+      const nuevos: { id: string }[] = await tx.query(
         `INSERT INTO movimientos
            (tipo, estado, fecha, concepto, importe, categoria_id, cuenta_id,
             usuario_id, recurrente_id, recurrente_fecha)

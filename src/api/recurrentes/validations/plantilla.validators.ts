@@ -4,8 +4,13 @@ import {
   ValidatorConstraintInterface,
 } from 'class-validator';
 import { esFechaReal } from '../domain/fechas';
-import { diaEjecucionValido, vigenciaValida } from '../domain/plantilla';
+import {
+  diaEjecucionValido,
+  esFrecuencia,
+  vigenciaValida,
+} from '../domain/plantilla';
 
+// Datos crudos del request: se estrechan antes de usarse.
 type Cuerpo = {
   frecuencia?: unknown;
   fecha_inicio?: unknown;
@@ -23,7 +28,12 @@ export class DiaEjecucionPorFrecuencia implements ValidatorConstraintInterface {
     const { frecuencia, fecha_inicio } = args.object as Cuerpo;
     if (frecuencia === undefined) return true;
     if (frecuencia === 'anual' && fecha_inicio === undefined) return true;
-    return diaEjecucionValido(frecuencia, dia, fecha_inicio);
+    if (!esFrecuencia(frecuencia) || typeof dia !== 'number') return false;
+    return diaEjecucionValido(
+      frecuencia,
+      dia,
+      typeof fecha_inicio === 'string' ? fecha_inicio : undefined,
+    );
   }
   defaultMessage(args: ValidationArguments) {
     const { frecuencia } = args.object as Cuerpo;
@@ -40,7 +50,12 @@ export class DiaEjecucionPorFrecuencia implements ValidatorConstraintInterface {
 export class VigenciaRecurrente implements ValidatorConstraintInterface {
   validate(fin: unknown, args: ValidationArguments) {
     const { fecha_inicio } = args.object as Cuerpo;
-    return vigenciaValida(fecha_inicio, fin);
+    if (fin === null || fin === undefined) return true;
+    if (typeof fin !== 'string') return false;
+    return vigenciaValida(
+      typeof fecha_inicio === 'string' ? fecha_inicio : undefined,
+      fin,
+    );
   }
   defaultMessage() {
     return 'fecha_fin no puede ser anterior a fecha_inicio';
