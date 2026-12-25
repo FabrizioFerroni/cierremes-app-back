@@ -10,7 +10,11 @@ export type DatosPresupuesto = Omit<
 >;
 
 /** Progreso tal como lo calcula la vista vw_presupuestos_progreso. */
-export type FilaProgreso = ResponsePresupuestoDto;
+export type FilaProgreso = Omit<ResponsePresupuestoDto, 'categoria'> & {
+  categoriaId: string | null;
+  categoriaNombre: string | null;
+  categoriaDescripcion: string | null;
+};
 
 /** Lo que el servicio necesita saber de una categoría del usuario. */
 export type CategoriaPresupuestable = {

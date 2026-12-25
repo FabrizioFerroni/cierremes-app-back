@@ -35,6 +35,8 @@ export class PresupuestoRepository
        SELECT
 	        VW.id,
 	        VW.categoria_id AS "categoriaId",
+	        CA.nombre AS "categoriaNombre",
+	        CA.descripcion AS "categoriaDescripcion",
 	        VW.mes::TEXT AS mes,
 	        VW.importe_limite::FLOAT8 AS "importeLimite",
 	        VW.umbral_aviso::FLOAT8 AS "umbralAviso",
@@ -44,6 +46,7 @@ export class PresupuestoRepository
 	        VW.porcentaje_usado::FLOAT8 AS "porcentajeUsado",
 	        VW.estado
        FROM vw_presupuestos_progreso AS VW
+       LEFT JOIN categorias AS CA ON CA.id = VW.categoria_id
        WHERE VW.usuario_id = $1::UUID
 	        AND VW.mes = $2::DATE
        ORDER BY VW.categoria_id NULLS LAST, VW.id

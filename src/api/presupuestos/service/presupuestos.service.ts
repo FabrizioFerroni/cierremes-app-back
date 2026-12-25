@@ -145,7 +145,13 @@ export class PresupuestosService {
     });
     const visible: ResponsePresupuestoDto = {
       id: f.id,
-      categoriaId: f.categoriaId,
+      categoria: f.categoriaId
+        ? {
+            id: f.categoriaId,
+            nombre: f.categoriaNombre ?? '',
+            descripcion: f.categoriaDescripcion,
+          }
+        : null,
       mes: f.mes,
       importeLimite: f.importeLimite,
       umbralAviso: f.umbralAviso,

@@ -1,6 +1,18 @@
 import { Expose } from 'class-transformer';
 import { EstadoPresupuesto } from '../../domain/progreso';
 
+/** Categoría de un presupuesto. */
+export class CategoriaPresupuestoDto {
+  @Expose()
+  id: string;
+
+  @Expose()
+  nombre: string;
+
+  @Expose()
+  descripcion: string | null;
+}
+
 /** Progreso de un presupuesto; no incluye usuarioId ni fechas internas. */
 export class ResponsePresupuestoDto {
   @Expose()
@@ -8,7 +20,7 @@ export class ResponsePresupuestoDto {
 
   /** null = presupuesto global del mes. */
   @Expose()
-  categoriaId: string | null;
+  categoria: CategoriaPresupuestoDto | null;
 
   @Expose()
   mes: string;
