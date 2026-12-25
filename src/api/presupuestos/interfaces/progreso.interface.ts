@@ -1,13 +1,13 @@
 export type EstadoPresupuesto = 'normal' | 'cerca_del_limite' | 'excedido';
 
-export type EntradaProgreso = {
+export interface EntradaProgreso {
   importeLimite: number;
   importeGastado: number;
   umbralAviso: number;
-};
+}
 
-export type Progreso = {
+export interface Progreso {
   porcentajeUsado: number;
   importeRestante: number;
   estado: EstadoPresupuesto;
-};
+}

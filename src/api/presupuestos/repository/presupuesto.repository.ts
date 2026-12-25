@@ -3,6 +3,10 @@ import { Repository, UpdateResult } from 'typeorm';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { PresupuestoEntity } from '../entity/presupuesto.entity';
 import {
+  ConteoPresupuestos,
+  ResultadoCopia,
+} from '../interfaces/consulta.interface';
+import {
   CategoriaPresupuestable,
   DatosPresupuesto,
   FilaProgreso,
@@ -55,7 +59,7 @@ export class PresupuestoRepository
       `,
       [usuarioId, mes, take, skip],
     );
-    const conteo: { total: number }[] = await this.repository.query(
+    const conteo: ConteoPresupuestos[] = await this.repository.query(
       `
        SELECT
 	        COUNT(*)::INT AS total
@@ -108,7 +112,7 @@ export class PresupuestoRepository
   }
 
   async copiarMesAnterior(usuarioId: string, mes: string): Promise<number> {
-    const filas: { creados: number }[] = await this.repository.query(
+    const filas: ResultadoCopia[] = await this.repository.query(
       `
        SELECT
 	        copiar_presupuestos_mes($1::UUID, $2::DATE) AS creados
