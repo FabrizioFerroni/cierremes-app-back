@@ -7,6 +7,8 @@ type AltasF = 'creada' | 'actualizada' | 'borrada' | 'restaurada' | 'listada';
 export type EventoDato =
   | `movimiento_${Altas}`
   | `${'cuenta' | 'categoria'}_${AltasF}`
+  | `recurrente_${'creada' | 'actualizada' | 'borrada' | 'listada'}`
+  | 'recurrentes_generados'
   | 'transferencia_creada'
   | 'transferencia_borrada'
   | 'categoria_archivada'

@@ -82,6 +82,7 @@ describe('Logs de todos los módulos', () => {
         'CategoriaController',
         'CuentaController',
         'MovimientosController',
+        'RecurrentesController',
         'StatusController',
         'TokenController',
         'TransferenciasController',

@@ -60,6 +60,14 @@ export class MovimientoEntity {
   @Column({ name: 'transferencia_id', type: 'uuid', nullable: true })
   transferenciaId?: string | null;
 
+  /** Plantilla que generó este movimiento (FR-06); null si es común. */
+  @Column({ name: 'recurrente_id', type: 'uuid', nullable: true })
+  recurrenteId?: string | null;
+
+  /** Fecha de la ocurrencia programada; no cambia aunque se mueva `fecha`. */
+  @Column({ name: 'recurrente_fecha', type: 'date', nullable: true })
+  recurrenteFecha?: string | null;
+
   /** null: movimiento común. interna: pata entre cuentas propias. externa: a un tercero. */
   @Column({
     name: 'transferencia_tipo',
