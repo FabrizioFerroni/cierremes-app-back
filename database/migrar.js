@@ -114,6 +114,27 @@ FROM (
 FROM information_schema.views AS VI
 WHERE VI.table_schema = 'public'
 	AND VI.table_name = 'vw_recurrentes_vigentes'`,
+  '013_fr07_presupuestos.sql': `SELECT
+	COUNT(*) = 3 AS aplicada
+FROM (
+	SELECT
+		TA.table_name AS n
+	FROM information_schema.tables AS TA
+	WHERE TA.table_schema = 'public'
+		AND TA.table_name = 'presupuestos'
+	UNION ALL
+	SELECT
+		VI.table_name
+	FROM information_schema.views AS VI
+	WHERE VI.table_schema = 'public'
+		AND VI.table_name = 'vw_presupuestos_progreso'
+	UNION ALL
+	SELECT
+		PO.proname
+	FROM pg_proc AS PO
+	WHERE PO.pronamespace = 'public'::REGNAMESPACE
+		AND PO.proname = 'copiar_presupuestos_mes'
+) AS XX`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
