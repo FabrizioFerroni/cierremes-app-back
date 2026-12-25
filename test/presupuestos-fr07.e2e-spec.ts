@@ -7,17 +7,17 @@ import { crearApp, crearCuenta, crearPersona } from './support/app';
 // FR-07 Presupuestos: API HTTP (e2e).
 // CONTRATO CONFIRMADO por el owner (issue #42). Falta implementar (Larry):
 //   POST   /presupuestos          { categoria_id? | null (global), mes: 'YYYY-MM-01',
-//                                    importe_limite, umbral_aviso? } -> 201 { message }
-//   PUT    /presupuestos/:id      { importe_limite?, umbral_aviso? } -> 200 { message }
+//                                    importe_limite, umbral_aviso? } -> 201 { data: mensaje }
+//   PUT    /presupuestos/:id      { importe_limite?, umbral_aviso? } -> 200 { data: mensaje }
 //                                    (no cambia categoría ni mes; 404 si es ajeno)
-//   DELETE /presupuestos/:id      -> 200 { message } (borrado lógico; 404 si es ajeno)
+//   DELETE /presupuestos/:id      -> 200 { data: mensaje } (borrado lógico; 404 si es ajeno)
 //   GET    /presupuestos?mes=YYYY-MM-01 -> 200 { data: { presupuestos: [
 //                                    { id, categoriaId, mes, importeLimite,
 //                                      umbralAviso, importeGastado,
 //                                      importePendiente, importeRestante,
 //                                      porcentajeUsado, estado } ] } }
 //   POST   /presupuestos/copiar   { mes: 'YYYY-MM-01' } -> 201 { data: { creados } }
-// Crear, editar y borrar responden solo con { message }; copiar es la excepción.
+// Crear, editar y borrar devuelven el mensaje del servicio en data; copiar devuelve { creados } en data.
 // Movimientos y transferencias usan las rutas ya existentes (FR-03, FR-05).
 
 const MES = '2026-06-01';
@@ -304,15 +304,14 @@ describe('FR-07 Presupuestos (e2e)', () => {
   });
 
   describe('Global, respuesta solo-mensaje y editar/borrar', () => {
-    it('crear global con categoria_id omitido responde 201 solo con message', async () => {
+    it('crear global con categoria_id omitido responde 201 con el mensaje en data', async () => {
       const p = await nuevaPersona();
       const res = await p.post('/presupuestos', {
         mes: MES,
         importe_limite: 1000,
       });
       expect(res.status).toBe(201);
-      expect(typeof res.body.message).toBe('string');
-      expect(res.body.data).toBeUndefined();
+      expect(res.body.data).toBe('Presupuesto creado con éxito');
       expect(Number((await de(p, null)).importeLimite)).toBe(1000);
     });
 
@@ -327,7 +326,7 @@ describe('FR-07 Presupuestos (e2e)', () => {
       expect(Number((await de(p, null)).importeLimite)).toBe(1000);
     });
 
-    it('PUT cambia importe_limite y umbral_aviso y responde solo message', async () => {
+    it('PUT cambia importe_limite y umbral_aviso y responde con el mensaje en data', async () => {
       const p = await nuevaPersona();
       await crearPresupuesto(p, {
         categoria_id: p.egresoId,
@@ -340,8 +339,7 @@ describe('FR-07 Presupuestos (e2e)', () => {
         umbral_aviso: 90,
       });
       expect(res.status).toBe(200);
-      expect(typeof res.body.message).toBe('string');
-      expect(res.body.data).toBeUndefined();
+      expect(res.body.data).toBe('Presupuesto actualizado con éxito');
 
       const fila = await de(p, p.egresoId);
       expect(Number(fila.importeLimite)).toBe(800);
@@ -396,15 +394,14 @@ describe('FR-07 Presupuestos (e2e)', () => {
       expect(Number((await de(ajena, ajena.egresoId)).importeLimite)).toBe(500);
     });
 
-    it('DELETE es borrado lógico: responde solo message, sale de la lista y la fila queda con deleted_at', async () => {
+    it('DELETE es borrado lógico: responde con el mensaje en data, sale de la lista y la fila queda con deleted_at', async () => {
       const p = await nuevaPersona();
       await crearPresupuesto(p, { categoria_id: p.egresoId });
       const id = (await de(p, p.egresoId)).id as string;
 
       const res = await p.delete(`/presupuestos/${id}`);
       expect(res.status).toBe(200);
-      expect(typeof res.body.message).toBe('string');
-      expect(res.body.data).toBeUndefined();
+      expect(res.body.data).toBe('Presupuesto eliminado con éxito');
 
       expect((await listar(p)).some((x) => x.id === id)).toBe(false);
       const [fila] = await db.query(
