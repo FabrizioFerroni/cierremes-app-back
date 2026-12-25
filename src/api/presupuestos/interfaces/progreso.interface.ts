@@ -1,4 +1,4 @@
-export type EstadoPresupuesto = 'normal' | 'cerca_del_limite' | 'excedido';
+import { EstadoPresupuesto } from '../types/progreso.type';
 
 export interface EntradaProgreso {
   importeLimite: number;

@@ -1,8 +1,5 @@
-import {
-  EntradaProgreso,
-  Progreso,
-  EstadoPresupuesto,
-} from '../interfaces/progreso.interface';
+import { EntradaProgreso, Progreso } from '../interfaces/progreso.interface';
+import { EstadoPresupuesto } from '../types/progreso.type';
 
 /** Reglas puras de presupuestos (FR-07). */
 export const UMBRAL_POR_DEFECTO = 80;

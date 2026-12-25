@@ -1,5 +1,5 @@
 import { Expose } from 'class-transformer';
-import { EstadoPresupuesto } from '../../interfaces/progreso.interface';
+import { EstadoPresupuesto } from '../../types/progreso.type';
 
 /** Categoría de un presupuesto. */
 export class CategoriaPresupuestoDto {
