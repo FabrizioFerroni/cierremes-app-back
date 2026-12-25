@@ -68,6 +68,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '009_movimientos_transferencias.sql',
       '010_fr05_transferencias.sql',
       '011_fr06_recurrentes.sql',
+      '012_fr06_vista_vigentes.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
@@ -79,6 +80,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '009_movimientos_transferencias.sql',
       '010_fr05_transferencias.sql',
       '011_fr06_recurrentes.sql',
+      '012_fr06_vista_vigentes.sql',
     ]);
     for (const f of filas) {
       expect(f.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -87,13 +89,29 @@ describe('Registro de migraciones (db:migrate)', () => {
     expect(await existe('cuentas')).toBe(true);
   });
 
+  it('011 conserva su checksum y 012 crea la vista de recurrentes vigentes', async () => {
+    await migrar(client, { dir: REAL, log });
+    const o11 = (await registro()).find(
+      (f) => f.nombre === '011_fr06_recurrentes.sql',
+    );
+    expect(String(o11?.checksum).startsWith('11348f36af13d5fa')).toBe(true);
+    const vistas = await client.query(
+      `SELECT
+\tVI.table_name
+FROM information_schema.views AS VI
+WHERE VI.table_schema = 'public'
+\tAND VI.table_name = 'vw_recurrentes_vigentes'`,
+    );
+    expect(vistas.rows).toHaveLength(1);
+  });
+
   it('con todo aplicado dice que la base está al día y no hace nada', async () => {
     await migrar(client, { dir: REAL, log });
     mensajes = [];
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(8);
+    expect(await registro()).toHaveLength(9);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -162,6 +180,7 @@ describe('Registro de migraciones (db:migrate)', () => {
         '009_movimientos_transferencias.sql',
         '010_fr05_transferencias.sql',
         '011_fr06_recurrentes.sql',
+        '012_fr06_vista_vigentes.sql',
       ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -173,13 +192,14 @@ describe('Registro de migraciones (db:migrate)', () => {
         '009_movimientos_transferencias.sql',
         '010_fr05_transferencias.sql',
         '011_fr06_recurrentes.sql',
+        '012_fr06_vista_vigentes.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
       expect(mensajes).toContain(AL_DIA);
     });
 
-    it('001, 004, 005, 006, 008, 009, 010 y 011 aplicadas a mano: se registran todas', async () => {
+    it('001, 004, 005, 006, 008, 009, 010, 011 y 012 aplicadas a mano: se registran todas', async () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       await client.query(leer('005_cuentas_borrado_carrera.sql'));
@@ -188,6 +208,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       await client.query(leer('009_movimientos_transferencias.sql'));
       await client.query(leer('010_fr05_transferencias.sql'));
       await client.query(leer('011_fr06_recurrentes.sql'));
+      await client.query(leer('012_fr06_vista_vigentes.sql'));
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([]);
       expect(res.registradas).toEqual([
@@ -199,7 +220,26 @@ describe('Registro de migraciones (db:migrate)', () => {
         '009_movimientos_transferencias.sql',
         '010_fr05_transferencias.sql',
         '011_fr06_recurrentes.sql',
+        '012_fr06_vista_vigentes.sql',
       ]);
+    });
+
+    it('hasta la 011 aplicadas a mano: registra todas y aplica solo la 012', async () => {
+      for (const n of [
+        '001_init.sql',
+        '004_cuentas_fr01.sql',
+        '005_cuentas_borrado_carrera.sql',
+        '006_categorias_fr02.sql',
+        '008_movimientos_fr03.sql',
+        '009_movimientos_transferencias.sql',
+        '010_fr05_transferencias.sql',
+        '011_fr06_recurrentes.sql',
+      ]) {
+        await client.query(leer(n));
+      }
+      const res = await migrar(client, { dir: REAL, log });
+      expect(res.registradas).toHaveLength(8);
+      expect(res.aplicadas).toEqual(['012_fr06_vista_vigentes.sql']);
     });
 
     it('solo la 001 a mano: registra la 001 y aplica la 004', async () => {
@@ -214,6 +254,7 @@ describe('Registro de migraciones (db:migrate)', () => {
         '009_movimientos_transferencias.sql',
         '010_fr05_transferencias.sql',
         '011_fr06_recurrentes.sql',
+        '012_fr06_vista_vigentes.sql',
       ]);
     });
   });

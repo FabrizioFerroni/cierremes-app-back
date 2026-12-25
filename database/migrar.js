@@ -94,7 +94,7 @@ const DETECTORES = {
         AND proname = 'crear_categorias_sistema'
     ) t`,
   '011_fr06_recurrentes.sql': `SELECT
-	COUNT(*) = 5 AS aplicada
+	COUNT(*) = 4 AS aplicada
 FROM (
 	SELECT
 		TA.table_name AS n
@@ -103,18 +103,17 @@ FROM (
 		AND TA.table_name IN ('recurrentes', 'procesos_recurrentes')
 	UNION ALL
 	SELECT
-		VI.table_name
-	FROM information_schema.views AS VI
-	WHERE VI.table_schema = 'public'
-		AND VI.table_name = 'vw_recurrentes_vigentes'
-	UNION ALL
-	SELECT
 		CO.column_name
 	FROM information_schema.columns AS CO
 	WHERE CO.table_schema = 'public'
 		AND CO.table_name = 'movimientos'
 		AND CO.column_name IN ('recurrente_id', 'recurrente_fecha')
 ) AS XX`,
+  '012_fr06_vista_vigentes.sql': `SELECT
+	COUNT(*) = 1 AS aplicada
+FROM information_schema.views AS VI
+WHERE VI.table_schema = 'public'
+	AND VI.table_name = 'vw_recurrentes_vigentes'`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
