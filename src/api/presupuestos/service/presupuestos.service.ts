@@ -23,7 +23,7 @@ import {
   FilaProgreso,
   PresupuestoInterfaceRepository,
 } from '../repository/presupuesto.interface.repository';
-import { UMBRAL_POR_DEFECTO } from '../domain/progreso';
+import { calcularProgreso, umbralParaCopia } from '../domain/progreso';
 
 @Injectable()
 export class PresupuestosService {
@@ -49,7 +49,7 @@ export class PresupuestosService {
       categoriaId,
       mes: dto.mes,
       importeLimite: dto.importe_limite,
-      umbralAviso: dto.umbral_aviso ?? UMBRAL_POR_DEFECTO,
+      umbralAviso: umbralParaCopia(dto.umbral_aviso),
     });
     registrarDato('presupuesto_creado', usuarioId, id);
     return PresupuestoMensaje.CREADO;
@@ -138,6 +138,11 @@ export class PresupuestosService {
   }
 
   private aRespuesta(f: FilaProgreso): ResponsePresupuestoDto {
+    const progreso = calcularProgreso({
+      importeLimite: f.importeLimite,
+      importeGastado: f.importeGastado,
+      umbralAviso: f.umbralAviso,
+    });
     const visible: ResponsePresupuestoDto = {
       id: f.id,
       categoriaId: f.categoriaId,
@@ -146,9 +151,9 @@ export class PresupuestosService {
       umbralAviso: f.umbralAviso,
       importeGastado: f.importeGastado,
       importePendiente: f.importePendiente,
-      importeRestante: f.importeRestante,
-      porcentajeUsado: f.porcentajeUsado,
-      estado: f.estado,
+      importeRestante: progreso.importeRestante,
+      porcentajeUsado: progreso.porcentajeUsado,
+      estado: progreso.estado,
     };
     return this.transform.transformDtoObject(visible, ResponsePresupuestoDto);
   }
