@@ -6,8 +6,8 @@ import {
   CategoriaPresupuestable,
   DatosPresupuesto,
   FilaProgreso,
-  PresupuestoInterfaceRepository,
-} from './presupuesto.interface.repository';
+} from '../interfaces/presupuesto.interface';
+import { PresupuestoInterfaceRepository } from './presupuesto.interface.repository';
 
 export class PresupuestoRepository
   extends BaseAbstractRepository<PresupuestoEntity>

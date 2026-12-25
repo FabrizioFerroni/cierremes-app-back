@@ -19,10 +19,8 @@ import {
   PresupuestoErrorMensaje,
   PresupuestoMensaje,
 } from '../messages/presupuesto.message';
-import {
-  FilaProgreso,
-  PresupuestoInterfaceRepository,
-} from '../repository/presupuesto.interface.repository';
+import { FilaProgreso } from '../interfaces/presupuesto.interface';
+import { PresupuestoInterfaceRepository } from '../repository/presupuesto.interface.repository';
 import { calcularProgreso, umbralParaCopia } from '../domain/progreso';
 
 @Injectable()

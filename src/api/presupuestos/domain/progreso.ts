@@ -1,20 +1,11 @@
+import {
+  EntradaProgreso,
+  Progreso,
+  EstadoPresupuesto,
+} from '../types/progreso.type';
+
 /** Reglas puras de presupuestos (FR-07). */
-
 export const UMBRAL_POR_DEFECTO = 80;
-
-export type EstadoPresupuesto = 'normal' | 'cerca_del_limite' | 'excedido';
-
-export type EntradaProgreso = {
-  importeLimite: number;
-  importeGastado: number;
-  umbralAviso: number;
-};
-
-export type Progreso = {
-  porcentajeUsado: number;
-  importeRestante: number;
-  estado: EstadoPresupuesto;
-};
 
 const redondear = (n: number): number => Math.round(n * 100) / 100;
 
