@@ -12,7 +12,7 @@ import { crearApp, crearCuenta, crearPersona } from './support/app';
 //                                    (no cambia categoría ni mes; 404 si es ajeno)
 //   DELETE /presupuestos/:id      -> 200 { data: mensaje } (borrado lógico; 404 si es ajeno)
 //   GET    /presupuestos?mes=YYYY-MM-01 -> 200 { data: { presupuestos: [
-//                                    { id, categoriaId, mes, importeLimite,
+//                                    { id, categoria: { id, nombre, descripcion } | null, mes, importeLimite,
 //                                      umbralAviso, importeGastado,
 //                                      importePendiente, importeRestante,
 //                                      porcentajeUsado, estado } ] } }
@@ -105,7 +105,7 @@ describe('FR-07 Presupuestos (e2e)', () => {
     categoriaId: string | null,
   ) => {
     const fila = (await listar(p)).find(
-      (x) => (x.categoriaId ?? null) === categoriaId,
+      (x) => (x.categoria?.id ?? null) === categoriaId,
     );
     expect(fila).toBeDefined();
     return fila as Record<string, any>;
@@ -190,7 +190,9 @@ describe('FR-07 Presupuestos (e2e)', () => {
 
       const presupuestoSuper = await de(p, p.egresoId);
       expect(Number(presupuestoSuper.importeGastado)).toBe(120);
-      expect((await listar(p)).some((x) => x.categoriaId === ocio)).toBe(false);
+      expect((await listar(p)).some((x) => x.categoria?.id === ocio)).toBe(
+        false,
+      );
     });
 
     it('transferencia interna (POST /transferencias) no suma a ningún presupuesto', async () => {
@@ -219,7 +221,9 @@ describe('FR-07 Presupuestos (e2e)', () => {
       const sin = await categoriaNueva(p.id, 'Sin presupuesto');
       await gasto(p, { movimiento: 90, categoria_id: sin });
 
-      expect((await listar(p)).some((x) => x.categoriaId === sin)).toBe(false);
+      expect((await listar(p)).some((x) => x.categoria?.id === sin)).toBe(
+        false,
+      );
     });
   });
 
