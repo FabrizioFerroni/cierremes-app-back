@@ -23,6 +23,8 @@ const DE_TRIGGER = {
   CM004: ConflictException,
   CM005: BadRequestException,
   CM006: ConflictException,
+  CM018: BadRequestException,
+  CM019: ConflictException,
 };
 
 /**

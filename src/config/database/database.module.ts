@@ -7,6 +7,7 @@ import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
 import BDFileLogs from './logger/BDFileLog';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { MovimientoEntity } from '@/api/movimientos/entity/movimientos.entity';
+import { PresupuestoEntity } from '@/api/presupuestos/entity/presupuesto.entity';
 import { RecurrenteEntity } from '@/api/recurrentes/entity/recurrente.entity';
 import { TokenEntity } from '@/api/token/entity/token.entity';
 import { VerificadorMigraciones } from './verificador-migraciones.service';
@@ -34,6 +35,7 @@ import { VerificadorMigraciones } from './verificador-migraciones.service';
           CategoriaEntity,
           MovimientoEntity,
           RecurrenteEntity,
+          PresupuestoEntity,
           TokenEntity,
         ],
         // El esquema solo cambia por migraciones.

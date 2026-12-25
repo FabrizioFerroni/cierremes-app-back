@@ -9,6 +9,8 @@ export type EventoDato =
   | `${'cuenta' | 'categoria'}_${AltasF}`
   | `recurrente_${'creada' | 'actualizada' | 'borrada' | 'listada'}`
   | 'recurrentes_generados'
+  | `presupuesto_${'creado' | 'actualizado' | 'borrado' | 'listado'}`
+  | 'presupuestos_copiados'
   | 'transferencia_creada'
   | 'transferencia_borrada'
   | 'categoria_archivada'
