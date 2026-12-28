@@ -10,7 +10,10 @@ import { UnidadDeTrabajoMovimientos } from '../repository/movimientos.unit-of-wo
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
-import { MovimientoErrorMensaje } from '../messages/movimientos.messages';
+import {
+  MovimientoErrorMensaje,
+  TransferenciaMensaje,
+} from '../messages/movimientos.messages';
 import { resolverTipoCambio } from './tipo-cambio-movimiento';
 
 export const CLAVE_TRANSFERENCIA_INTERNA = 'transferencia_interna';
@@ -111,7 +114,7 @@ export class TransferenciasService {
 
     await this.invalidarCache(usuarioId);
     registrarDato('transferencia_creada', usuarioId, transferenciaId);
-    return { id: transferenciaId };
+    return TransferenciaMensaje.CREADA;
   }
 
   /** Borra las dos patas a la vez; los saldos vuelven a su valor anterior. */

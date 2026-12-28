@@ -33,13 +33,18 @@ describe('FR-05 Transferencias: reglas y errores (integración)', () => {
     expect(n).toBe(2);
   });
 
-  it('las dos patas comparten transferencia_id y la API lo devuelve como id', async () => {
+  it('las dos patas comparten transferencia_id en la base', async () => {
     const p = await crearPersona(app, db, 1000);
     const b = await crearCuenta(db, p.id, 0);
     const { body } = await crear(p, p.cuentaId, b.id).expect(201);
+    expect(body.data).toBe('Transferencia creada con éxito');
+    const [{ id }] = await db.query(
+      'SELECT transferencia_id AS id FROM movimientos WHERE usuario_id = $1 AND transferencia_id IS NOT NULL LIMIT 1',
+      [p.id],
+    );
     const filas = await db.query(
       'SELECT tipo, cuenta_id FROM movimientos WHERE transferencia_id = $1 ORDER BY tipo',
-      [body.data.id],
+      [id],
     );
     expect(filas).toEqual([
       { tipo: 'Egreso', cuenta_id: p.cuentaId },
@@ -67,10 +72,14 @@ describe('FR-05 Transferencias: reglas y errores (integración)', () => {
     const p = await crearPersona(app, db, 1000);
     const otro = await crearPersona(app, db, 1000);
     const b = await crearCuenta(db, p.id, 0);
-    const { body } = await crear(p, p.cuentaId, b.id).expect(201);
-    await otro.delete(`/transferencias/${body.data.id}`).expect(404);
-    await p.delete(`/transferencias/${body.data.id}`).expect(200);
-    await p.delete(`/transferencias/${body.data.id}`).expect(404);
+    await crear(p, p.cuentaId, b.id).expect(201);
+    const [{ id }] = await db.query(
+      'SELECT transferencia_id AS id FROM movimientos WHERE usuario_id = $1 AND transferencia_id IS NOT NULL LIMIT 1',
+      [p.id],
+    );
+    await otro.delete(`/transferencias/${id}`).expect(404);
+    await p.delete(`/transferencias/${id}`).expect(200);
+    await p.delete(`/transferencias/${id}`).expect(404);
   });
 
   it('borrar una sola pata por /movimientos da 409 y editarla con otro importe da 400', async () => {

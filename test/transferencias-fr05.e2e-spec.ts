@@ -15,7 +15,7 @@ describe('FR-05 Transferencias (e2e HTTP)', () => {
   beforeAll(async () => ({ app, db } = await crearApp()));
   afterAll(() => app.close());
 
-  it('AC-05.1: POST /transferencias interna válida responde 201 con data.id', async () => {
+  it('AC-05.1: POST /transferencias interna válida responde 201 con el mensaje en data', async () => {
     const p = await crearPersona(app, db, 1000);
     const b = await crearCuenta(db, p.id, 200);
 
@@ -29,7 +29,7 @@ describe('FR-05 Transferencias (e2e HTTP)', () => {
       })
       .expect(201);
 
-    expect(body.data.id).toEqual(expect.any(String));
+    expect(body.data).toBe('Transferencia creada con éxito');
   });
 
   it('AC-05.1: falta cuenta_destino_id, responde 400 y nombra el campo', async () => {
@@ -50,7 +50,7 @@ describe('FR-05 Transferencias (e2e HTTP)', () => {
   it('AC-05.3: DELETE /transferencias/:id responde 200', async () => {
     const p = await crearPersona(app, db, 1000);
     const b = await crearCuenta(db, p.id, 200);
-    const { body } = await p
+    await p
       .post(RUTA, {
         cuenta_origen_id: p.cuentaId,
         cuenta_destino_id: b.id,
@@ -59,8 +59,12 @@ describe('FR-05 Transferencias (e2e HTTP)', () => {
         estado: 1,
       })
       .expect(201);
+    const [{ id }] = await db.query(
+      'SELECT transferencia_id AS id FROM movimientos WHERE usuario_id = $1 AND transferencia_id IS NOT NULL LIMIT 1',
+      [p.id],
+    );
 
-    await p.delete(`${RUTA}/${body.data.id}`).expect(200);
+    await p.delete(`${RUTA}/${id}`).expect(200);
   });
 
   it('AC-05.4: interna a la misma cuenta responde 400', async () => {

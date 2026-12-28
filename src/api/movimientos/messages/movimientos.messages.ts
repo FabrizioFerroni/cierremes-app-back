@@ -18,3 +18,7 @@ export enum MovimientoErrorMensaje {
   TIPO_CAMBIO_SIN_TABLA = 'No hay un tipo de cambio cargado en la tabla para esa moneda hasta la fecha del movimiento',
   TRANSFERENCIA_SIN_IMPORTE_DESTINO = 'Las cuentas tienen monedas distintas: indicá importe_destino',
 }
+
+export enum TransferenciaMensaje {
+  CREADA = 'Transferencia creada con éxito',
+}
