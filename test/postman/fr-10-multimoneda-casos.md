@@ -1,6 +1,6 @@
 # FR-10 Multimoneda: casos de la colección Postman y criterio OK / NO OK
 
-Colección: `fr-10-multimoneda.postman_collection.json` (47 requests en 9 carpetas, 00 a 08).
+Colección: `fr-10-multimoneda.postman_collection.json` (47 requests en 9 carpetas, 00 a 08). En el repo está en `test/postman/`.
 Rama validada: `feature/fr-10-implementacion` en `bd97e54` (implementación de Larry).
 
 ## Cómo correrla
@@ -128,17 +128,18 @@ Limitación: 08.5 y 08.6 solo comprueban el 400. Que el motivo sea CM020 o CM021
 
 ## Resultado de la última corrida (newman)
 
-Corrida con la API de `bd97e54` sobre la base temporal, zona horaria del proyecto (Córdoba).
+Corrida sobre el commit `5afd798` de `feature/fr-10-implementacion`, con la API sobre la base temporal y la zona horaria del proyecto (Córdoba).
 
 | Métrica | Resultado |
 |---|---|
 | Requests | 47 (0 fallidos) |
-| Assertions | 122 (2 fallidas) |
+| Assertions | 122 (3 fallidas) |
 
 Fallos:
 
-1. **Transferencias (03.1): `data` no es un mensaje.** `POST /transferencias` devuelve `data: { id }`. Ese comportamiento viene de FR-05 (commit `d60dfa9`), no de FR-10, pero contradice la regla de respuesta de FR-10. Decisión: dejar el caso en rojo y ajustar el endpoint o la regla.
-2. **Fecha del TC desplazada un día (04.2).** Devuelve `2026-06-09` en vez de `2026-06-10`. Con `TZ=UTC` pasa. Con `TZ=America/Argentina/Cordoba` (la del proyecto) falla. La misma causa hace fallar el e2e de AC-10.4 y AC-10.7 en esa zona. Causa probable: la fecha se convierte desde un `Date` en UTC y se muestra en la zona local (`fechaComoTexto` en `tipo-cambio-movimiento.ts`); falta confirmarlo en el código.
+1. **Transferencias (03.1): `data` no es un mensaje.** `POST /transferencias` devuelve `data: { id }`. Ese comportamiento viene de FR-05 (commit `d60dfa9`), no de FR-10, pero contradice la regla de respuesta de FR-10. Se deja en rojo a propósito; lo revisa Jensen con Fabrizio.
+2. **Fecha del TC desplazada un día (04.2).** Devuelve `2026-06-09` en vez de `2026-06-10`. Con `TZ=UTC` pasa. Con `TZ=America/Argentina/Cordoba` (la del proyecto) falla, igual que los e2e de AC-10.4 y AC-10.7. Causa probable: la fecha se convierte desde un `Date` en UTC y se muestra en la zona local (`fechaComoTexto` en `tipo-cambio-movimiento.ts`); falta confirmarlo en el código. Larry tiene la corrección pedida.
+3. **Listado de tipos de cambio (07.2).** El commit `5afd798` cambió la clave del listado de `items` a `tiposCambio`. La colección y este documento siguen el contrato `{ items, meta }`, así que el caso falla. Decisión pendiente: qué clave queda como contrato.
 
 ## Pendientes y lo que no cubre la colección
 
