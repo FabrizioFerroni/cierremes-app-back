@@ -226,6 +226,17 @@ FROM objetos`,
 			AND TG.tgrelid = to_regclass('public.categorias')
 			AND TG.tgenabled <> 'D'
 	) AS aplicada`,
+  '017_fr12_configuracion_inicial.sql': `SELECT
+	EXISTS (
+		SELECT
+			1
+		FROM information_schema.columns AS CO
+		WHERE CO.table_schema = 'public'
+			AND CO.table_name = 'usuarios'
+			AND CO.column_name = 'configuracion_inicial_at'
+			AND CO.data_type = 'timestamp with time zone'
+			AND CO.is_nullable = 'YES'
+	) AS aplicada`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
