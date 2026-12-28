@@ -1,5 +1,4 @@
 import { BadRequestException } from '@nestjs/common';
-import { DateUtils } from 'typeorm/util/DateUtils';
 import { MovimientoErrorMensaje } from '../messages/movimientos.messages';
 import { OrigenTipoCambio } from '../entity/movimientos.entity';
 import { TransaccionMovimientos } from '../repository/movimientos.unit-of-work';
@@ -26,9 +25,9 @@ export const SIN_TIPO_CAMBIO: BloqueTipoCambio = {
   tipoCambioOrigen: null,
 };
 
-/** 'AAAA-MM-DD' con el mismo criterio con que se guarda la fecha del movimiento. */
+/** 'AAAA-MM-DD' del día calendario (un Date llega como medianoche UTC). */
 export const fechaComoTexto = (fecha: Date | string): string =>
-  DateUtils.mixedDateToDateString(fecha);
+  fecha instanceof Date ? fecha.toISOString().slice(0, 10) : fecha;
 
 /**
  * Tipo de cambio manual o copiado de la tabla diaria (queda congelado en el

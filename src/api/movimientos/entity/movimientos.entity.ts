@@ -1,4 +1,7 @@
-import { numericTransformer } from '@/config/database/transformers';
+import {
+  fechaDiaTransformer,
+  numericTransformer,
+} from '@/config/database/transformers';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
@@ -34,7 +37,7 @@ export class MovimientoEntity {
   })
   estado: number;
 
-  @Column({ type: 'date', nullable: false })
+  @Column({ type: 'date', nullable: false, transformer: fechaDiaTransformer })
   fecha: Date;
 
   @Column({ type: 'text', nullable: false })
