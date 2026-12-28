@@ -170,3 +170,6 @@ dist
 # Claves
 *.pem
 *.key
+
+# Colección Postman y casos de FR-10 (solo local)
+test/postman/
