@@ -39,6 +39,7 @@ export const configApp = (): ConfigApp => {
     frontHost: process.env.FRONT_HOST,
     hostMethod: process.env.HOST_METHODS,
     hostAllowedHeader: process.env.HOST_ALLOWED_HEADERS,
-    hostCredentials: Boolean(process.env.HOST_CREDENTIALS),
+    hostCredentials:
+      (process.env.HOST_CREDENTIALS ?? '').trim().toLowerCase() === 'true',
   };
 };

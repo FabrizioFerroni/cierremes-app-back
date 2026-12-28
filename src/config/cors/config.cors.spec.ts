@@ -19,4 +19,33 @@ describe('opcionesCors', () => {
       ]),
     );
   });
+
+  describe('HOST_CREDENTIALS', () => {
+    const original = process.env.HOST_CREDENTIALS;
+    afterEach(() => {
+      if (original === undefined) delete process.env.HOST_CREDENTIALS;
+      else process.env.HOST_CREDENTIALS = original;
+    });
+
+    it.each([['true'], ['TRUE'], ['  True  ']])(
+      '"%s" activa credentials',
+      (valor) => {
+        process.env.HOST_CREDENTIALS = valor;
+        expect(opcionesCors().credentials).toBe(true);
+      },
+    );
+
+    it.each([['false'], ['0'], ['no'], ['']])(
+      '"%s" no activa credentials',
+      (valor) => {
+        process.env.HOST_CREDENTIALS = valor;
+        expect(opcionesCors().credentials).toBe(false);
+      },
+    );
+
+    it('valor ausente no activa credentials', () => {
+      delete process.env.HOST_CREDENTIALS;
+      expect(opcionesCors().credentials).toBe(false);
+    });
+  });
 });
