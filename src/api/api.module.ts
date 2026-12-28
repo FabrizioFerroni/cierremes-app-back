@@ -7,6 +7,7 @@ import { UsuarioModule } from './usuario/usuario.module';
 import { MovimientosModule } from './movimientos/movimientos.module';
 import { RecurrentesModule } from './recurrentes/recurrentes.module';
 import { PresupuestosModule } from './presupuestos/presupuestos.module';
+import { MultimonedaModule } from './multimoneda/multimoneda.module';
 import { TokenModule } from './token/token.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { TokenModule } from './token/token.module';
     MovimientosModule,
     RecurrentesModule,
     PresupuestosModule,
+    MultimonedaModule,
     UsuarioModule,
     TokenModule,
   ],
@@ -27,6 +29,7 @@ import { TokenModule } from './token/token.module';
     MovimientosModule,
     RecurrentesModule,
     PresupuestosModule,
+    MultimonedaModule,
     UsuarioModule,
   ],
 })

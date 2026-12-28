@@ -8,6 +8,7 @@ export const DefaultPageSize = {
   MOVEMENT: 10,
   RECURRENTE: 20,
   PRESUPUESTO: 20,
+  TIPO_CAMBIO: 20,
 } as const satisfies Record<string, number>;
 
 /** Listados con búsqueda (cuentas y categorías). */
