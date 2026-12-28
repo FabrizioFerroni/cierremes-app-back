@@ -287,13 +287,13 @@ async function migrar(client, { dir, log = console.log }) {
     }
 
     const resultado = { aplicadas: [], registradas: [] };
-    for (const nombre de archivos.filter((n) => !registradas.has(n))) {
+    for (const nombre of archivos.filter((n) => !registradas.has(n))) {
       const contenido = leer(dir, nombre);
       const detector = DETECTORES[nombre];
       const previo = detector && (await client.query(detector)).rows[0];
       if (previo?.faltan) {
         throw new Error(
-          `${nombre} está aplicada a medias y no se registró. Falta: ${previo.faltan.join(', '')}. Volvé a ejecutar el archivo completo o restaurá lo que falta, y repetí npm run db:migrate.`,
+          `${nombre} está aplicada a medias y no se registró. Falta: ${previo.faltan.join(', ')}. Volvé a ejecutar el archivo completo o restaurá lo que falta, y repetí npm run db:migrate.`,
         );
       }
       if (previo?.aplicada) {
@@ -319,7 +319,7 @@ async function migrar(client, { dir, log = console.log }) {
     }
     return resultado;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [CLAVE_BLOUEO]);
+    await client.query('SELECT pg_advisory_unlock($1)', [CLAVE_BLOQUEO]);
   }
 }
 
@@ -335,7 +335,7 @@ async function estado(client, { dir }) {
   const { rows } = tablaExiste
     ? await client.query('SELECT nombre, checksum FROM schema_migrations')
     : { rows: [] };
-  const registradas = new Map(rows.map((r) => [r.nombre, r.checksum]]));
+  const registradas = new Map(rows.map((r) => [r.nombre, r.checksum]));
   const archivos = listarMigraciones(dir);
   return {
     tablaExiste,
@@ -354,18 +354,18 @@ async function verificar(client, { dir }) {
   });
   if (modificadas.length) {
     throw new Error(
-      `La migración ${modificadas.join(', '')} cambió después de aplicarse (checksum distinto). La app no arranca. Restaura el archivo original y crea una migración nueva.`,
+      `La migración ${modificadas.join(', ')} cambió después de aplicarse (checksum distinto). La app no arranca. Restaura el archivo original y crea una migración nueva.`,
     );
   }
   if (pendientes.length) {
     const n = pendientes.length;
     const hay =
-      n === 1 ? 'Hay 1 migración pendiente' : `Hay ${n migraciones pendientes`;
+      n === 1 ? 'Hay 1 migración pendiente' : `Hay ${n} migraciones pendientes`;
     const nota = tablaExiste
       ? ''
       : ' Si ya las aplicaste a mano, db:migrate las registra sin volver a correrlas.';
     throw new Error(
-      `${hay}: ${pendientes.join(', '')}. Ejecutá npm run db:migrate.${nota}`,
+      `${hay}: ${pendientes.join(', ')}. Ejecutá npm run db:migrate.${nota}`,
     );
   }
 }
@@ -382,13 +382,13 @@ async function registrar(client, { dir, archivo, log = console.log }) {
 
 async function main() {
   require('dotenv').config({
-    path: `.env.${process.env.NODE_ENv}.local`,
+    path: `.env.${process.env.NODE_ENV}.local`,
   });
   const { Client } = require('pg');
   const env = process.env.NODE_ENV;
   if (!env) {
     throw new Error(
-      'NODE_ENv no está definido: usa npm run db:migrate (o db:migrate:w en Windows)',
+      'NODE_ENV no está definido: usa npm run db:migrate (o db:migrate:w en Windows)',
     );
   }
   if (!['development', 'stage', 'test'].includes(env)) {
