@@ -14,12 +14,17 @@ describe('FR-11 Perfil: EliminarCuentaDto', () => {
     expect(await errores({ confirmacion: 'ELIMINAR' })).toHaveLength(0);
   });
 
-  it.each(['eliminar', 'Eliminar', 'ELIMINAR ', ' ELIMINAR', 'BORRAR', 'SI', ''])(
-    'rechaza la confirmación %p',
-    async (texto) => {
-      expect(await errores({ confirmacion: texto })).not.toHaveLength(0);
-    },
-  );
+  it.each([
+    'eliminar',
+    'Eliminar',
+    'ELIMINAR ',
+    ' ELIMINAR',
+    'BORRAR',
+    'SI',
+    '',
+  ])('rechaza la confirmación %p', async (texto) => {
+    expect(await errores({ confirmacion: texto })).not.toHaveLength(0);
+  });
 
   it('rechaza el cuerpo sin confirmación', async () => {
     expect(await errores({})).not.toHaveLength(0);

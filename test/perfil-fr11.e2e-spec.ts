@@ -86,9 +86,9 @@ describe('FR-11 Perfil y preferencias (e2e)', () => {
   const fechaDe = async (p: Persona, concepto: string) => {
     const res = await p.get('/movimientos?limit=50');
     expect(res.status).toBe(200);
-    const fila = (res.body.data.movimientos as Array<Record<string, unknown>>).find(
-      (m) => m.concepto === concepto,
-    );
+    const fila = (
+      res.body.data.movimientos as Array<Record<string, unknown>>
+    ).find((m) => m.concepto === concepto);
     return fila?.fecha;
   };
 
@@ -160,7 +160,9 @@ describe('FR-11 Perfil y preferencias (e2e)', () => {
       const p = await nuevaPersona();
       await p.put('/perfil', { moneda_base: 'EUR' }).expect(200);
       expect((await p.put('/perfil', { moneda_base: 'eur' })).status).toBe(400);
-      expect((await p.put('/perfil', { moneda_base: 'EURO' })).status).toBe(400);
+      expect((await p.put('/perfil', { moneda_base: 'EURO' })).status).toBe(
+        400,
+      );
     });
   });
 
@@ -238,7 +240,9 @@ describe('FR-11 Perfil y preferencias (e2e)', () => {
     it('editar el perfil no toca el perfil de otro usuario', async () => {
       const ana = await nuevaPersona();
       const bruno = await nuevaPersona();
-      await ana.put('/perfil', { nombre: 'Ana Cambiada', dia_inicio_mes: 9 }).expect(200);
+      await ana
+        .put('/perfil', { nombre: 'Ana Cambiada', dia_inicio_mes: 9 })
+        .expect(200);
       const perfilBruno = await bruno.get('/perfil');
       expect(perfilBruno.body.data.nombre).toBe('Ana');
       expect(perfilBruno.body.data.diaInicioMes).toBe(1);
@@ -266,14 +270,20 @@ describe('FR-11 Perfil y preferencias (e2e)', () => {
     it.each([0, 29, 31])('el día de inicio %i responde 400', async (dia) => {
       const p = await nuevaPersona();
       await p.put('/perfil', { dia_inicio_mes: 5 }).expect(200);
-      expect((await p.put('/perfil', { dia_inicio_mes: dia })).status).toBe(400);
+      expect((await p.put('/perfil', { dia_inicio_mes: dia })).status).toBe(
+        400,
+      );
       expect((await p.get('/perfil')).body.data.diaInicioMes).toBe(5);
     });
 
     it('el formato de fecha acepta solo DD/MM/YYYY, MM/DD/YYYY o YYYY-MM-DD', async () => {
       const p = await nuevaPersona();
-      expect((await p.put('/perfil', { formato_fecha: 'YYYY-MM-DD' })).status).toBe(200);
-      expect((await p.put('/perfil', { formato_fecha: 'DD-MM-YYYY' })).status).toBe(400);
+      expect(
+        (await p.put('/perfil', { formato_fecha: 'YYYY-MM-DD' })).status,
+      ).toBe(200);
+      expect(
+        (await p.put('/perfil', { formato_fecha: 'DD-MM-YYYY' })).status,
+      ).toBe(400);
       const perfil = await p.get('/perfil');
       expect(perfil.body.data.formatoFecha).toBe('YYYY-MM-DD');
     });
@@ -303,7 +313,9 @@ describe('FR-11 Perfil y preferencias (e2e)', () => {
 
     it('la propuesta se puede cambiar antes de guardar: se guarda lo que elige el usuario', async () => {
       const p = await nuevaPersona();
-      const propuesta = await p.get('/multimoneda/moneda-base-propuesta?pais=ES');
+      const propuesta = await p.get(
+        '/multimoneda/moneda-base-propuesta?pais=ES',
+      );
       expect(propuesta.body.data.monedaBase).toBe('EUR');
 
       await p.put('/perfil', { moneda_base: 'USD' }).expect(200);

@@ -12,7 +12,9 @@ type Persona = Awaited<ReturnType<typeof crearPersona>>;
 
 // Devuelve el código SQLSTATE (o CMxxx) del error, o null si no hubo error.
 // Cliente pg directo: el DataSource del proyecto no conserva el SQLSTATE ni el código CMxxx.
-const codigoDeError = async (fn: () => Promise<unknown>): Promise<string | null> => {
+const codigoDeError = async (
+  fn: () => Promise<unknown>,
+): Promise<string | null> => {
   try {
     await fn();
     return null;
@@ -74,11 +76,14 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
       });
     });
 
-    it.each([0, 29, 31])('dia_inicio_mes %i viola el CHECK (23514)', async (dia) => {
-      const p = await nuevaPersona();
-      const codigo = await codigoDeError(() => fijarDia(p, dia));
-      expect(codigo).toBe('23514');
-    });
+    it.each([0, 29, 31])(
+      'dia_inicio_mes %i viola el CHECK (23514)',
+      async (dia) => {
+        const p = await nuevaPersona();
+        const codigo = await codigoDeError(() => fijarDia(p, dia));
+        expect(codigo).toBe('23514');
+      },
+    );
 
     it('dia_inicio_mes 28 es válido', async () => {
       const p = await nuevaPersona();
@@ -88,7 +93,9 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
     it('formato_fecha fuera de la lista viola el CHECK (23514)', async () => {
       const p = await nuevaPersona();
       const codigo = await codigoDeError(() =>
-        q("UPDATE usuarios SET formato_fecha = 'DD-MM-YYYY' WHERE id = $1", [p.id]),
+        q("UPDATE usuarios SET formato_fecha = 'DD-MM-YYYY' WHERE id = $1", [
+          p.id,
+        ]),
       );
       expect(codigo).toBe('23514');
     });
@@ -96,7 +103,9 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
     it('zona horaria que no es IANA se rechaza con CM022', async () => {
       const p = await nuevaPersona();
       const codigo = await codigoDeError(() =>
-        q("UPDATE usuarios SET zona_horaria = 'Mars/Olympus' WHERE id = $1", [p.id]),
+        q("UPDATE usuarios SET zona_horaria = 'Mars/Olympus' WHERE id = $1", [
+          p.id,
+        ]),
       );
       expect(codigo).toBe('CM022');
     });
@@ -104,7 +113,9 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
     it('zona IANA válida se acepta', async () => {
       const p = await nuevaPersona();
       const codigo = await codigoDeError(() =>
-        q("UPDATE usuarios SET zona_horaria = 'Europe/Madrid' WHERE id = $1", [p.id]),
+        q("UPDATE usuarios SET zona_horaria = 'Europe/Madrid' WHERE id = $1", [
+          p.id,
+        ]),
       );
       expect(codigo).toBeNull();
     });
@@ -118,16 +129,13 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
       ['2026-01-03', 5, '2025-12-05'],
       ['2026-06-30', 1, '2026-06-01'],
       ['2026-06-15', 28, '2026-05-28'],
-    ])(
-      'inicio_periodo_mes(%s, día %i) = %s',
-      async (fecha, dia, esperado) => {
-        const [fila] = await q(
-          'SELECT inicio_periodo_mes($1::date, $2::smallint)::text AS inicio',
-          [fecha, dia],
-        );
-        expect(fila.inicio).toBe(esperado);
-      },
-    );
+    ])('inicio_periodo_mes(%s, día %i) = %s', async (fecha, dia, esperado) => {
+      const [fila] = await q(
+        'SELECT inicio_periodo_mes($1::date, $2::smallint)::text AS inicio',
+        [fecha, dia],
+      );
+      expect(fila.inicio).toBe(esperado);
+    });
 
     it('fin_periodo_mes termina el día anterior al mismo día del mes siguiente', async () => {
       const [fila] = await q(
@@ -154,11 +162,13 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
         saldo: 0,
         usuario: { id: p.id },
       });
-      const { id } = (await q(
-        `INSERT INTO movimientos (usuario_id, cuenta_id, categoria_id, tipo, estado, fecha, concepto, importe)
+      const { id } = (
+        await q(
+          `INSERT INTO movimientos (usuario_id, cuenta_id, categoria_id, tipo, estado, fecha, concepto, importe)
          VALUES ($1, $2, $3, 'Egreso', 1, '2026-06-03', 'vista', 100) RETURNING id`,
-        [p.id, cuenta.id, p.egresoId],
-      ))[0];
+          [p.id, cuenta.id, p.egresoId],
+        )
+      )[0];
 
       const antes = await q(
         'SELECT fecha::text AS fecha, periodo_inicio::text AS inicio FROM vw_movimientos_periodo WHERE id = $1',
@@ -174,7 +184,10 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
       );
       expect(despues[0]).toEqual({ fecha: '2026-06-03', inicio: '2026-05-05' });
 
-      const [crudo] = await q('SELECT fecha::text AS fecha FROM movimientos WHERE id = $1', [id]);
+      const [crudo] = await q(
+        'SELECT fecha::text AS fecha FROM movimientos WHERE id = $1',
+        [id],
+      );
       expect(crudo.fecha).toBe('2026-06-03');
     });
   });
@@ -226,14 +239,19 @@ describe('FR-11 Perfil: modelo de datos (integración)', () => {
     it('dos presupuestos de la misma categoría en el mismo período viola la unicidad (23505)', async () => {
       const p = await nuevaPersona();
       await presupuesto(p, '2026-06-01', p.egresoId);
-      const codigo = await codigoDeError(() => presupuesto(p, '2026-06-01', p.egresoId));
+      const codigo = await codigoDeError(() =>
+        presupuesto(p, '2026-06-01', p.egresoId),
+      );
       expect(codigo).toBe('23505');
     });
 
     it('copiar_presupuestos_mes con un mes que no es día 1 falla con 22023', async () => {
       const p = await nuevaPersona();
       const codigo = await codigoDeError(() =>
-        q('SELECT copiar_presupuestos_mes($1::uuid, $2::date)', [p.id, '2026-06-02']),
+        q('SELECT copiar_presupuestos_mes($1::uuid, $2::date)', [
+          p.id,
+          '2026-06-02',
+        ]),
       );
       expect(codigo).toBe('22023');
     });
