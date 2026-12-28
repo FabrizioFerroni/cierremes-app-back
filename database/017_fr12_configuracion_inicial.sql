@@ -50,6 +50,6 @@ BEGIN
 END $$;
 
 COMMENT ON COLUMN usuarios.configuracion_inicial_at IS
-  'Momento en el que el usuario completó la configuración inicial (FR-12); NULL = pendiente';
+  'Momento en que el usuario completó la configuración inicial (FR-12); NULL = pendiente';
 
 COMMIT;
