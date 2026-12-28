@@ -198,7 +198,7 @@ WHERE VI.table_schema = 'public'
         '015_fr11_perfil_preferencias.sql',
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
-      '018_fr12_bloqueo_login.sql',
+        '018_fr12_bloqueo_login.sql',
       ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -216,7 +216,7 @@ WHERE VI.table_schema = 'public'
         '015_fr11_perfil_preferencias.sql',
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
-      '018_fr12_bloqueo_login.sql',
+        '018_fr12_bloqueo_login.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
@@ -258,7 +258,7 @@ WHERE VI.table_schema = 'public'
         '015_fr11_perfil_preferencias.sql',
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
-      '018_fr12_bloqueo_login.sql',
+        '018_fr12_bloqueo_login.sql',
       ]);
     });
 
@@ -284,7 +284,7 @@ WHERE VI.table_schema = 'public'
         '015_fr11_perfil_preferencias.sql',
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
-      '018_fr12_bloqueo_login.sql',
+        '018_fr12_bloqueo_login.sql',
       ]);
     });
 
@@ -306,7 +306,7 @@ WHERE VI.table_schema = 'public'
         '015_fr11_perfil_preferencias.sql',
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
-      '018_fr12_bloqueo_login.sql',
+        '018_fr12_bloqueo_login.sql',
       ]);
     });
   });
