@@ -7,6 +7,7 @@ import { MovimientoEntity } from '../entity/movimientos.entity';
 import {
   DatosMovimiento,
   MovimientoRegistrado,
+  TipoCambioDeTabla,
   TransaccionMovimientos,
   UnidadDeTrabajoMovimientos,
 } from './movimientos.unit-of-work';
@@ -20,7 +21,14 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
   ): Promise<MovimientoRegistrado | null> {
     const fila = await this.manager
       .createQueryBuilder(MovimientoEntity, 'm')
-      .addSelect('m.deletedAt')
+      .addSelect([
+        'm.deletedAt',
+        'm.moneda',
+        'm.tipoCambio',
+        'm.fechaTipoCambio',
+        'm.monedaBaseTc',
+        'm.tipoCambioOrigen',
+      ])
       .withDeleted()
       .loadAllRelationIds()
       .where('m.id = :id AND m.usuario_id = :usuarioId', { id, usuarioId })
@@ -42,6 +50,11 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
       nota: fila.nota,
       transferenciaTipo: fila.transferenciaTipo,
       transferenciaId: fila.transferenciaId,
+      moneda: fila.moneda,
+      tipoCambio: fila.tipoCambio,
+      fechaTipoCambio: fila.fechaTipoCambio,
+      monedaBaseTc: fila.monedaBaseTc,
+      tipoCambioOrigen: fila.tipoCambioOrigen,
       borrado: !!fila.deletedAt,
     };
   }
@@ -70,6 +83,43 @@ class TypeOrmTransaccionMovimientos implements TransaccionMovimientos {
       where: { id, usuario: { id: usuarioId } },
     });
     return cuenta?.moneda ?? null;
+  }
+
+  async monedaBaseDe(usuarioId: string) {
+    const filas: { monedaBase: string }[] = await this.manager.query(
+      `
+       SELECT
+	        US.moneda_base AS "monedaBase"
+       FROM usuarios AS US
+       WHERE US.id = $1::UUID
+      `,
+      [usuarioId],
+    );
+    return filas[0].monedaBase;
+  }
+
+  async tipoCambioDeTabla(
+    usuarioId: string,
+    monedaOrigen: string,
+    monedaDestino: string,
+    fecha: string,
+  ): Promise<TipoCambioDeTabla | null> {
+    const filas: TipoCambioDeTabla[] = await this.manager.query(
+      `
+       SELECT
+	        TC.valor::FLOAT8 AS valor,
+	        TC.fecha::TEXT AS fecha
+       FROM tipos_cambio AS TC
+       WHERE TC.usuario_id = $1::UUID
+	        AND TC.moneda_origen = $2
+	        AND TC.moneda_destino = $3
+	        AND TC.fecha <= $4::DATE
+       ORDER BY TC.fecha DESC
+       LIMIT 1
+      `,
+      [usuarioId, monedaOrigen, monedaDestino, fecha],
+    );
+    return filas[0] ?? null;
   }
 
   async categoriaSistema(usuarioId: string, clave: string, tipo: Tipos) {

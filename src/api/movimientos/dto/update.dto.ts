@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDate,
   IsEnum,
   IsIn,
@@ -82,4 +83,16 @@ export class EditarMovimientoDto {
   @IsOptional()
   @ApiProperty({ required: false, nullable: true, enum: TRANSFERENCIAS })
   transferencia_tipo?: TransferenciaTipo | null;
+
+  /** Recalcula solo este movimiento con el tipo de cambio indicado. */
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsPositive()
+  @IsOptional()
+  @ApiProperty({ required: false, example: 1.5 })
+  tipo_cambio?: number;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ required: false })
+  usar_tipo_cambio_tabla?: boolean;
 }

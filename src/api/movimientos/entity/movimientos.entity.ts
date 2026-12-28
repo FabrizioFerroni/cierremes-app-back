@@ -14,6 +14,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export const ORIGENES_TIPO_CAMBIO = ['manual', 'tabla'] as const;
+export type OrigenTipoCambio = (typeof ORIGENES_TIPO_CAMBIO)[number];
+
 export const TRANSFERENCIAS = ['interna', 'externa'] as const;
 export type TransferenciaTipo = (typeof TRANSFERENCIAS)[number];
 
@@ -76,6 +79,49 @@ export class MovimientoEntity {
     nullable: true,
   })
   transferenciaTipo?: TransferenciaTipo | null;
+
+  /** Moneda original: la de la cuenta (FR-10). Se completa sola si falta. */
+  @Column({ type: 'char', length: 3, select: false })
+  moneda?: string;
+
+  /** Tipo de cambio congelado al registrar; null si no hace falta o falta cargarlo. */
+  @Column({
+    name: 'tipo_cambio',
+    type: 'numeric',
+    precision: 18,
+    scale: 8,
+    nullable: true,
+    select: false,
+    transformer: numericTransformer,
+  })
+  tipoCambio?: number | null;
+
+  @Column({
+    name: 'fecha_tipo_cambio',
+    type: 'date',
+    nullable: true,
+    select: false,
+  })
+  fechaTipoCambio?: string | null;
+
+  /** Moneda base a la que se cotizó el tipo de cambio guardado. */
+  @Column({
+    name: 'moneda_base_tc',
+    type: 'char',
+    length: 3,
+    nullable: true,
+    select: false,
+  })
+  monedaBaseTc?: string | null;
+
+  @Column({
+    name: 'tipo_cambio_origen',
+    type: 'varchar',
+    length: 8,
+    nullable: true,
+    select: false,
+  })
+  tipoCambioOrigen?: OrigenTipoCambio | null;
 
   @ManyToOne(() => CategoriaEntity, {
     cascade: ['soft-remove'],

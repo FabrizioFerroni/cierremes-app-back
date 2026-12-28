@@ -33,6 +33,11 @@ const POR_MENSAJE: [RegExp, string][] = [
     /^(Un movimiento generado por un recurrente|La fecha del movimiento debe coincidir con la ocurrencia|No se puede cambiar el recurrente)/,
     'CM015',
   ],
+  [/^La moneda del movimiento debe coincidir/, 'CM020'],
+  [
+    /^(El tipo de cambio solo corresponde|La moneda base del tipo de cambio)/,
+    'CM021',
+  ],
 ];
 
 // CHECK de movimientos (008 y 009): el nombre de la restricción da el mensaje.
@@ -99,6 +104,8 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM015':
     case 'CM016':
     case 'CM017':
+    case 'CM020':
+    case 'CM021':
       return new BadRequestException(message);
     default:
   }
