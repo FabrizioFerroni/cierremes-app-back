@@ -1,9 +1,9 @@
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
-import { Exclude, Expose, Transform } from 'class-transformer';
+import { Exclude, Expose, Transform, Type } from 'class-transformer';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 import { CategoriaEntity } from '@/api/categorias/entity/categoria.entyty';
 import { TransferenciaTipo } from '../../entity/movimientos.entity';
-import { CuentaEntity } from '@/api/cuentas/entity/cuenta.entity';
+import { ResponseCuentaDto } from '@/api/cuentas/dto/response/response.cuenta.dto';
 
 export class ResponseMovimientoDto {
   @Expose({ name: 'id' })
@@ -44,7 +44,8 @@ export class ResponseMovimientoDto {
   categoria: CategoriaEntity;
 
   @Expose()
-  cuenta: CuentaEntity;
+  @Type(() => ResponseCuentaDto)
+  cuenta: ResponseCuentaDto;
 
   @Exclude()
   usuario: UsuarioEntity;

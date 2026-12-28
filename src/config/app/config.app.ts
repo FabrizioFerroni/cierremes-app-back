@@ -6,7 +6,8 @@ export const configApp = (): ConfigApp => {
     apiPort: Number(process.env.API_PORT) || 8080,
     limit: Number(process.env.THROTTLE_LIMIT) || 10,
     ttl: Number(process.env.THROTTLE_TTL) || 6000,
-    max_pass_failures: Number(process.env.MAX_PASS_FAILURES),
+    max_pass_failures: Number(process.env.MAX_PASS_FAILURES) || 5,
+    login_lock_seconds: Number(process.env.LOGIN_LOCK_SECONDS) || 900,
     passPrivateKey: process.env.PASSWORD_PRIVATE_KEY,
     pathPrivateKey: process.env.PATH_PRIVATE_KEY,
     exchange: process.env.APP_EXCHANGE || 'mis-gastos-app',
@@ -38,6 +39,7 @@ export const configApp = (): ConfigApp => {
     frontHost: process.env.FRONT_HOST,
     hostMethod: process.env.HOST_METHODS,
     hostAllowedHeader: process.env.HOST_ALLOWED_HEADERS,
-    hostCredentials: Boolean(process.env.HOST_CREDENTIALS),
+    hostCredentials:
+      (process.env.HOST_CREDENTIALS ?? '').trim().toLowerCase() === 'true',
   };
 };

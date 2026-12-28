@@ -22,9 +22,6 @@ import {
 } from '@/shared/utils/functions/validate-passwords';
 import { TokenService } from '@/api/token/service/token.service';
 import { MailService } from '@/core/services/mail.service';
-import { AgregarCuentaDto } from '@/api/cuentas/dto/create.cuenta.dto';
-import { getCurrency } from '@/shared/utils/functions/get-currencies';
-import { TipoCuenta } from '@/api/cuentas/utils/cuentas.enum';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { plainToInstance } from 'class-transformer';
 import { AgregarUsuarioDto } from '../dto/register.dto';
@@ -39,11 +36,12 @@ import { ForgotPasswordDto } from '../dto/forgot-password';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { RefreshtokenDto } from '../dto/refresh-token.dto';
 import { registrarEvento } from '@/shared/registro/eventos-auth';
+import { LoginBloqueadoException } from '../errors/login-bloqueado.exception';
 
 @Injectable()
 export class AuthService {
-  private failedLoginAttempts = new Map<string, number>();
   private password_failures: number = configApp().max_pass_failures;
+  private login_lock_ms: number = configApp().login_lock_seconds * 1000;
   private readonly logger = new Logger(AuthService.name, { timestamp: true });
   private bodyMail: Record<string, string> = {};
 
@@ -64,24 +62,51 @@ export class AuthService {
     };
   }
 
-  async handleFailedLogin(email: string, id: string) {
-    const attempts = this.failedLoginAttempts.get(email) || 0;
-    this.failedLoginAttempts.set(email, attempts + 1);
+  /** Segundos que faltan para que termine el bloqueo, o 0 si no está bloqueado. */
+  private segundosDeBloqueo(user: UsuarioEntity): number {
+    if (!user.bloqueadoHasta) return 0;
+    const faltan = new Date(user.bloqueadoHasta).getTime() - Date.now();
+    return faltan > 0 ? Math.ceil(faltan / 1000) : 0;
+  }
 
-    if (attempts + 1 >= this.password_failures) {
-      await this.saveUser(id, false);
+  private bloquear(segundos: number): never {
+    registrarEvento({
+      evento: 'login_fallido',
+      motivo: 'usuario_bloqueado',
+    });
+    throw new LoginBloqueadoException(AuthMessagesError.USER_BLOCKED, segundos);
+  }
 
-      this.handleSuccessfulLogin(email);
-      registrarEvento({
-        evento: 'login_fallido',
-        motivo: 'usuario_bloqueado',
-      });
-      throw new BadRequestException(AuthMessagesError.USER_BLOCKED);
+  private async guardarIntentos(
+    user: UsuarioEntity,
+    intentosFallidos: number,
+    bloqueadoHasta: Date | null,
+  ) {
+    user.intentosFallidos = intentosFallidos;
+    user.bloqueadoHasta = bloqueadoHasta;
+    const cambios: Partial<UsuarioEntity> = {
+      intentosFallidos,
+      bloqueadoHasta,
+    };
+    await this.userRepository.actualizar(user.id, cambios as UsuarioEntity);
+  }
+
+  async handleFailedLogin(user: UsuarioEntity) {
+    const intentos = await this.userRepository.incrementarIntentos(user.id);
+
+    if (intentos >= this.password_failures) {
+      const bloqueadoHasta = new Date(Date.now() + this.login_lock_ms);
+      user.bloqueadoHasta = bloqueadoHasta;
+      const cambios: Partial<UsuarioEntity> = { bloqueadoHasta };
+      await this.userRepository.actualizar(user.id, cambios as UsuarioEntity);
+      this.bloquear(Math.ceil(this.login_lock_ms / 1000));
     }
   }
 
-  async handleSuccessfulLogin(email: string) {
-    this.failedLoginAttempts.delete(email);
+  async handleSuccessfulLogin(user: UsuarioEntity) {
+    if (user.intentosFallidos || user.bloqueadoHasta) {
+      await this.guardarIntentos(user, 0, null);
+    }
   }
 
   async login(dto: LoginDto) {
@@ -100,23 +125,28 @@ export class AuthService {
       );
     }
 
+    const segundos = this.segundosDeBloqueo(user);
+    if (segundos > 0) this.bloquear(segundos);
+
     const passwordIsValid = await validatePassword(dto.password, user.password);
 
     if (!passwordIsValid) {
-      await this.handleFailedLogin(dto.email, user.id);
       registrarEvento({
         evento: 'login_fallido',
         motivo: 'credenciales_invalidas',
       });
+      await this.handleFailedLogin(user);
       throw new BadRequestException(
         AuthMessagesError.PASSWORD_OR_EMAIL_INVALID,
       );
     }
 
-    await this.handleSuccessfulLogin(dto.email);
+    await this.handleSuccessfulLogin(user);
     registrarEvento({ evento: 'login_ok', usuario: user.id });
 
-    return this.transform.transformDtoObject(user, AuthResponseDto);
+    const respuesta = this.transform.transformDtoObject(user, AuthResponseDto);
+    respuesta.configuracionInicialPendiente = !user.configuracionInicialAt;
+    return respuesta;
   }
 
   async create(dto: AgregarUsuarioDto) {
@@ -183,13 +213,6 @@ export class AuthService {
       throw new InternalServerErrorException(
         UserMessagesError.INTERNAL_SERVER_ERROR,
       );
-    }
-
-    const accountNew = this.createNewAccount(userNew);
-
-    if (!accountNew) {
-      await this.usuarioService.remove(userNew.id);
-      throw new InternalServerErrorException(UserMessagesError.USER_ERROR);
     }
 
     registrarEvento({ evento: 'registro_ok' });
@@ -447,22 +470,5 @@ export class AuthService {
     if (existInBD) {
       throw new BadRequestException(UserMessagesError.USER_ALREADY_EXIST);
     }
-  }
-
-  createNewAccount(user: UsuarioEntity): boolean {
-    const { id } = user;
-
-    const newAccount: AgregarCuentaDto = {
-      nombre: 'Billetera',
-      descripcion: 'Cuenta principal para los gastos',
-      saldo: 0,
-      icono: null,
-      moneda: getCurrency('España'),
-      tipo: TipoCuenta.EFECTIVO,
-      nro_cuenta: null,
-      usuario_id: id,
-    };
-
-    return this.eventEmitter.emit('user.created', newAccount);
   }
 }

@@ -40,6 +40,15 @@ export class ResponseUsuarioDto {
   token: string;
 
   @Exclude()
+  configuracionInicialAt?: Date | null;
+
+  @Exclude()
+  intentosFallidos?: number;
+
+  @Exclude()
+  bloqueadoHasta?: Date | null;
+
+  @Exclude()
   expiration_token: Date;
 
   @Exclude()

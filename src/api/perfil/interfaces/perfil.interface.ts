@@ -12,6 +12,13 @@ export interface FilaPerfil {
   diaInicioMes: number;
 }
 
+/** Datos que guarda la configuración inicial en usuarios. */
+export interface DatosConfiguracionInicial {
+  monedaBase: string;
+  zonaHoraria?: string;
+  formatoFecha?: FormatoFecha;
+}
+
 /** Cambios opcionales: lo que no viene no se toca. */
 export interface CambiosPerfil {
   nombre?: string;

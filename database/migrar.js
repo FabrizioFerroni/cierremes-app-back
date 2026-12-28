@@ -226,6 +226,63 @@ FROM objetos`,
 			AND TG.tgrelid = to_regclass('public.categorias')
 			AND TG.tgenabled <> 'D'
 	) AS aplicada`,
+  '017_fr12_configuracion_inicial.sql': `SELECT
+	EXISTS (
+		SELECT
+			1
+		FROM information_schema.columns AS CO
+		WHERE CO.table_schema = 'public'
+			AND CO.table_name = 'usuarios'
+			AND CO.column_name = 'configuracion_inicial_at'
+			AND CO.data_type = 'timestamp with time zone'
+			AND CO.is_nullable = 'YES'
+	) AS aplicada`,
+  '018_fr12_bloqueo_login.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'columna usuarios.intentos_fallidos',
+		EXISTS (
+			SELECT
+				1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'usuarios'
+				AND CO.column_name = 'intentos_fallidos'
+				AND CO.data_type = 'integer'
+				AND CO.is_nullable = 'NO'
+				AND CO.column_default = '0'
+		)
+	UNION ALL
+	SELECT
+		'columna usuarios.bloqueado_hasta',
+		EXISTS (
+			SELECT
+				1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'usuarios'
+				AND CO.column_name = 'bloqueado_hasta'
+				AND CO.data_type = 'timestamp with time zone'
+				AND CO.is_nullable = 'YES'
+				AND CO.column_default IS NULL
+		)
+	UNION ALL
+	SELECT
+		'constraint ck_usuarios_intentos_fallidos',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_constraint AS CO
+			WHERE CO.conname = 'ck_usuarios_intentos_fallidos'
+				AND CO.conrelid = to_regclass('public.usuarios')
+				AND CO.contype = 'c'
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

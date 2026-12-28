@@ -2,7 +2,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { UsuarioEntity } from '@/api/usuario/entity/usuario.entity';
-import { CambiosPerfil, FilaPerfil } from '../interfaces/perfil.interface';
+import {
+  CambiosPerfil,
+  DatosConfiguracionInicial,
+  FilaPerfil,
+} from '../interfaces/perfil.interface';
 import { PerfilInterfaceRepository } from './perfil.interface.repository';
 
 export class PerfilRepository
@@ -69,6 +73,63 @@ export class PerfilRepository
       ],
     );
     return filas.length > 0;
+  }
+
+  async configuracionInicialPendiente(
+    usuarioId: string,
+  ): Promise<boolean | null> {
+    const filas: { pendiente: boolean }[] = await this.repository.query(
+      `
+       SELECT
+	        US.configuracion_inicial_at IS NULL AS pendiente
+       FROM usuarios AS US
+       WHERE US.id = $1::UUID
+	        AND US.deleted_at IS NULL
+      `,
+      [usuarioId],
+    );
+    return filas[0]?.pendiente ?? null;
+  }
+
+  async reclamarConfiguracionInicial(
+    usuarioId: string,
+    datos: DatosConfiguracionInicial,
+  ): Promise<boolean> {
+    const [filas]: [{ id: string }[], number] = await this.repository.query(
+      `
+       UPDATE usuarios AS US
+       SET
+	        configuracion_inicial_at = NOW(),
+	        moneda_base = $2::TEXT,
+	        zona_horaria = COALESCE($3::TEXT, US.zona_horaria),
+	        formato_fecha = COALESCE($4::TEXT, US.formato_fecha),
+	        updated_at = NOW()
+       WHERE US.id = $1::UUID
+	        AND US.deleted_at IS NULL
+	        AND US.configuracion_inicial_at IS NULL
+       RETURNING US.id
+      `,
+      [
+        usuarioId,
+        datos.monedaBase,
+        datos.zonaHoraria ?? null,
+        datos.formatoFecha ?? null,
+      ],
+    );
+    return filas.length > 0;
+  }
+
+  async liberarConfiguracionInicial(usuarioId: string): Promise<void> {
+    await this.repository.query(
+      `
+       UPDATE usuarios AS US
+       SET
+	        configuracion_inicial_at = NULL,
+	        updated_at = NOW()
+       WHERE US.id = $1::UUID
+      `,
+      [usuarioId],
+    );
   }
 
   async eliminarCuentaDefinitiva(usuarioId: string): Promise<boolean> {

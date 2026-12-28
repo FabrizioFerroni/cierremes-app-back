@@ -22,7 +22,6 @@ import { BusquedaCuentaDto } from '../dto/busqueda.cuenta.dto';
 import { EstadoListadoCuenta, TipoCuenta } from '../utils/cuentas.enum';
 import { PaginationService } from '@/core/services/pagination.service';
 import { DefaultPageSize } from '@/shared/utils/constants/querying';
-import { OnEvent } from '@nestjs/event-emitter';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
 
@@ -107,7 +106,6 @@ export class CuentaService {
     });
   }
 
-  @OnEvent('user.created')
   async create(dto: AgregarCuentaDto) {
     const {
       nombre,

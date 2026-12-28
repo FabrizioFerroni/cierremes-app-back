@@ -5,6 +5,7 @@ export type ConfigApp = {
   ttl: number;
   limit: number;
   max_pass_failures: number;
+  login_lock_seconds: number;
   secret_jwt: string;
   secret_jwt_refresh: string;
   secret_jwt_register: string;

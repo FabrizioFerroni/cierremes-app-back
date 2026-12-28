@@ -112,6 +112,7 @@ export class TokenService {
 
     return {
       user: userRes,
+      configuracionInicialPendiente: userRes.configuracionInicialPendiente,
       access_token: this.jwtService.sign(payload),
       refresh_token: this.jwtService.sign(payload, {
         secret: configApp().secret_jwt_refresh,

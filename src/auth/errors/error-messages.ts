@@ -3,7 +3,7 @@ export enum AuthMessagesError {
   USER_IS_NOT_ACTIVE = 'User disabled',
   USER_NOT_FOUND = 'User not found',
   PASSWORD_OR_EMAIL_INVALID = 'Invalid email or password. Please try again',
-  USER_BLOCKED = 'User blocked. You have exceeded the maximum number of failed attempts. Please contact the application administrator',
+  USER_BLOCKED = 'Acceso bloqueado de forma temporal por demasiados intentos fallidos. Intentá de nuevo más tarde',
   USER_EMAIL_VALID = 'You must enter a valid email format',
   INTERNAL_SERVER_ERROR = 'Internal server error. Contact with the administrator',
   USER_TOKEN_USED = 'The token sent is not valid or has already been used previously.',

@@ -13,16 +13,17 @@ BEGIN;
 --   el repositorio no guarda ni la clave ni su hash.
 -- ---------------------------------------------------------------------------
 INSERT INTO usuarios
-  (id, nombre, apellido, email, password_hash, rol, active, pais, localizacion)
+  (id, nombre, apellido, email, password_hash, rol, active, pais, localizacion,
+   configuracion_inicial_at)
 VALUES
   ('11111111-1111-1111-1111-111111111111', 'Fabrizio', 'Ferroni',
    'fabrizio@cierremes.local',
    current_setting('cierremes.seed_password_hash'),
-   'Administrador', true, 'AR', 'es-AR'),
+   'Administrador', true, 'AR', 'es-AR', now()),
   ('22222222-2222-2222-2222-222222222222', 'Demo', 'Usuario',
    'demo@cierremes.local',
    current_setting('cierremes.seed_password_hash'),
-   'Usuario', true, 'AR', 'es-AR')
+   'Usuario', true, 'AR', 'es-AR', now())
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
