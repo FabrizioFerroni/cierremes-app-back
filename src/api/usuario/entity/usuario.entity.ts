@@ -47,6 +47,13 @@ export class UsuarioEntity {
   @Column({ name: 'localizacion', nullable: true })
   geoLocalizacion: string;
 
+  @Column({
+    name: 'configuracion_inicial_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  configuracionInicialAt?: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 

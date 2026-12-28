@@ -24,6 +24,12 @@ export class AuthResponseDto {
   online: boolean;
 
   @Expose()
+  configuracionInicialPendiente: boolean;
+
+  @Exclude()
+  configuracionInicialAt: Date | null;
+
+  @Expose()
   avatar: string;
 
   @Expose()

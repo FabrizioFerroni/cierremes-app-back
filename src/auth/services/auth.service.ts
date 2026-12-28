@@ -139,7 +139,9 @@ export class AuthService {
     await this.handleSuccessfulLogin(dto.email);
     registrarEvento({ evento: 'login_ok', usuario: user.id });
 
-    return this.transform.transformDtoObject(user, AuthResponseDto);
+    const respuesta = this.transform.transformDtoObject(user, AuthResponseDto);
+    respuesta.configuracionInicialPendiente = !user.configuracionInicialAt;
+    return respuesta;
   }
 
   async create(dto: AgregarUsuarioDto) {

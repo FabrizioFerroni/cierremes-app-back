@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, HttpStatus, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpStatus,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -11,6 +19,7 @@ import { Authorize } from '@/auth/decorators/authorized.decorator';
 import { ErrorResponseDto } from '@/shared/utils/dtos/swagger/errorresponse.dto';
 import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { PerfilService } from '../service/perfil.service';
+import { ConfiguracionInicialDto } from '../dto/configuracion-inicial.dto';
 import { EditarPerfilDto } from '../dto/editar-perfil.dto';
 import { EliminarCuentaDto } from '../dto/eliminar-cuenta.dto';
 
@@ -28,6 +37,29 @@ export class PerfilController {
   @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
   obtener(@User() { id: usuario_id }: UsuarioEntity) {
     return this.perfil.obtener(usuario_id);
+  }
+
+  @Get('configuracion-inicial')
+  @ApiOperation({ summary: 'Indica si falta la configuración inicial' })
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.UNAUTHORIZED, type: ErrorResponseDto })
+  configuracionInicial(@User() { id: usuario_id }: UsuarioEntity) {
+    return this.perfil.configuracionInicial(usuario_id);
+  }
+
+  @Post('configuracion-inicial')
+  @ApiOperation({
+    summary: 'Guarda la primera cuenta, la moneda base y las preferencias',
+  })
+  @ApiResponse({ status: HttpStatus.CREATED, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.UNAUTHORIZED, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
+  guardarConfiguracionInicial(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Body() dto: ConfiguracionInicialDto,
+  ) {
+    return this.perfil.guardarConfiguracionInicial(usuario_id, dto);
   }
 
   @Put()
