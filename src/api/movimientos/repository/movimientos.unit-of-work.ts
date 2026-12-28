@@ -1,4 +1,7 @@
-import { TransferenciaTipo } from '../entity/movimientos.entity';
+import {
+  OrigenTipoCambio,
+  TransferenciaTipo,
+} from '../entity/movimientos.entity';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
 
 export interface DatosMovimiento {
@@ -14,6 +17,18 @@ export interface DatosMovimiento {
   nota?: string | null;
   transferenciaTipo?: TransferenciaTipo | null;
   transferenciaId?: string | null;
+  /** Moneda original; sin ella la base usa la de la cuenta. */
+  moneda?: string | null;
+  tipoCambio?: number | null;
+  fechaTipoCambio?: string | null;
+  monedaBaseTc?: string | null;
+  tipoCambioOrigen?: OrigenTipoCambio | null;
+}
+
+/** Tipo de cambio de la tabla diaria elegido para una fecha. */
+export interface TipoCambioDeTabla {
+  valor: number;
+  fecha: string;
 }
 
 export interface MovimientoRegistrado extends DatosMovimiento {
@@ -45,6 +60,15 @@ export abstract class TransaccionMovimientos {
     id: string,
     usuarioId: string,
   ): Promise<string | null>;
+  /** Moneda base vigente del usuario. */
+  abstract monedaBaseDe(usuarioId: string): Promise<string>;
+  /** Último tipo de cambio de la tabla del par con fecha <= la indicada. */
+  abstract tipoCambioDeTabla(
+    usuarioId: string,
+    monedaOrigen: string,
+    monedaDestino: string,
+    fecha: string,
+  ): Promise<TipoCambioDeTabla | null>;
   /** Categoría de sistema (010) del usuario por clave y tipo; la crea si falta. */
   abstract categoriaSistema(
     usuarioId: string,

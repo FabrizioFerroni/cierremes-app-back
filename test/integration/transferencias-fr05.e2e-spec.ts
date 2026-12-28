@@ -5,7 +5,7 @@ import { crearApp, crearCuenta, crearPersona, saldoDe } from '../support/app';
 // FR-05 (issue #38), nivel integración: API + base temporal.
 // Pruebas escritas antes del código. Supuestos de contrato a confirmar:
 //  - POST /transferencias { cuenta_origen_id, cuenta_destino_id, importe,
-//    fecha, estado, nota? } responde 201 con data.id (id de la transferencia).
+//    fecha, estado, nota? } responde 201 con el mensaje en data.
 //  - DELETE /transferencias/:id borra las dos patas de la interna.
 //  - movimientos.alias_cbu (text, nullable) y POST /movimientos lo acepta.
 // La interna se prueba en la misma moneda (v1). FR-10 queda fuera.
@@ -130,9 +130,13 @@ describe('FR-05 Transferencias internas y externas (integración)', () => {
   it('AC-05.3: borrar la transferencia interna restaura ambos saldos', async () => {
     const p = await crearPersona(app, db, 1000);
     const b = await crearCuenta(db, p.id, 200);
-    const { body } = await transferir(p, p.cuentaId, b.id, 300).expect(201);
+    await transferir(p, p.cuentaId, b.id, 300).expect(201);
+    const [{ id }] = await db.query(
+      'SELECT transferencia_id AS id FROM movimientos WHERE usuario_id = $1 AND transferencia_id IS NOT NULL LIMIT 1',
+      [p.id],
+    );
 
-    await p.delete(`${RUTA}/${body.data.id}`).expect(200);
+    await p.delete(`${RUTA}/${id}`).expect(200);
 
     expect(await saldoDe(db, p.cuentaId)).toBe(1000);
     expect(await saldoDe(db, b.id)).toBe(200);

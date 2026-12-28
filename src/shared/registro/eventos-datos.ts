@@ -11,6 +11,8 @@ export type EventoDato =
   | 'recurrentes_generados'
   | `presupuesto_${'creado' | 'actualizado' | 'borrado' | 'listado'}`
   | 'presupuestos_copiados'
+  | `tipo_cambio_${'guardado' | 'actualizado' | 'borrado' | 'listado'}`
+  | 'consolidado_consultado'
   | 'transferencia_creada'
   | 'transferencia_borrada'
   | 'categoria_archivada'

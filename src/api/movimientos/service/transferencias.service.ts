@@ -10,6 +10,11 @@ import { UnidadDeTrabajoMovimientos } from '../repository/movimientos.unit-of-wo
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
 import { Tipos } from '@/shared/utils/enums/tipos.enum';
+import {
+  MovimientoErrorMensaje,
+  TransferenciaMensaje,
+} from '../messages/movimientos.messages';
+import { resolverTipoCambio } from './tipo-cambio-movimiento';
 
 export const CLAVE_TRANSFERENCIA_INTERNA = 'transferencia_interna';
 
@@ -53,24 +58,38 @@ export class TransferenciasService {
       if (!monedaDestino) {
         throw new NotFoundException('Cuenta de destino no encontrada');
       }
-      if (monedaOrigen !== monedaDestino) {
+      // Entre monedas distintas el importe que entra lo informa el usuario.
+      if (monedaOrigen !== monedaDestino && dto.importe_destino === undefined) {
         throw new BadRequestException(
-          'Las cuentas deben tener la misma moneda',
+          MovimientoErrorMensaje.TRANSFERENCIA_SIN_IMPORTE_DESTINO,
         );
       }
+      const importeDestino = dto.importe_destino ?? dto.importe;
+      const tcOrigen = await resolverTipoCambio(tx, usuarioId, {
+        moneda: monedaOrigen,
+        fecha: dto.fecha,
+        tipoCambio: dto.tipo_cambio_origen,
+      });
+      const tcDestino = await resolverTipoCambio(tx, usuarioId, {
+        moneda: monedaDestino,
+        fecha: dto.fecha,
+        tipoCambio: dto.tipo_cambio_destino,
+      });
 
       const comun = {
         estado: dto.estado,
         fecha: dto.fecha,
         concepto: CONCEPTO,
-        movimiento: dto.importe,
         nota: dto.nota ?? null,
         transferenciaTipo: 'interna' as const,
         transferenciaId,
       };
       await tx.crear(usuarioId, {
         ...comun,
+        ...tcOrigen,
         tipo: Tipos.EGRESO,
+        movimiento: dto.importe,
+        moneda: monedaOrigen,
         cuentaId: dto.cuenta_origen_id,
         categoriaId: await tx.categoriaSistema(
           usuarioId,
@@ -80,7 +99,10 @@ export class TransferenciasService {
       });
       await tx.crear(usuarioId, {
         ...comun,
+        ...tcDestino,
         tipo: Tipos.INGRESO,
+        movimiento: importeDestino,
+        moneda: monedaDestino,
         cuentaId: dto.cuenta_destino_id,
         categoriaId: await tx.categoriaSistema(
           usuarioId,
@@ -92,7 +114,7 @@ export class TransferenciasService {
 
     await this.invalidarCache(usuarioId);
     registrarDato('transferencia_creada', usuarioId, transferenciaId);
-    return { id: transferenciaId };
+    return TransferenciaMensaje.CREADA;
   }
 
   /** Borra las dos patas a la vez; los saldos vuelven a su valor anterior. */

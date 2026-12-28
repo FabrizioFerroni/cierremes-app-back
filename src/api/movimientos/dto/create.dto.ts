@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDate,
   IsEnum,
   IsIn,
@@ -95,4 +96,25 @@ export class AgregarMovimientoDto {
   @IsOptional()
   @ApiProperty({ required: false, nullable: true, enum: TRANSFERENCIAS })
   transferencia_tipo?: TransferenciaTipo | null;
+
+  /** Moneda original; debe ser la de la cuenta. Sin ella se toma la de la cuenta. */
+  @Matches(/^[A-Z]{3}$/, {
+    message: 'moneda debe ser un código de 3 letras mayúsculas',
+  })
+  @IsOptional()
+  @ApiProperty({ required: false, example: 'USD' })
+  moneda?: string;
+
+  /** Tipo de cambio manual a la moneda base del usuario. */
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsPositive()
+  @IsOptional()
+  @ApiProperty({ required: false, example: 1.1 })
+  tipo_cambio?: number;
+
+  /** Copia el último tipo de cambio de la tabla diaria (no admite tipo_cambio a la vez). */
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ required: false })
+  usar_tipo_cambio_tabla?: boolean;
 }

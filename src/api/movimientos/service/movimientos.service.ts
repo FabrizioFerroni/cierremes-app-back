@@ -36,6 +36,7 @@ import {
 } from '../repository/movimientos.unit-of-work';
 import { CacheLecturaService } from '@/shared/cache/cache-lectura.service';
 import { registrarDato } from '@/shared/registro/eventos-datos';
+import { resolverTipoCambio, SIN_TIPO_CAMBIO } from './tipo-cambio-movimiento';
 
 /** Mes actual (AAAA-MM) en la zona horaria de Córdoba. */
 function mesActualCordoba(): string {
@@ -216,9 +217,17 @@ export class MovimientosService {
   }
 
   async create(dto: AgregarMovimientoDto, usuario_id: string) {
-    const { categoria_id, cuenta_id, transferencia_tipo, alias_cbu, ...resto } =
-      dto;
-    const datos = {
+    const {
+      categoria_id,
+      cuenta_id,
+      transferencia_tipo,
+      alias_cbu,
+      moneda,
+      tipo_cambio,
+      usar_tipo_cambio_tabla,
+      ...resto
+    } = dto;
+    const datos: DatosMovimiento = {
       ...resto,
       transferenciaTipo: transferencia_tipo,
       aliasCbu: alias_cbu,
@@ -229,7 +238,15 @@ export class MovimientosService {
     let nuevo: string;
     await this.unidadDeTrabajo.ejecutar(async (tx) => {
       await this.validar(tx, datos, usuario_id);
-      nuevo = await tx.crear(usuario_id, datos);
+      // La base rechaza (CM020) una moneda distinta de la de la cuenta.
+      datos.moneda = moneda ?? (await tx.monedaDeCuenta(cuenta_id, usuario_id));
+      const bloque = await resolverTipoCambio(tx, usuario_id, {
+        moneda: datos.moneda,
+        fecha: datos.fecha,
+        tipoCambio: tipo_cambio,
+        usarTabla: usar_tipo_cambio_tabla,
+      });
+      nuevo = await tx.crear(usuario_id, { ...datos, ...bloque });
     });
 
     await this.invalidarCache(usuario_id);
@@ -266,6 +283,10 @@ export class MovimientosService {
       };
 
       await this.validar(tx, despues, usuario_id, antes);
+      Object.assign(
+        despues,
+        await this.monedaYTipoCambio(tx, usuario_id, antes, despues, dto),
+      );
       await tx.actualizar(id, despues);
     });
 
@@ -312,6 +333,38 @@ export class MovimientosService {
     await this.invalidarCache(usuario_id);
     registrarDato('movimiento_restaurado', usuario_id, id);
     return MovimientoMensaje.MOVEMENT_RESTORED;
+  }
+
+  /**
+   * La moneda sigue a la cuenta. El tipo de cambio guardado se conserva salvo
+   * que se pida otro o cambie la moneda (entonces ya no corresponde).
+   */
+  private async monedaYTipoCambio(
+    tx: TransaccionMovimientos,
+    usuarioId: string,
+    antes: DatosMovimiento,
+    despues: DatosMovimiento,
+    dto: EditarMovimientoDto,
+  ): Promise<DatosMovimiento> {
+    const moneda =
+      (await tx.monedaDeCuenta(despues.cuentaId, usuarioId)) ?? antes.moneda;
+    const bloque = await resolverTipoCambio(tx, usuarioId, {
+      moneda,
+      fecha: despues.fecha,
+      tipoCambio: dto.tipo_cambio,
+      usarTabla: dto.usar_tipo_cambio_tabla,
+    });
+    if (bloque) return { ...despues, moneda, ...bloque };
+    if (moneda !== antes.moneda)
+      return { ...despues, moneda, ...SIN_TIPO_CAMBIO };
+    return {
+      ...despues,
+      moneda,
+      tipoCambio: antes.tipoCambio,
+      fechaTipoCambio: antes.fechaTipoCambio,
+      monedaBaseTc: antes.monedaBaseTc,
+      tipoCambioOrigen: antes.tipoCambioOrigen,
+    };
   }
 
   /** El saldo de las cuentas depende de los movimientos. */

@@ -42,4 +42,25 @@ export class AgregarTransferenciaDto {
   @IsOptional()
   @ApiProperty({ required: false, nullable: true })
   nota?: string | null;
+
+  /** Importe que entra en la cuenta destino; obligatorio si las monedas difieren. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  @IsOptional()
+  @ApiProperty({ required: false, example: 108 })
+  importe_destino?: number;
+
+  /** Tipo de cambio de la pata de origen a la moneda base. */
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsPositive()
+  @IsOptional()
+  @ApiProperty({ required: false, example: 1100 })
+  tipo_cambio_origen?: number;
+
+  /** Tipo de cambio de la pata de destino a la moneda base. */
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @IsPositive()
+  @IsOptional()
+  @ApiProperty({ required: false, example: 1000 })
+  tipo_cambio_destino?: number;
 }
