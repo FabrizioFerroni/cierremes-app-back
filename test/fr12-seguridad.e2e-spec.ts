@@ -88,6 +88,25 @@ describe('FR-12 Seguridad y privacidad (e2e)', () => {
       expect(usuario.active).toBe(true);
     });
 
+    it('el 423 expone Retry-After a otros orígenes (CORS) y el preflight responde 204', async () => {
+      const p = await personaConClave(CLAVE_ORIGINAL);
+      for (let i = 0; i < 4; i++) await login(p.email, CLAVE_MALA);
+
+      const res = await login(p.email, CLAVE_MALA)
+        .set('Origin', 'http://localhost:4200')
+        .expect(423);
+      const preflight = await request(app.getHttpServer())
+        .options('/auth/iniciarsesion')
+        .set('Origin', 'http://localhost:4200')
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'x-client-data,content-type');
+
+      expect(res.headers['access-control-expose-headers']).toContain(
+        'Retry-After',
+      );
+      expect(preflight.status).toBe(204);
+    });
+
     it('el bloqueo es por usuario: otro usuario puede entrar con su clave', async () => {
       const bloqueado = await personaConClave(CLAVE_ORIGINAL);
       const otro = await personaConClave(CLAVE_ORIGINAL);

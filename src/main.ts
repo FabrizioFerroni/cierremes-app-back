@@ -5,26 +5,18 @@ import { CustomExceptionFilter } from './shared/filters/exceptions.filter';
 import { configStrings } from './config/app/config.strings';
 import { setupSwagger } from './config/swagger/config.swagger.app';
 import { configApp } from './config/app/config.app';
+import { opcionesCors } from './config/cors/config.cors';
 
 async function bootstrap() {
   // abortOnError false: si falla el arranque (p. ej. migraciones pendientes)
   // se imprime el mensaje y se sale con código 1, sin volcado de memoria.
   const app = await NestFactory.create(AppModule, { abortOnError: false });
 
-  const hostCors = configApp().frontHost;
-  const hostMethods = configApp().hostMethod;
-  const hostallowedHeaders = configApp().hostAllowedHeader;
-  const hostCredentials = configApp().hostCredentials;
   const entorno = configApp().env;
   const apiPort = configApp().apiPort;
   const tz = configApp().tz;
 
-  app.enableCors({
-    origin: hostCors,
-    credentials: hostCredentials,
-    methods: hostMethods,
-    allowedHeaders: hostallowedHeaders,
-  });
+  app.enableCors(opcionesCors());
 
   app.useGlobalFilters(new CustomExceptionFilter());
 
