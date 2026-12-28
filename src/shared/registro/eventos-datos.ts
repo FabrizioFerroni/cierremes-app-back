@@ -13,6 +13,8 @@ export type EventoDato =
   | 'presupuestos_copiados'
   | `tipo_cambio_${'guardado' | 'actualizado' | 'borrado' | 'listado'}`
   | 'consolidado_consultado'
+  | 'perfil_actualizado'
+  | 'perfil_borrado'
   | 'transferencia_creada'
   | 'transferencia_borrada'
   | 'categoria_archivada'
