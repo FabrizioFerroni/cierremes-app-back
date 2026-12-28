@@ -80,11 +80,14 @@ describe('Logs de todos los módulos', () => {
       expect(nombres).toEqual([
         'AuthController',
         'CategoriaController',
+        'ConsolidadoController',
         'CuentaController',
+        'MonedaBaseController',
         'MovimientosController',
         'PresupuestosController',
         'RecurrentesController',
         'StatusController',
+        'TiposCambioController',
         'TokenController',
         'TransferenciasController',
         'UsuarioController',
@@ -106,6 +109,13 @@ describe('Logs de todos los módulos', () => {
       ['categorias', '/categorias/:id', `/categorias/${AUSENTE}`],
       ['usuarios', '/usuarios', '/usuarios'],
       ['usuarios', '/usuarios/:id', `/usuarios/${AUSENTE}`],
+      ['tipos-cambio', '/tipos-cambio', '/tipos-cambio'],
+      ['consolidado', '/consolidado', '/consolidado'],
+      [
+        'multimoneda',
+        '/multimoneda/moneda-base-propuesta',
+        '/multimoneda/moneda-base-propuesta',
+      ],
     ])(
       '%s: GET %s deja su línea con el usuario',
       async (_m, plantilla, url) => {
