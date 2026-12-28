@@ -21,12 +21,18 @@ describe('FR-10 Multimoneda: CreateTipoCambioDto', () => {
   });
 
   it('rechaza una moneda que no es código ISO de 3 letras mayúsculas', async () => {
-    expect(await errores({ ...valido, moneda_origen: 'usd' })).not.toHaveLength(0);
-    expect(await errores({ ...valido, moneda_destino: 'AR' })).not.toHaveLength(0);
+    expect(await errores({ ...valido, moneda_origen: 'usd' })).not.toHaveLength(
+      0,
+    );
+    expect(await errores({ ...valido, moneda_destino: 'AR' })).not.toHaveLength(
+      0,
+    );
   });
 
   it('rechaza monedas iguales (origen y destino)', async () => {
-    expect(await errores({ ...valido, moneda_destino: 'USD' })).not.toHaveLength(0);
+    expect(
+      await errores({ ...valido, moneda_destino: 'USD' }),
+    ).not.toHaveLength(0);
   });
 
   it('rechaza un valor cero o negativo', async () => {
@@ -35,10 +41,14 @@ describe('FR-10 Multimoneda: CreateTipoCambioDto', () => {
   });
 
   it('rechaza una fecha que no es YYYY-MM-DD', async () => {
-    expect(await errores({ ...valido, fecha: '10/06/2026' })).not.toHaveLength(0);
+    expect(await errores({ ...valido, fecha: '10/06/2026' })).not.toHaveLength(
+      0,
+    );
   });
 
   it('rechaza un valor con más de 8 decimales', async () => {
-    expect(await errores({ ...valido, valor: 1.123456789 })).not.toHaveLength(0);
+    expect(await errores({ ...valido, valor: 1.123456789 })).not.toHaveLength(
+      0,
+    );
   });
 });

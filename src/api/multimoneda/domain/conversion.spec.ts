@@ -110,9 +110,9 @@ describe('FR-10 Multimoneda: resolverConversion', () => {
 
 describe('FR-10 Multimoneda: diferenciaCambio (AC-10.3)', () => {
   it('EUR 100 a 1100 ARS contra USD 108 a 1000 ARS: diferencia 2000 ARS', () => {
-    expect(diferenciaCambio({ importeBase: 110000 }, { importeBase: 108000 })).toBe(
-      2000,
-    );
+    expect(
+      diferenciaCambio({ importeBase: 110000 }, { importeBase: 108000 }),
+    ).toBe(2000);
   });
 
   it('diferencia negativa cuando el destino vale más que el origen', () => {
@@ -122,8 +122,12 @@ describe('FR-10 Multimoneda: diferenciaCambio (AC-10.3)', () => {
   });
 
   it('queda null si falta alguno de los dos valores base (pendiente)', () => {
-    expect(diferenciaCambio({ importeBase: 100 }, { importeBase: null })).toBeNull();
-    expect(diferenciaCambio({ importeBase: null }, { importeBase: 100 })).toBeNull();
+    expect(
+      diferenciaCambio({ importeBase: 100 }, { importeBase: null }),
+    ).toBeNull();
+    expect(
+      diferenciaCambio({ importeBase: null }, { importeBase: 100 }),
+    ).toBeNull();
   });
 });
 

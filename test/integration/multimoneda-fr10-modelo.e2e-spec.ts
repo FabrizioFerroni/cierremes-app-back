@@ -56,7 +56,9 @@ describe('FR-10 Multimoneda: modelo en base (integración)', () => {
   };
 
   const usuarioMonedaBase = async (usuarioId: string) => {
-    const [fila] = await q('SELECT moneda_base FROM usuarios WHERE id = $1', [usuarioId]);
+    const [fila] = await q('SELECT moneda_base FROM usuarios WHERE id = $1', [
+      usuarioId,
+    ]);
     return fila.moneda_base as string;
   };
 
@@ -247,7 +249,9 @@ describe('FR-10 Multimoneda: modelo en base (integración)', () => {
       const p = await nuevaPersona();
       const usd = await cuentaEn(p.id, 'USD');
       const id = await gasto(p, { cuentaId: usd, importe: 100, moneda: null });
-      const [fila] = await q('SELECT moneda FROM movimientos WHERE id = $1', [id]);
+      const [fila] = await q('SELECT moneda FROM movimientos WHERE id = $1', [
+        id,
+      ]);
       expect(fila.moneda).toBe('USD');
     });
 
@@ -354,7 +358,10 @@ describe('FR-10 Multimoneda: modelo en base (integración)', () => {
       await q(`UPDATE movimientos SET tipo_cambio = 1.5 WHERE id = $1`, [uno]);
       expect(Number((await vistaMovimiento(uno)).importe_base)).toBe(150);
       expect(Number((await vistaMovimiento(otro)).importe_base)).toBe(48);
-      const [original] = await q('SELECT importe FROM movimientos WHERE id = $1', [uno]);
+      const [original] = await q(
+        'SELECT importe FROM movimientos WHERE id = $1',
+        [uno],
+      );
       expect(Number(original.importe)).toBe(100);
     });
   });
