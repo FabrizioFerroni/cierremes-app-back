@@ -37,11 +37,9 @@ import { ChangePasswordDto } from '../dto/change-password.dto';
 import { RefreshtokenDto } from '../dto/refresh-token.dto';
 import { registrarEvento } from '@/shared/registro/eventos-auth';
 import { LoginBloqueadoException } from '../errors/login-bloqueado.exception';
-import { EstadoIntentos } from '../interfaces/estado-intentos.interface';
 
 @Injectable()
 export class AuthService {
-  private failedLoginAttempts = new Map<string, EstadoIntentos>();
   private password_failures: number = configApp().max_pass_failures;
   private login_lock_ms: number = configApp().login_lock_seconds * 1000;
   private readonly logger = new Logger(AuthService.name, { timestamp: true });
@@ -65,15 +63,10 @@ export class AuthService {
   }
 
   /** Segundos que faltan para que termine el bloqueo, o 0 si no está bloqueado. */
-  private segundosDeBloqueo(email: string): number {
-    const estado = this.failedLoginAttempts.get(email);
-    if (!estado?.bloqueadoHasta) return 0;
-    const faltan = estado.bloqueadoHasta - Date.now();
-    if (faltan <= 0) {
-      this.failedLoginAttempts.delete(email);
-      return 0;
-    }
-    return Math.ceil(faltan / 1000);
+  private segundosDeBloqueo(user: UsuarioEntity): number {
+    if (!user.bloqueadoHasta) return 0;
+    const faltan = new Date(user.bloqueadoHasta).getTime() - Date.now();
+    return faltan > 0 ? Math.ceil(faltan / 1000) : 0;
   }
 
   private bloquear(segundos: number): never {
@@ -84,21 +77,40 @@ export class AuthService {
     throw new LoginBloqueadoException(AuthMessagesError.USER_BLOCKED, segundos);
   }
 
-  async handleFailedLogin(email: string) {
-    const intentos = (this.failedLoginAttempts.get(email)?.intentos ?? 0) + 1;
-
-    if (intentos >= this.password_failures) {
-      this.failedLoginAttempts.set(email, {
-        intentos,
-        bloqueadoHasta: Date.now() + this.login_lock_ms,
-      });
-      this.bloquear(Math.ceil(this.login_lock_ms / 1000));
-    }
-    this.failedLoginAttempts.set(email, { intentos, bloqueadoHasta: null });
+  private async guardarIntentos(
+    user: UsuarioEntity,
+    intentosFallidos: number,
+    bloqueadoHasta: Date | null,
+  ) {
+    user.intentosFallidos = intentosFallidos;
+    user.bloqueadoHasta = bloqueadoHasta;
+    const cambios: Partial<UsuarioEntity> = {
+      intentosFallidos,
+      bloqueadoHasta,
+    };
+    await this.userRepository.actualizar(user.id, cambios as UsuarioEntity);
   }
 
-  async handleSuccessfulLogin(email: string) {
-    this.failedLoginAttempts.delete(email);
+  async handleFailedLogin(user: UsuarioEntity) {
+    // Un bloqueo vencido empieza la cuenta de nuevo.
+    const previos = user.bloqueadoHasta ? 0 : (user.intentosFallidos ?? 0);
+    const intentos = previos + 1;
+
+    if (intentos >= this.password_failures) {
+      await this.guardarIntentos(
+        user,
+        intentos,
+        new Date(Date.now() + this.login_lock_ms),
+      );
+      this.bloquear(Math.ceil(this.login_lock_ms / 1000));
+    }
+    await this.guardarIntentos(user, intentos, null);
+  }
+
+  async handleSuccessfulLogin(user: UsuarioEntity) {
+    if (user.intentosFallidos || user.bloqueadoHasta) {
+      await this.guardarIntentos(user, 0, null);
+    }
   }
 
   async login(dto: LoginDto) {
@@ -117,7 +129,7 @@ export class AuthService {
       );
     }
 
-    const segundos = this.segundosDeBloqueo(dto.email);
+    const segundos = this.segundosDeBloqueo(user);
     if (segundos > 0) this.bloquear(segundos);
 
     const passwordIsValid = await validatePassword(dto.password, user.password);
@@ -127,13 +139,13 @@ export class AuthService {
         evento: 'login_fallido',
         motivo: 'credenciales_invalidas',
       });
-      await this.handleFailedLogin(dto.email);
+      await this.handleFailedLogin(user);
       throw new BadRequestException(
         AuthMessagesError.PASSWORD_OR_EMAIL_INVALID,
       );
     }
 
-    await this.handleSuccessfulLogin(dto.email);
+    await this.handleSuccessfulLogin(user);
     registrarEvento({ evento: 'login_ok', usuario: user.id });
 
     const respuesta = this.transform.transformDtoObject(user, AuthResponseDto);

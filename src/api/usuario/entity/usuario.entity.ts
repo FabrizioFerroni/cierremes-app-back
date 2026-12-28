@@ -54,6 +54,12 @@ export class UsuarioEntity {
   })
   configuracionInicialAt?: Date | null;
 
+  @Column({ name: 'intentos_fallidos', type: 'int', default: 0 })
+  intentosFallidos?: number;
+
+  @Column({ name: 'bloqueado_hasta', type: 'timestamptz', nullable: true })
+  bloqueadoHasta?: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz', select: false })
   createdAt!: Date;
 

@@ -29,6 +29,12 @@ export class AuthResponseDto {
   @Exclude()
   configuracionInicialAt: Date | null;
 
+  @Exclude()
+  intentosFallidos: number;
+
+  @Exclude()
+  bloqueadoHasta: Date | null;
+
   @Expose()
   avatar: string;
 
