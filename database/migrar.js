@@ -159,6 +159,73 @@ FROM (
 	WHERE VI.table_schema = 'public'
 		AND VI.table_name IN ('vw_movimientos_consolidado', 'vw_transferencias_cambio')
 ) AS XX`,
+  '015_fr11_perfil_preferencias.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'columna usuarios.' || CO.column_name,
+		TRUE
+	FROM information_schema.columns AS CO
+	WHERE CO.table_schema = 'public'
+		AND CO.table_name = 'usuarios'
+		AND CO.column_name IN ('zona_horaria', 'formato_fecha', 'dia_inicio_mes')
+	UNION ALL
+	SELECT
+		'columna presupuestos.' || CO.column_name,
+		TRUE
+	FROM information_schema.columns AS CO
+	WHERE CO.table_schema = 'public'
+		AND CO.table_name = 'presupuestos'
+		AND CO.column_name IN ('periodo_inicio', 'periodo_fin')
+	UNION ALL
+	SELECT
+		'función ' || PO.proname,
+		TRUE
+	FROM pg_proc AS PO
+	WHERE PO.pronamespace = 'public'::REGNAMESPACE
+		AND PO.proname IN ('inicio_periodo_mes', 'fin_periodo_mes')
+	UNION ALL
+	SELECT
+		'vista ' || VI.table_name,
+		TRUE
+	FROM information_schema.views AS VI
+	WHERE VI.table_schema = 'public'
+		AND VI.table_name = 'vw_movimientos_periodo'
+	UNION ALL
+	SELECT
+		'trigger ' || TG.tgname,
+		TRUE
+	FROM pg_trigger AS TG
+	WHERE TG.tgname IN ('trg_usuarios_zona_horaria', 'trg_presupuestos_periodo')
+		AND TG.tgrelid IN (to_regclass('public.usuarios'), to_regclass('public.presupuestos'))
+		AND TG.tgenabled <> 'D'
+	UNION ALL
+	SELECT
+		'constraint ' || CO.conname,
+		TRUE
+	FROM pg_constraint AS CO
+	WHERE CO.conname IN (
+		'ck_usuarios_dia_inicio_mes',
+		'ck_usuarios_formato_fecha',
+		'ck_presupuestos_periodo_fin',
+		'ck_presupuestos_mes_coherente'
+	)
+		AND CO.conrelid IN (to_regclass('public.usuarios'), to_regclass('public.presupuestos'))
+)
+SELECT
+	COUNT(*) = 14 AS aplicada
+FROM objetos`,
+  '016_fr11_borrado_cuenta_categorias_sistema.sql': `SELECT
+	EXISTS (
+		SELECT
+			1
+		FROM pg_proc AS PO
+		INNER JOIN pg_trigger AS TG ON TG.tgfoid = PO.oid
+		WHERE PO.pronamespace = 'public'::REGNAMESPACE
+			AND PO.proname = 'trg_categorias_sistema_protegida'
+			AND PO.prosrc LIKE '%cierremes.eliminando_cuenta%'
+			AND TG.tgname = 'trg_categorias_sistema_protegida'
+			AND TG.tgrelid = to_regclass('public.categorias')
+			AND TG.tgenabled <> 'D'
+	) AS aplicada`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

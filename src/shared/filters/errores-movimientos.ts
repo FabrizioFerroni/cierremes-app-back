@@ -38,6 +38,7 @@ const POR_MENSAJE: [RegExp, string][] = [
     /^(El tipo de cambio solo corresponde|La moneda base del tipo de cambio)/,
     'CM021',
   ],
+  [/^La zona horaria debe ser un nombre IANA/, 'CM022'],
 ];
 
 // CHECK de movimientos (008 y 009): el nombre de la restricción da el mensaje.
@@ -106,6 +107,7 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM017':
     case 'CM020':
     case 'CM021':
+    case 'CM022':
       return new BadRequestException(message);
     default:
   }

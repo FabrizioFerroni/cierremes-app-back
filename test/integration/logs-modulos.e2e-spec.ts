@@ -84,6 +84,7 @@ describe('Logs de todos los módulos', () => {
         'CuentaController',
         'MonedaBaseController',
         'MovimientosController',
+        'PerfilController',
         'PresupuestosController',
         'RecurrentesController',
         'StatusController',
@@ -111,6 +112,7 @@ describe('Logs de todos los módulos', () => {
       ['usuarios', '/usuarios/:id', `/usuarios/${AUSENTE}`],
       ['tipos-cambio', '/tipos-cambio', '/tipos-cambio'],
       ['consolidado', '/consolidado', '/consolidado'],
+      ['perfil', '/perfil', '/perfil'],
       [
         'multimoneda',
         '/multimoneda/moneda-base-propuesta',
