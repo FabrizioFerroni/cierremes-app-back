@@ -15,7 +15,7 @@ Rama validada: `feature/fr-10-implementacion` en `bd97e54` (implementación de L
 | Método | Ruta | Respuesta OK |
 |---|---|---|
 | POST | `/tipos-cambio` | 201, `data` = mensaje (string) |
-| GET | `/tipos-cambio?moneda_origen=&moneda_destino=` | 200, `data.items[]` (`id`, `fecha`, `valor`) |
+| GET | `/tipos-cambio?moneda_origen=&moneda_destino=` | 200, `data.tiposCambio[]` (`id`, `fecha`, `valor`) y `meta` |
 | PUT | `/tipos-cambio/:id` | 200, `data` = mensaje |
 | DELETE | `/tipos-cambio/:id` | 200, `data` = mensaje (no está en la colección, ver abajo) |
 | GET | `/multimoneda/moneda-base-propuesta?pais=` | 200, `data` = `{ monedaBase, origen: 'pais' \| 'defecto' }` |
@@ -26,7 +26,7 @@ Rama validada: `feature/fr-10-implementacion` en `bd97e54` (implementación de L
 | PUT | `/movimientos/:id` | 200 (+ `tipo_cambio`) |
 | POST | `/transferencias` | 201 (+ `importe_destino`, `tipo_cambio_origen`, `tipo_cambio_destino`) |
 
-Regla de respuesta: crear, editar y borrar devuelven el mensaje del servicio en `data`. Las listas van como `{ items, meta }`.
+Regla de respuesta: crear, editar y borrar devuelven el mensaje del servicio en `data`. Los listados van como `{ items, meta }`, salvo el de tipos de cambio, que va como `{ tiposCambio, meta }` (decisión de Jensen).
 
 ## Casos por carpeta
 
@@ -139,7 +139,7 @@ Fallos:
 
 1. **Transferencias (03.1): `data` no es un mensaje.** `POST /transferencias` devuelve `data: { id }`. Ese comportamiento viene de FR-05 (commit `d60dfa9`), no de FR-10, pero contradice la regla de respuesta de FR-10. Se deja en rojo a propósito; lo revisa Jensen con Fabrizio.
 2. **Fecha del TC desplazada un día (04.2).** Devuelve `2026-06-09` en vez de `2026-06-10`. Con `TZ=UTC` pasa. Con `TZ=America/Argentina/Cordoba` (la del proyecto) falla, igual que los e2e de AC-10.4 y AC-10.7. Causa probable: la fecha se convierte desde un `Date` en UTC y se muestra en la zona local (`fechaComoTexto` en `tipo-cambio-movimiento.ts`); falta confirmarlo en el código. Larry tiene la corrección pedida.
-3. **Listado de tipos de cambio (07.2).** El commit `5afd798` cambió la clave del listado de `items` a `tiposCambio`. La colección y este documento siguen el contrato `{ items, meta }`, así que el caso falla. Decisión pendiente: qué clave queda como contrato.
+3. **Listado de tipos de cambio (07.2).** El commit `5afd798` cambió la clave del listado a `tiposCambio`. Decisión de Jensen: ese es el contrato. La colección y este documento ya lo usan.
 
 ## Pendientes y lo que no cubre la colección
 

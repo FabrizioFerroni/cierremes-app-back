@@ -926,7 +926,7 @@
                   "});",
                   "{",
                   "const d = pm.response.json().data || {};",
-                  "const arr = Array.isArray(d) ? d : (d.items || Object.values(d).find(Array.isArray) || []);",
+                  "const arr = Array.isArray(d) ? d : (d.tiposCambio || Object.values(d).find(Array.isArray) || []);",
                   "const hallado = arr.find((x) => x.fecha === \"2026-06-05\");",
                   "pm.test('Encuentra tcId', function () { pm.expect(hallado, 'tcId').to.exist; });",
                   "if (hallado) pm.collectionVariables.set('tcId', hallado.id);",
@@ -2004,7 +2004,7 @@
                   "pm.response.to.have.status(200);",
                   "});",
                   "pm.test(\"la fila USD→EUR tiene valor 0.9\", function () {",
-                  "const it = (pm.response.json().data || {}).items || [];",
+                  "const it = (pm.response.json().data || {}).tiposCambio || [];",
                   "pm.test('una fila con valor 0.9', function () { pm.expect(it.length).to.be.above(0); pm.expect(Number(it[0].valor)).to.eql(0.9); });",
                   "});"
                 ]
