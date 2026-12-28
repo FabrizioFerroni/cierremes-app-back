@@ -173,6 +173,20 @@ export class MovimientoRepository
     }));
   }
 
+  async diaInicioMes(usuarioId: string): Promise<number> {
+    const filas: { dia: number }[] = await this.repository.query(
+      `
+       SELECT
+	        US.dia_inicio_mes::INT AS dia
+       FROM usuarios AS US
+       WHERE US.id = $1::UUID
+	        AND US.deleted_at IS NULL
+      `,
+      [usuarioId],
+    );
+    return filas[0]?.dia ?? 1;
+  }
+
   async obtenerPorIdYUserId(
     id: string,
     usuarioId: string,
