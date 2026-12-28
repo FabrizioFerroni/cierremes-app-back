@@ -14,6 +14,7 @@ import { CuentaErrorMensaje } from '../../api/cuentas/messages/cuenta.message';
 import { ApiRoutes } from '@utils/index';
 import { registrarRechazo } from '../registro/eventos-datos';
 import { errorDeMovimiento } from './errores-movimientos';
+import { LoginBloqueadoException } from '../../auth/errors/login-bloqueado.exception';
 import { MessagesError } from '../utils/messages/errors/messages.errors';
 
 /** Errores propios de los triggers (005 y 006): código → excepción HTTP. */
@@ -107,6 +108,13 @@ export class CustomExceptionFilter implements ExceptionFilter {
         status_code: status,
         timestamp: new Date().toISOString(),
       };
+
+      if (exception instanceof LoginBloqueadoException) {
+        response.setHeader(
+          'Retry-After',
+          String(exception.reintentarEnSegundos),
+        );
+      }
 
       return response.status(status).json(body);
     } else {

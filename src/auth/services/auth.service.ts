@@ -39,11 +39,14 @@ import { ForgotPasswordDto } from '../dto/forgot-password';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { RefreshtokenDto } from '../dto/refresh-token.dto';
 import { registrarEvento } from '@/shared/registro/eventos-auth';
+import { LoginBloqueadoException } from '../errors/login-bloqueado.exception';
+import { EstadoIntentos } from '../interfaces/estado-intentos.interface';
 
 @Injectable()
 export class AuthService {
-  private failedLoginAttempts = new Map<string, number>();
+  private failedLoginAttempts = new Map<string, EstadoIntentos>();
   private password_failures: number = configApp().max_pass_failures;
+  private login_lock_ms: number = configApp().login_lock_seconds * 1000;
   private readonly logger = new Logger(AuthService.name, { timestamp: true });
   private bodyMail: Record<string, string> = {};
 
@@ -64,20 +67,37 @@ export class AuthService {
     };
   }
 
-  async handleFailedLogin(email: string, id: string) {
-    const attempts = this.failedLoginAttempts.get(email) || 0;
-    this.failedLoginAttempts.set(email, attempts + 1);
-
-    if (attempts + 1 >= this.password_failures) {
-      await this.saveUser(id, false);
-
-      this.handleSuccessfulLogin(email);
-      registrarEvento({
-        evento: 'login_fallido',
-        motivo: 'usuario_bloqueado',
-      });
-      throw new BadRequestException(AuthMessagesError.USER_BLOCKED);
+  /** Segundos que faltan para que termine el bloqueo, o 0 si no está bloqueado. */
+  private segundosDeBloqueo(email: string): number {
+    const estado = this.failedLoginAttempts.get(email);
+    if (!estado?.bloqueadoHasta) return 0;
+    const faltan = estado.bloqueadoHasta - Date.now();
+    if (faltan <= 0) {
+      this.failedLoginAttempts.delete(email);
+      return 0;
     }
+    return Math.ceil(faltan / 1000);
+  }
+
+  private bloquear(segundos: number): never {
+    registrarEvento({
+      evento: 'login_fallido',
+      motivo: 'usuario_bloqueado',
+    });
+    throw new LoginBloqueadoException(AuthMessagesError.USER_BLOCKED, segundos);
+  }
+
+  async handleFailedLogin(email: string) {
+    const intentos = (this.failedLoginAttempts.get(email)?.intentos ?? 0) + 1;
+
+    if (intentos >= this.password_failures) {
+      this.failedLoginAttempts.set(email, {
+        intentos,
+        bloqueadoHasta: Date.now() + this.login_lock_ms,
+      });
+      this.bloquear(Math.ceil(this.login_lock_ms / 1000));
+    }
+    this.failedLoginAttempts.set(email, { intentos, bloqueadoHasta: null });
   }
 
   async handleSuccessfulLogin(email: string) {
@@ -100,14 +120,17 @@ export class AuthService {
       );
     }
 
+    const segundos = this.segundosDeBloqueo(dto.email);
+    if (segundos > 0) this.bloquear(segundos);
+
     const passwordIsValid = await validatePassword(dto.password, user.password);
 
     if (!passwordIsValid) {
-      await this.handleFailedLogin(dto.email, user.id);
       registrarEvento({
         evento: 'login_fallido',
         motivo: 'credenciales_invalidas',
       });
+      await this.handleFailedLogin(dto.email);
       throw new BadRequestException(
         AuthMessagesError.PASSWORD_OR_EMAIL_INVALID,
       );
