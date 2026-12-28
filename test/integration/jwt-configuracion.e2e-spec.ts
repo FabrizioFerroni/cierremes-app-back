@@ -20,18 +20,6 @@ const vida = (token: string) => {
   return exp - iat;
 };
 
-/** La cuenta del usuario nuevo se crea después de responder: hay que esperarla. */
-async function esperarCuenta(db: DataSource, email: string) {
-  for (let intento = 0; intento < 50; intento++) {
-    const hay = await db
-      .getRepository('CuentaEntity')
-      .countBy({ usuario: { email } });
-    if (hay) return;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  throw new Error('No se creó la cuenta del usuario nuevo');
-}
-
 async function emitirTodos(
   app: INestApplication,
   db: DataSource,
@@ -61,7 +49,6 @@ async function emitirTodos(
     password: `${CLAVE}!`,
     confirm_password: `${CLAVE}!`,
   }).expect(201);
-  await esperarCuenta(db, `nueva-${email}`);
   await enviar('olvide-clave', { email }).expect(200);
   correo.mockRestore();
 

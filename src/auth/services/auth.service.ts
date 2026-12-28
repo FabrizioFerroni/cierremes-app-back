@@ -22,9 +22,6 @@ import {
 } from '@/shared/utils/functions/validate-passwords';
 import { TokenService } from '@/api/token/service/token.service';
 import { MailService } from '@/core/services/mail.service';
-import { AgregarCuentaDto } from '@/api/cuentas/dto/create.cuenta.dto';
-import { getCurrency } from '@/shared/utils/functions/get-currencies';
-import { TipoCuenta } from '@/api/cuentas/utils/cuentas.enum';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { plainToInstance } from 'class-transformer';
 import { AgregarUsuarioDto } from '../dto/register.dto';
@@ -208,13 +205,6 @@ export class AuthService {
       throw new InternalServerErrorException(
         UserMessagesError.INTERNAL_SERVER_ERROR,
       );
-    }
-
-    const accountNew = this.createNewAccount(userNew);
-
-    if (!accountNew) {
-      await this.usuarioService.remove(userNew.id);
-      throw new InternalServerErrorException(UserMessagesError.USER_ERROR);
     }
 
     registrarEvento({ evento: 'registro_ok' });
@@ -472,22 +462,5 @@ export class AuthService {
     if (existInBD) {
       throw new BadRequestException(UserMessagesError.USER_ALREADY_EXIST);
     }
-  }
-
-  createNewAccount(user: UsuarioEntity): boolean {
-    const { id } = user;
-
-    const newAccount: AgregarCuentaDto = {
-      nombre: 'Billetera',
-      descripcion: 'Cuenta principal para los gastos',
-      saldo: 0,
-      icono: null,
-      moneda: getCurrency('España'),
-      tipo: TipoCuenta.EFECTIVO,
-      nro_cuenta: null,
-      usuario_id: id,
-    };
-
-    return this.eventEmitter.emit('user.created', newAccount);
   }
 }
