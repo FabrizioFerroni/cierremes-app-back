@@ -8,7 +8,7 @@ import { crearApp, crearPersona } from './support/app';
 // Rutas nuevas: fallan con 404 hasta implementarlas.
 //   POST   /tipos-cambio            { moneda_origen, moneda_destino, fecha, valor } -> 201 { data: mensaje }
 //                                    (mismo par y fecha = actualiza el valor, una sola fila)
-//   GET    /tipos-cambio?moneda_origen=&moneda_destino= -> 200 { data: { items, meta: { total } } }
+//   GET    /tipos-cambio?moneda_origen=&moneda_destino= -> 200 { data: { tiposCambio, meta: { total } } }
 //   PUT    /tipos-cambio/:id       { valor } -> 200 { data: mensaje }; 404 si es ajeno
 //   DELETE /tipos-cambio/:id       -> 200 { data: mensaje }; 404 si es ajeno
 //   GET    /multimoneda/moneda-base-propuesta?pais=UY -> 200 { data: { monedaBase, origen: 'pais' | 'defecto' } }
@@ -174,7 +174,7 @@ describe('FR-10 Multimoneda (e2e)', () => {
       const lista = await p.get(
         '/tipos-cambio?moneda_origen=USD&moneda_destino=ARS',
       );
-      const items = lista.body.data.items as Fila[];
+      const items = lista.body.data.tiposCambio as Fila[];
       expect(items).toHaveLength(1);
       expect(Number(items[0].valor)).toBe(1050);
       expect(lista.body.data.meta.total).toBe(1);
@@ -236,7 +236,7 @@ describe('FR-10 Multimoneda (e2e)', () => {
       const lista = await p.get(
         '/tipos-cambio?moneda_origen=USD&moneda_destino=ARS',
       );
-      const id = (lista.body.data.items as Fila[])[0].id as string;
+      const id = (lista.body.data.tiposCambio as Fila[])[0].id as string;
 
       const res = await p.put(`/tipos-cambio/${id}`, { valor: 1100 });
       expect(res.status).toBe(200);
@@ -258,7 +258,7 @@ describe('FR-10 Multimoneda (e2e)', () => {
       const lista = await p.get(
         '/tipos-cambio?moneda_origen=USD&moneda_destino=ARS',
       );
-      const id = (lista.body.data.items as Fila[])[0].id as string;
+      const id = (lista.body.data.tiposCambio as Fila[])[0].id as string;
 
       expect((await otro.delete(`/tipos-cambio/${id}`)).status).toBe(404);
       const res = await p.delete(`/tipos-cambio/${id}`);
@@ -267,7 +267,7 @@ describe('FR-10 Multimoneda (e2e)', () => {
       const despues = await p.get(
         '/tipos-cambio?moneda_origen=USD&moneda_destino=ARS',
       );
-      expect(despues.body.data.items).toHaveLength(0);
+      expect(despues.body.data.tiposCambio).toHaveLength(0);
     });
 
     it('otro usuario no ve la tabla de este usuario', async () => {
@@ -282,7 +282,7 @@ describe('FR-10 Multimoneda (e2e)', () => {
       const res = await otro.get(
         '/tipos-cambio?moneda_origen=USD&moneda_destino=ARS',
       );
-      expect(res.body.data.items).toHaveLength(0);
+      expect(res.body.data.tiposCambio).toHaveLength(0);
     });
   });
 

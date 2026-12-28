@@ -72,7 +72,7 @@ export class MultimonedaService {
     );
     registrarDato('tipo_cambio_listado', usuarioId);
     return {
-      items: filas.map((f) => this.aTipoCambio(f)),
+      tiposCambio: filas.map((f) => this.aTipoCambio(f)),
       meta: {
         ...this.paginationService.createMetaTotal(take, page, total),
         total,
