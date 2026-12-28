@@ -128,18 +128,14 @@ Limitación: 08.5 y 08.6 solo comprueban el 400. Que el motivo sea CM020 o CM021
 
 ## Resultado de la última corrida (newman)
 
-Corrida sobre el commit `5afd798` de `feature/fr-10-implementacion`, con la API sobre la base temporal y la zona horaria del proyecto (Córdoba).
+Corrida sobre el commit `6d14518` de `feature/fr-10-implementacion`, con la API sobre la base temporal y la zona horaria del proyecto (Córdoba).
 
 | Métrica | Resultado |
 |---|---|
 | Requests | 47 (0 fallidos) |
-| Assertions | 122 (3 fallidas) |
+| Assertions | 122 (0 fallidas) |
 
-Fallos:
-
-1. **Transferencias (03.1): `data` no es un mensaje.** `POST /transferencias` devuelve `data: { id }`. Ese comportamiento viene de FR-05 (commit `d60dfa9`), no de FR-10, pero contradice la regla de respuesta de FR-10. Se deja en rojo a propósito; lo revisa Jensen con Fabrizio.
-2. **Fecha del TC desplazada un día (04.2).** Devuelve `2026-06-09` en vez de `2026-06-10`. Con `TZ=UTC` pasa. Con `TZ=America/Argentina/Cordoba` (la del proyecto) falla, igual que los e2e de AC-10.4 y AC-10.7. Causa probable: la fecha se convierte desde un `Date` en UTC y se muestra en la zona local (`fechaComoTexto` en `tipo-cambio-movimiento.ts`); falta confirmarlo en el código. Larry tiene la corrección pedida.
-3. **Listado de tipos de cambio (07.2).** El commit `5afd798` cambió la clave del listado a `tiposCambio`. Decisión de Jensen: ese es el contrato. La colección y este documento ya lo usan.
+Corridas anteriores, para trazabilidad: `5afd798` con 3 fallos (transferencias con `data.id`, fecha del TC un día antes, listado `items` contra `tiposCambio`). Los tres se corrigieron en `1a2ddcb`, `6d14518` y `cd716fd`.
 
 ## Pendientes y lo que no cubre la colección
 
