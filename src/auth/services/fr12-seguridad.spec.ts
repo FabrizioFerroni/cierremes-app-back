@@ -44,12 +44,33 @@ const usuarioActivo = {
 };
 
 function crearServicio() {
+  // Repositorio en memoria: guarda el estado del usuario entre llamadas y devuelve
+  // una copia en cada lectura, como lo haría la base. Así el servicio no muta un
+  // objeto compartido entre pruebas ni entre intentos.
+  const estado: {
+    intentosFallidos: number;
+    bloqueadoHasta: Date | null;
+  } & typeof usuarioActivo = {
+    ...usuarioActivo,
+    intentosFallidos: 0,
+    bloqueadoHasta: null,
+  };
   const authRepository = {
-    obtenerPorEmail: jest.fn().mockResolvedValue(usuarioActivo),
+    obtenerPorEmail: jest.fn(async () => ({ ...estado })),
   };
   const userRepository = {
-    actualizar: jest.fn().mockResolvedValue({ ...usuarioActivo }),
-    update: jest.fn().mockResolvedValue({ ...usuarioActivo }),
+    // Escritura por lectura-modificación-escritura (la usa el servicio hoy).
+    actualizar: jest.fn(async (_id: string, cambios: object) => {
+      Object.assign(estado, cambios);
+      return { ...estado };
+    }),
+    // Incremento atómico: suma en el almacén y devuelve el nuevo valor.
+    // Lo usa la versión de Larry que evita perder conteos en paralelo.
+    incrementarIntentos: jest.fn(async (_id: string) => {
+      estado.intentosFallidos = (estado.intentosFallidos ?? 0) + 1;
+      return estado.intentosFallidos;
+    }),
+    update: jest.fn(async () => ({ ...estado })),
     guardar: jest.fn(),
     usuarioYaExiste: jest.fn(),
   };

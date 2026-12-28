@@ -4,6 +4,7 @@ import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { crearApp, crearPersona, saldoDe } from '../support/app';
 import { cifrar } from '../support/cifrado';
+import { hashPassword } from '@/shared/utils/functions/validate-passwords';
 
 // FR-12 Seguridad y privacidad: integración con base temporal (cierremes_test).
 // CONTRATO PROPUESTO por Tim (pendiente de confirmar por Jensen; implementa Larry).
@@ -127,6 +128,48 @@ describe('FR-12 Seguridad y privacidad (integración)', () => {
         );
       }
     });
+  });
+
+  describe('AC-12.3: carrera de intentos fallidos en la base', () => {
+    // Con 5 intentos en paralelo, cada uno debe sumar 1 al contador. Si dos leen el
+    // mismo valor y escriben lo mismo, el contador queda por debajo de 5 y el bloqueo
+    // no se aplica. Se repite en varias rondas con usuarios nuevos para que la falla
+    // aparezca con más probabilidad.
+    const RONDAS = 3;
+    const INTENTOS_EN_PARALELO = 5;
+
+    it.each(Array.from({ length: RONDAS }, (_, i) => i + 1))(
+      'ronda %i: 5 logins incorrectos en paralelo suman 5 y bloquean la cuenta',
+      async () => {
+        const CLAVE_BUENA = 'Clave-Carrera-1';
+        const p = await crearPersona(app, db);
+        await db
+          .getRepository('UsuarioEntity')
+          .update(p.id, { password: await hashPassword(CLAVE_BUENA) });
+
+        const intentos = Array.from({ length: INTENTOS_EN_PARALELO }, () =>
+          request(app.getHttpServer())
+            .post('/auth/iniciarsesion')
+            .set(
+              'X-Client-Data',
+              cifrar({ email: p.email, password: 'Clave-Mala-7' }),
+            ),
+        );
+        const respuestas = await Promise.all(intentos);
+
+        const fila = await db
+          .getRepository('UsuarioEntity')
+          .findOne({ where: { id: p.id } });
+        const codigos = respuestas.map((r) => r.status);
+
+        expect(fila.intentosFallidos).toBe(INTENTOS_EN_PARALELO);
+        expect(fila.bloqueadoHasta).not.toBeNull();
+        expect(codigos.filter((c) => c === 423).length).toBeGreaterThanOrEqual(
+          1,
+        );
+        expect(codigos.every((c) => c === 400 || c === 423)).toBe(true);
+      },
+    );
   });
 
   describe('AC-12.5: endpoints privados sin token responden 401', () => {
