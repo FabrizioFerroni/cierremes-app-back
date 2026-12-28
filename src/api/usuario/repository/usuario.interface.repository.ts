@@ -18,5 +18,11 @@ export abstract class UsuarioInterfaceRepository extends BaseAbstractRepository<
   abstract obtenerRelaciones(): Promise<UsuarioEntity[]>;
   abstract usuarioYaExiste(email: string, id?: string): Promise<boolean>;
   abstract existeReg(id: string, deleted?: boolean): Promise<boolean>;
+  /**
+   * Suma un intento fallido de login en una sola sentencia (sin perder
+   * conteos en paralelo) y devuelve el total. Un bloqueo vencido reinicia la
+   * cuenta en 1.
+   */
+  abstract incrementarIntentos(id: string): Promise<number>;
   abstract restaurar(id: string): Promise<UpdateResult>;
 }

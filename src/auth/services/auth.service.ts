@@ -92,19 +92,15 @@ export class AuthService {
   }
 
   async handleFailedLogin(user: UsuarioEntity) {
-    // Un bloqueo vencido empieza la cuenta de nuevo.
-    const previos = user.bloqueadoHasta ? 0 : (user.intentosFallidos ?? 0);
-    const intentos = previos + 1;
+    const intentos = await this.userRepository.incrementarIntentos(user.id);
 
     if (intentos >= this.password_failures) {
-      await this.guardarIntentos(
-        user,
-        intentos,
-        new Date(Date.now() + this.login_lock_ms),
-      );
+      const bloqueadoHasta = new Date(Date.now() + this.login_lock_ms);
+      user.bloqueadoHasta = bloqueadoHasta;
+      const cambios: Partial<UsuarioEntity> = { bloqueadoHasta };
+      await this.userRepository.actualizar(user.id, cambios as UsuarioEntity);
       this.bloquear(Math.ceil(this.login_lock_ms / 1000));
     }
-    await this.guardarIntentos(user, intentos, null);
   }
 
   async handleSuccessfulLogin(user: UsuarioEntity) {

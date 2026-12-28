@@ -80,6 +80,28 @@ export class UsuarioRepository
     return await this.findWithRelations(options);
   }
 
+  async incrementarIntentos(id: string): Promise<number> {
+    const [filas]: [{ intentos: number }[], number] =
+      await this.repository.query(
+        `
+       UPDATE usuarios AS US
+       SET
+	        intentos_fallidos = CASE
+	          WHEN US.bloqueado_hasta IS NOT NULL AND US.bloqueado_hasta <= NOW() THEN 1
+	          ELSE US.intentos_fallidos + 1
+	        END,
+	        bloqueado_hasta = CASE
+	          WHEN US.bloqueado_hasta <= NOW() THEN NULL
+	          ELSE US.bloqueado_hasta
+	        END
+       WHERE US.id = $1::UUID
+       RETURNING US.intentos_fallidos AS intentos
+      `,
+        [id],
+      );
+    return filas[0]?.intentos ?? 0;
+  }
+
   async usuarioYaExiste(email: string, id?: string): Promise<boolean> {
     const query = this.repository
       .createQueryBuilder('u')
