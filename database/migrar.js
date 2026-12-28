@@ -135,6 +135,30 @@ FROM (
 	WHERE PO.pronamespace = 'public'::REGNAMESPACE
 		AND PO.proname = 'copiar_presupuestos_mes'
 ) AS XX`,
+  '014_fr10_multimoneda.sql': `SELECT
+	COUNT(*) = 6 AS aplicada
+FROM (
+	SELECT
+		TA.table_name AS n
+	FROM information_schema.tables AS TA
+	WHERE TA.table_schema = 'public'
+		AND TA.table_name = 'tipos_cambio'
+	UNION ALL
+	SELECT
+		CO.table_name || '.' || CO.column_name
+	FROM information_schema.columns AS CO
+	WHERE CO.table_schema = 'public'
+		AND (
+			(CO.table_name = 'usuarios' AND CO.column_name = 'moneda_base')
+			OR (CO.table_name = 'movimientos' AND CO.column_name IN ('moneda', 'tipo_cambio'))
+		)
+	UNION ALL
+	SELECT
+		VI.table_name
+	FROM information_schema.views AS VI
+	WHERE VI.table_schema = 'public'
+		AND VI.table_name IN ('vw_movimientos_consolidado', 'vw_transferencias_cambio')
+) AS XX`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
