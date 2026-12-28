@@ -1,0 +1,2686 @@
+{
+  "info": {
+    "name": "CierreMes FR-10 - Multimoneda",
+    "description": "Colección de FR-10 (AC-10.1 a AC-10.7) con casos OK y NO OK. Ver fr-10-multimoneda-casos.md. Variables: baseUrl (ej. http://localhost:3000/api) y token (Bearer del usuario de prueba).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "cuentaArs",
+      "value": ""
+    },
+    {
+      "key": "cuentaUsd",
+      "value": ""
+    },
+    {
+      "key": "cuentaEur",
+      "value": ""
+    },
+    {
+      "key": "categoriaComida",
+      "value": ""
+    },
+    {
+      "key": "movUsd",
+      "value": ""
+    },
+    {
+      "key": "movTabla",
+      "value": ""
+    },
+    {
+      "key": "movSinTc",
+      "value": ""
+    },
+    {
+      "key": "tcId",
+      "value": ""
+    },
+    {
+      "key": "transfId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Preparación",
+      "description": "Crea cuentas en ARS, USD y EUR, y una categoría de egreso. Guarda los ids que usan las demás carpetas.",
+      "item": [
+        {
+          "name": "P1. Crear cuenta ARS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"FR10 ARS\",\n  \"tipo\": \"Cuenta Bancaria\",\n  \"moneda\": \"ARS\",\n  \"saldo\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P2. Leer id de cuenta ARS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.cuentas || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.nombre === \"FR10 ARS\");",
+                  "pm.test('Encuentra cuentaArs', function () { pm.expect(hallado, 'cuentaArs').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('cuentaArs', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P3. Crear cuenta USD",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"FR10 USD\",\n  \"tipo\": \"Cuenta Bancaria\",\n  \"moneda\": \"USD\",\n  \"saldo\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P4. Leer id de cuenta USD",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.cuentas || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.nombre === \"FR10 USD\");",
+                  "pm.test('Encuentra cuentaUsd', function () { pm.expect(hallado, 'cuentaUsd').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('cuentaUsd', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P5. Crear cuenta EUR",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"FR10 EUR\",\n  \"tipo\": \"Cuenta Bancaria\",\n  \"moneda\": \"EUR\",\n  \"saldo\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P6. Leer id de cuenta EUR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.cuentas || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.nombre === \"FR10 EUR\");",
+                  "pm.test('Encuentra cuentaEur', function () { pm.expect(hallado, 'cuentaEur').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('cuentaEur', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P7. Crear categoría Comida (Egreso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"FR10 Comida\",\n  \"tipo\": \"Egreso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P8. Leer id de categoría Comida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categorias?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.categorias || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.nombre === \"FR10 Comida\");",
+                  "pm.test('Encuentra categoriaComida', function () { pm.expect(hallado, 'categoriaComida').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('categoriaComida', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 AC-10.1 Conversión a moneda base",
+      "description": "Un gasto en USD con TC 1,1 se muestra como 110 ARS en el consolidado; el importe original no cambia.",
+      "item": [
+        {
+          "name": "01.1. Gasto en USD (100) con TC manual 1,1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 USD 100\",\n  \"movimiento\": 100,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaUsd}}\",\n  \"tipo_cambio\": 1.1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.2. Leer id del gasto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.movimientos || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.concepto === \"FR10 USD 100\");",
+                  "pm.test('Encuentra movUsd', function () { pm.expect(hallado, 'movUsd').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('movUsd', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.3. Consolidado del mes: egresos 110 ARS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"ARS\",\"egresos\":110};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.4. Detalle: importe original y convertido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movUsd'));",
+                  "pm.test('movUsd: aparece en el listado', function () { pm.expect(f, 'movUsd').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"moneda\":\"USD\",\"importeOriginal\":100,\"tipoCambioAplicado\":1.1,\"importeBase\":110,\"estadoConversion\":\"convertido\"};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movUsd: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 AC-10.2 TC por movimiento y tabla diaria",
+      "description": "Editar el TC de un movimiento recalcula solo ese movimiento. La tabla diaria guarda valores por fecha y el movimiento copia el valor elegido.",
+      "item": [
+        {
+          "name": "02.1. Cambiar TC del gasto USD a 1,5",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos/{{movUsd}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos",
+                "{{movUsd}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo_cambio\": 1.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.2. Detalle: solo ese gasto cambia (150 ARS)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movUsd'));",
+                  "pm.test('movUsd: aparece en el listado', function () { pm.expect(f, 'movUsd').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"importeOriginal\":100,\"tipoCambioAplicado\":1.5,\"importeBase\":150};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movUsd: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.3. Guardar TC diario USD→ARS 1000 (05/06)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"USD\",\n  \"moneda_destino\": \"ARS\",\n  \"fecha\": \"2026-06-05\",\n  \"valor\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.4. Leer id del TC diario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio?moneda_origen=USD&moneda_destino=ARS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ],
+              "query": [
+                {
+                  "key": "moneda_origen",
+                  "value": "USD"
+                },
+                {
+                  "key": "moneda_destino",
+                  "value": "ARS"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.items || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.fecha === \"2026-06-05\");",
+                  "pm.test('Encuentra tcId', function () { pm.expect(hallado, 'tcId').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('tcId', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.5. Actualizar TC diario a 1050",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio/{{tcId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio",
+                "{{tcId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1050\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.6. Gasto en USD (10) usando la tabla del 05/06",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 tabla 10\",\n  \"movimiento\": 10,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaUsd}}\",\n  \"usar_tipo_cambio_tabla\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.7. Leer id del gasto con tabla",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.movimientos || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.concepto === \"FR10 tabla 10\");",
+                  "pm.test('Encuentra movTabla', function () { pm.expect(hallado, 'movTabla').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('movTabla', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 AC-10.3 Transferencias entre monedas",
+      "description": "EUR 100 a USD 108 con TC 1100 (EUR) y 1000 (USD): diferencia de cambio 2000 ARS, sin ingreso ni egreso operativo.",
+      "item": [
+        {
+          "name": "03.1. Transferencia EUR 100 → USD 108",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuenta_origen_id\": \"{{cuentaEur}}\",\n  \"cuenta_destino_id\": \"{{cuentaUsd}}\",\n  \"importe\": 100,\n  \"fecha\": \"2026-06-10\",\n  \"estado\": 1,\n  \"importe_destino\": 108,\n  \"tipo_cambio_origen\": 1100,\n  \"tipo_cambio_destino\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.2. Diferencia de cambio 2000 ARS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/transferencias?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Encuentra la transferencia EUR→USD\", function () {",
+                  "const items = pm.response.json().data.items || [];",
+                  "const f = items.find((x) => x.monedaOrigen === 'EUR' && x.monedaDestino === 'USD');",
+                  "pm.test('transferencia EUR→USD existe', function () { pm.expect(f, 'EUR→USD').to.exist; });",
+                  "if (f) { pm.collectionVariables.set('transfId', f.transferenciaId);",
+                  "  pm.test('importeOrigen 100 EUR', function () { pm.expect(Number(f.importeOrigen)).to.eql(100); });",
+                  "  pm.test('importeDestino 108 USD', function () { pm.expect(Number(f.importeDestino)).to.eql(108); });",
+                  "  pm.test('valorBaseOrigen 110000 ARS', function () { pm.expect(Number(f.valorBaseOrigen)).to.eql(110000); });",
+                  "  pm.test('valorBaseDestino 108000 ARS', function () { pm.expect(Number(f.valorBaseDestino)).to.eql(108000); });",
+                  "  pm.test('diferenciaCambio 2000 ARS', function () { pm.expect(Number(f.diferenciaCambio)).to.eql(2000); });",
+                  "}",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.3. La transferencia no suma ingresos ni egresos operativos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"ARS\",\"ingresos\":0};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 AC-10.4 Detalle con moneda base y TC aplicado",
+      "description": "El detalle muestra la moneda base, el TC aplicado, su fecha y el origen (manual o tabla).",
+      "item": [
+        {
+          "name": "04.1. Detalle indica moneda base ARS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"meta.monedaBase = ARS y meta.total = 2\", function () {",
+                  "const m = pm.response.json().data.meta; pm.expect(m.monedaBase).to.eql('ARS'); pm.expect(m.total).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.2. Gasto manual: TC y fecha del TC",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movUsd'));",
+                  "pm.test('movUsd: aparece en el listado', function () { pm.expect(f, 'movUsd').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"tipoCambioAplicado\":1.5,\"fechaTipoCambio\":\"2026-06-10\",\"tipoCambioOrigen\":\"manual\"};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movUsd: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.3. Gasto con tabla: origen tabla y fecha de la fila",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movTabla'));",
+                  "pm.test('movTabla: aparece en el listado', function () { pm.expect(f, 'movTabla').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"tipoCambioAplicado\":1050,\"fechaTipoCambio\":\"2026-06-05\",\"tipoCambioOrigen\":\"tabla\"};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movTabla: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 AC-10.5 Moneda base propuesta",
+      "description": "Propone la moneda base según el país. No cambia la base guardada (eso es FR-11).",
+      "item": [
+        {
+          "name": "05.1. Sin país: ARS por defecto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/multimoneda/moneda-base-propuesta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "multimoneda",
+                "moneda-base-propuesta"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"ARS\",\"origen\":\"defecto\"};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.2. País UY: UYU con origen pais",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/multimoneda/moneda-base-propuesta?pais=UY",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "multimoneda",
+                "moneda-base-propuesta"
+              ],
+              "query": [
+                {
+                  "key": "pais",
+                  "value": "UY"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"UYU\",\"origen\":\"pais\"};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.3. País desconocido XX: cae en ARS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/multimoneda/moneda-base-propuesta?pais=XX",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "multimoneda",
+                "moneda-base-propuesta"
+              ],
+              "query": [
+                {
+                  "key": "pais",
+                  "value": "XX"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"ARS\",\"origen\":\"defecto\"};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.4. País con formato inválido: 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/multimoneda/moneda-base-propuesta?pais=argentina",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "multimoneda",
+                "moneda-base-propuesta"
+              ],
+              "query": [
+                {
+                  "key": "pais",
+                  "value": "argentina"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 AC-10.6 Pendiente sin TC",
+      "description": "Un gasto en EUR sin TC ni tabla aplicable queda pendiente: importe base null y fuera del consolidado. (Un gasto en USD sí se convertiría con la tabla del 05/06: paso 3 de la vista.)",
+      "item": [
+        {
+          "name": "06.1. Gasto en EUR (50) sin TC y sin tabla EUR→ARS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 sin TC\",\n  \"movimiento\": 50,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaEur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.2. Leer id del gasto sin TC",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const arr = Array.isArray(d) ? d : (d.movimientos || Object.values(d).find(Array.isArray) || []);",
+                  "const hallado = arr.find((x) => x.concepto === \"FR10 sin TC\");",
+                  "pm.test('Encuentra movSinTc', function () { pm.expect(hallado, 'movSinTc').to.exist; });",
+                  "if (hallado) pm.collectionVariables.set('movSinTc', hallado.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.3. Detalle: pendiente, sin importe base",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movSinTc'));",
+                  "pm.test('movSinTc: aparece en el listado', function () { pm.expect(f, 'movSinTc').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"estadoConversion\":\"pendiente\",\"importeBase\":null,\"tipoCambioAplicado\":null};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movSinTc: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.4. Consolidado: egresos 10650 (150 + 10500), pendientes 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const d = pm.response.json().data || {};",
+                  "const e = {\"monedaBase\":\"ARS\",\"egresos\":10650,\"pendientes\":1};",
+                  "Object.keys(e).forEach(function (k) {",
+                  "  pm.test('data.' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "    if (typeof e[k] === 'number') pm.expect(Number(d[k]), k).to.eql(e[k]);",
+                  "    else pm.expect(d[k], k).to.eql(e[k]);",
+                  "  });",
+                  "});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 AC-10.7 Cambio de moneda base",
+      "description": "Cambiar la base (ARS a EUR) no toca importes ni TC guardados. Sin TC USD→EUR queda pendiente; con la tabla consolida. El cambio de base es FR-11: esta carpeta solo prepara la tabla USD→EUR y comprueba que los datos siguen en ARS. El caso completo lo cubre el e2e.",
+      "item": [
+        {
+          "name": "07.1. Tabla diaria USD→EUR 0,9 (06/06)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"USD\",\n  \"moneda_destino\": \"EUR\",\n  \"fecha\": \"2026-06-06\",\n  \"valor\": 0.9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", function () {",
+                  "pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"data trae el mensaje del servicio (string)\", function () {",
+                  "pm.expect(pm.response.json().data).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.2. Leer la tabla USD→EUR",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio?moneda_origen=USD&moneda_destino=EUR",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ],
+              "query": [
+                {
+                  "key": "moneda_origen",
+                  "value": "USD"
+                },
+                {
+                  "key": "moneda_destino",
+                  "value": "EUR"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"la fila USD→EUR tiene valor 0.9\", function () {",
+                  "const it = (pm.response.json().data || {}).items || [];",
+                  "pm.test('una fila con valor 0.9', function () { pm.expect(it.length).to.be.above(0); pm.expect(Number(it[0].valor)).to.eql(0.9); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.3. Importes guardados siguen en ARS y sin cambios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/consolidado/movimientos?mes=2026-06-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "consolidado",
+                "movimientos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "2026-06-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", function () {",
+                  "pm.response.to.have.status(200);",
+                  "});",
+                  "{",
+                  "const items = (pm.response.json().data || {}).items || [];",
+                  "const f = items.find((x) => x.id === pm.collectionVariables.get('movUsd'));",
+                  "pm.test('movUsd: aparece en el listado', function () { pm.expect(f, 'movUsd').to.exist; });",
+                  "if (f) {",
+                  "  const e = {\"importeOriginal\":100,\"importeBase\":150,\"tipoCambioAplicado\":1.5};",
+                  "  Object.keys(e).forEach(function (k) {",
+                  "    pm.test('movUsd: ' + k + ' = ' + JSON.stringify(e[k]), function () {",
+                  "      if (typeof e[k] === 'number') pm.expect(Number(f[k]), k).to.eql(e[k]);",
+                  "      else pm.expect(f[k], k).to.eql(e[k]);",
+                  "    });",
+                  "  });",
+                  "}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Errores y validaciones",
+      "description": "Casos NO OK: cada uno debe responder 400 con messageException. Las reglas CM010 a CM021 se prueban con su código en el e2e.",
+      "item": [
+        {
+          "name": "08.1. Moneda en minúsculas (usd): 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"usd\",\n  \"moneda_destino\": \"ARS\",\n  \"fecha\": \"2026-06-05\",\n  \"valor\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.2. Monedas iguales (USD→USD): 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"USD\",\n  \"moneda_destino\": \"USD\",\n  \"fecha\": \"2026-06-05\",\n  \"valor\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.3. TC cero: 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"USD\",\n  \"moneda_destino\": \"ARS\",\n  \"fecha\": \"2026-06-05\",\n  \"valor\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.4. Fecha no YYYY-MM-DD: 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moneda_origen\": \"USD\",\n  \"moneda_destino\": \"ARS\",\n  \"fecha\": \"10/06/2026\",\n  \"valor\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.5. Moneda distinta de la cuenta (CM020): 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 CM020\",\n  \"movimiento\": 100,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaArs}}\",\n  \"moneda\": \"USD\",\n  \"tipo_cambio\": 1.1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.6. TC sobre moneda base (CM021): 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 CM021\",\n  \"movimiento\": 100,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaArs}}\",\n  \"tipo_cambio\": 1.1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.7. TC manual y tabla a la vez: 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-06-10\",\n  \"concepto\": \"FR10 doble\",\n  \"movimiento\": 10,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaUsd}}\",\n  \"tipo_cambio\": 1.1,\n  \"usar_tipo_cambio_tabla\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.8. Usar tabla sin fila anterior a la fecha: 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Egreso\",\n  \"estado\": 1,\n  \"fecha\": \"2026-01-15\",\n  \"concepto\": \"FR10 sin tabla\",\n  \"movimiento\": 10,\n  \"categoria_id\": \"{{categoriaComida}}\",\n  \"cuenta_id\": \"{{cuentaUsd}}\",\n  \"usar_tipo_cambio_tabla\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.9. Transferencia en monedas distintas sin importe_destino: 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuenta_origen_id\": \"{{cuentaEur}}\",\n  \"cuenta_destino_id\": \"{{cuentaUsd}}\",\n  \"importe\": 100,\n  \"fecha\": \"2026-06-10\",\n  \"estado\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.10. Misma moneda con importes distintos (CM011): 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuenta_origen_id\": \"{{cuentaUsd}}\",\n  \"cuenta_destino_id\": \"{{cuentaUsd}}\",\n  \"importe\": 100,\n  \"fecha\": \"2026-06-10\",\n  \"estado\": 1,\n  \"importe_destino\": 90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", function () {",
+                  "pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Error con messageException\", function () {",
+                  "pm.expect(pm.response.json().messageException).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.11. Sin token: 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-cambio?moneda_origen=USD&moneda_destino=ARS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-cambio"
+              ],
+              "query": [
+                {
+                  "key": "moneda_origen",
+                  "value": "USD"
+                },
+                {
+                  "key": "moneda_destino",
+                  "value": "ARS"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", function () {",
+                  "pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
