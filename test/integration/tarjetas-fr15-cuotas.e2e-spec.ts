@@ -11,7 +11,7 @@ import { crearApp, crearPersona } from '../support/app';
 //  - POST /tarjetas/:tarjetaId/compras { comercio, fecha, categoria_id, moneda,
 //    total, cantidad_cuotas } -> 201 con mensaje de texto en data.
 //  - GET /tarjetas/:tarjetaId/compras -> data.compras[] con cuotas[]
-//    { numero, importe, fecha_vencimiento, movimiento_id }.
+//    { numero, importe, fecha_vencimiento, movimiento: { id, ... } }.
 //  - POST /tarjetas/:tarjetaId/compras/:compraId/anular -> 200 texto.
 //  - GET /tarjetas/:tarjetaId/calendario -> data.calendario[] { periodo,
 //    fecha_cierre, fecha_vencimiento }.
@@ -114,7 +114,7 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
       })
       .expect(201);
     const compra = await p.get(`/tarjetas/${tarjetaId}/compras`);
-    const mov = compra.body.data.compras[0].cuotas[0].movimiento_id;
+    const mov = compra.body.data.compras[0].cuotas[0].movimiento.id;
     const movimiento = await p.get(`/movimientos/${mov}`).expect(200);
     expect(String(movimiento.body.data.fecha).slice(0, 7)).toBe('2027-01');
     const diciembre = await p
@@ -144,7 +144,7 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
       .post(`/tarjetas/${tarjetaId}/compras/${compraId}/anular`)
       .expect(200);
     for (const c of cuotas) {
-      await p.get(`/movimientos/${c.movimiento_id}`).expect(404);
+      await p.get(`/movimientos/${c.movimiento.id}`).expect(404);
     }
   });
 
@@ -378,8 +378,30 @@ describe('Tarjetas FR-15: forma de respuesta con objetos anidados', () => {
         'id',
         'importe',
       ]);
-      expect(cuota.movimiento.id).toBe(cuota.movimiento_id);
       expect(Number(cuota.movimiento.importe)).toBe(Number(cuota.importe));
+    }
+  });
+
+  it('compras: la cuota no trae la clave movimiento_id (el id sale de movimiento.id)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const tarjetaId = await tarjetaDePrueba(p, 'FR15 sin movimiento_id');
+    await p
+      .post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'FR15-SIN-MOV-ID',
+        fecha: '2026-12-20',
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        total: 300,
+        cantidad_cuotas: 3,
+      })
+      .expect(201);
+    const res = await p.get(`/tarjetas/${tarjetaId}/compras`);
+    expect(res.status).toBe(200);
+    const cuotas = res.body.data.compras[0].cuotas;
+    expect(cuotas).toHaveLength(3);
+    for (const cuota of cuotas) {
+      expect(cuota).not.toHaveProperty('movimiento_id');
+      expect(cuota.movimiento.id).toEqual(expect.any(String));
     }
   });
 });
