@@ -373,25 +373,14 @@ FROM objetos`,
 		)
 	UNION ALL
 	SELECT
-		'función recalcular_saldos_cuentas desde la vista única',
+		'recálculo de saldo desde la vista única',
 		EXISTS (
 			SELECT
 				1
 			FROM pg_proc AS PO
 			WHERE PO.pronamespace = 'public'::REGNAMESPACE
-				AND PO.proname = 'recalcular_saldos_cuentas'
 				AND PO.prosrc ILIKE '%vw_movimientos_saldo%'
-		)
-	UNION ALL
-	SELECT
-		'función recalcular_saldo_cuenta',
-		EXISTS (
-			SELECT
-				1
-			FROM pg_proc AS PO
-			WHERE PO.pronamespace = 'public'::REGNAMESPACE
-				AND PO.proname = 'recalcular_saldo_cuenta'
-				AND PO.prosrc ILIKE '%recalcular_saldos_cuentas%'
+				AND PO.proname IN ('recalcular_saldo_cuenta', 'recalcular_saldos_cuentas')
 		)
 	UNION ALL
 	SELECT
@@ -404,15 +393,26 @@ FROM objetos`,
 				AND PO.proname = X.proname
 		)
 	FROM (VALUES
-		('trg_movimientos_saldo_ins'),
-		('trg_movimientos_saldo_upd'),
-		('trg_movimientos_saldo_del'),
-		('trg_ajustes_saldo_ins'),
-		('trg_ajustes_saldo_upd'),
-		('trg_ajustes_saldo_del'),
 		('trg_ajustes_cuenta_activa'),
 		('trg_ajustes_fecha_no_futura')
 	) AS X(proname)
+	UNION ALL
+	SELECT
+		'función de recálculo de ajustes',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'trg_ajustes_saldo_recalcular'
+		) OR EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname IN ('trg_ajustes_saldo_ins', 'trg_ajustes_saldo_upd', 'trg_ajustes_saldo_del')
+			HAVING count(*) = 3
+		)
 	UNION ALL
 	SELECT
 		'función de cuentas ' || X.proname || ' incluye ajustes_saldo',
@@ -445,17 +445,117 @@ FROM objetos`,
 				)
 		)
 	FROM (VALUES
-		('trg_movimientos_saldo_ins', 'movimientos', FALSE),
-		('trg_movimientos_saldo_upd', 'movimientos', FALSE),
-		('trg_movimientos_saldo_del', 'movimientos', FALSE),
-		('trg_ajustes_saldo_ins', 'ajustes_saldo', FALSE),
-		('trg_ajustes_saldo_upd', 'ajustes_saldo', FALSE),
-		('trg_ajustes_saldo_del', 'ajustes_saldo', FALSE),
 		('trg_ajustes_cuenta_activa', 'ajustes_saldo', FALSE),
 		('trg_ajustes_fecha_no_futura', 'ajustes_saldo', FALSE),
 		('trg_cuentas_no_borrar_con_movimientos', 'cuentas', TRUE),
 		('trg_cuentas_moneda_inmutable', 'cuentas', TRUE)
 	) AS X(nombre, tabla, requiere_ajustes)
+	UNION ALL
+	SELECT
+		'trigger de recálculo de ajustes',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = 'trg_ajustes_saldo_recalcular'
+				AND TG.tgrelid = to_regclass('ajustes_saldo')
+				AND TG.tgenabled <> 'D'
+		) OR EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			WHERE TG.tgrelid = to_regclass('ajustes_saldo')
+				AND TG.tgenabled <> 'D'
+				AND TG.tgname IN ('trg_ajustes_saldo_ins', 'trg_ajustes_saldo_upd', 'trg_ajustes_saldo_del')
+			HAVING count(*) = 3
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
+	'020_fr16_triggers_por_sentencia.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'función recalcular_saldos_cuentas desde la vista única',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'recalcular_saldos_cuentas'
+				AND PO.prosrc ILIKE '%vw_movimientos_saldo%'
+		)
+	UNION ALL
+	SELECT
+		'función recalcular_saldo_cuenta delega en el lote',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'recalcular_saldo_cuenta'
+				AND PO.prosrc ILIKE '%recalcular_saldos_cuentas%'
+		)
+	UNION ALL
+	SELECT
+		'función ' || X.proname,
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = X.proname
+		)
+	FROM (VALUES
+		('trg_movimientos_saldo_ins'),
+		('trg_movimientos_saldo_upd'),
+		('trg_movimientos_saldo_del'),
+		('trg_ajustes_saldo_ins'),
+		('trg_ajustes_saldo_upd'),
+		('trg_ajustes_saldo_del')
+	) AS X(proname)
+	UNION ALL
+	SELECT
+		'trigger ' || X.nombre,
+		EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = X.nombre
+				AND TG.tgrelid = to_regclass(X.tabla)
+				AND TG.tgenabled <> 'D'
+				AND (TG.tgtype & 1) = 0
+		)
+	FROM (VALUES
+		('trg_movimientos_saldo_ins', 'movimientos'),
+		('trg_movimientos_saldo_upd', 'movimientos'),
+		('trg_movimientos_saldo_del', 'movimientos'),
+		('trg_ajustes_saldo_ins', 'ajustes_saldo'),
+		('trg_ajustes_saldo_upd', 'ajustes_saldo'),
+		('trg_ajustes_saldo_del', 'ajustes_saldo')
+	) AS X(nombre, tabla)
+	UNION ALL
+	SELECT
+		'trigger obsoleto trg_movimientos_saldo eliminado',
+		NOT EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = 'trg_movimientos_saldo'
+				AND TG.tgrelid = to_regclass('movimientos')
+		)
+	UNION ALL
+	SELECT
+		'trigger obsoleto trg_ajustes_saldo_recalcular eliminado',
+		NOT EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = 'trg_ajustes_saldo_recalcular'
+				AND TG.tgrelid = to_regclass('ajustes_saldo')
+		)
 )
 SELECT
 	bool_and(existe) AS aplicada,
