@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { AjusteEntity } from '../entity/ajuste.entity';
+import { AjusteResponseDto } from '../dto/response/ajuste.response.dto';
 import { DatosAjuste } from '../interfaces/ajuste.interface';
 import { AjusteInterfaceRepository } from './ajuste.interface.repository';
 
@@ -133,5 +134,29 @@ export class AjusteRepository
       [id, usuarioId],
     );
     return filas.length > 0;
+  }
+
+  async listarPorCuenta(
+    cuentaId: string,
+    usuarioId: string,
+  ): Promise<AjusteResponseDto[]> {
+    return await this.repository.query(
+      `
+       SELECT
+	        AJ.id,
+	        AJ.cuenta_id,
+	        AJ.importe::FLOAT8 AS importe,
+	        AJ.direccion,
+	        TO_CHAR(AJ.fecha, 'YYYY-MM-DD') AS fecha,
+	        AJ.motivo,
+	        AJ.nota
+       FROM ajustes_saldo AS AJ
+       WHERE AJ.cuenta_id = $1::UUID
+	        AND AJ.usuario_id = $2::UUID
+	        AND AJ.deleted_at IS NULL
+       ORDER BY AJ.fecha DESC, AJ.created_at DESC
+      `,
+      [cuentaId, usuarioId],
+    );
   }
 }

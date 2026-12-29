@@ -28,6 +28,15 @@ export class AjusteService {
     return AjusteMensaje.ADJUSTMENT_OK;
   }
 
+  async listar(usuarioId: string, cuentaId: string) {
+    await this.exigirCuenta(cuentaId, usuarioId);
+    const ajustes = await this.ajusteRepository.listarPorCuenta(
+      cuentaId,
+      usuarioId,
+    );
+    return { ajustes };
+  }
+
   async update(id: string, usuarioId: string, dto: EditarAjusteDto) {
     if (dto.cuenta_id) await this.exigirCuenta(dto.cuenta_id, usuarioId);
     const editado = await this.ajusteRepository.editar(

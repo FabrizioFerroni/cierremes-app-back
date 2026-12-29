@@ -2,11 +2,13 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -21,6 +23,7 @@ import { ErrorResponseDto } from '@/shared/utils/dtos/swagger/errorresponse.dto'
 import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
 import { AjusteDto } from '../dto/ajuste.dto';
+import { ListarAjustesDto } from '../dto/listar-ajustes.dto';
 import { EditarAjusteDto } from '../dto/editar-ajuste.dto';
 import { AjusteService } from '../service/ajuste.service';
 
@@ -41,6 +44,18 @@ export class AjustesController {
     @Body() dto: AjusteDto,
   ) {
     return await this.ajusteService.create(usuario_id, dto);
+  }
+
+  @Get()
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Lista los ajustes vigentes de una cuenta' })
+  async findAll(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Query() { cuenta_id }: ListarAjustesDto,
+  ) {
+    return await this.ajusteService.listar(usuario_id, cuenta_id);
   }
 
   @Put(':id')
