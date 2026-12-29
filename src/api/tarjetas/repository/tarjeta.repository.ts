@@ -236,11 +236,23 @@ export class TarjetaRepository
 	                'importe', CU.importe::FLOAT8,
 	                'fecha_vencimiento', TO_CHAR(CU.fecha_vencimiento, 'YYYY-MM-DD'),
 	                'estado', CU.estado,
-	                'movimiento_id', CU.movimiento_id
+	                'movimiento_id', CU.movimiento_id,
+	                'categoria', JSON_BUILD_OBJECT(
+	                  'id', CA.id,
+	                  'nombre', CA.nombre
+	                ),
+	                'movimiento', JSON_BUILD_OBJECT(
+	                  'id', MO.id,
+	                  'importe', MO.importe::FLOAT8,
+	                  'fecha', TO_CHAR(MO.fecha, 'YYYY-MM-DD'),
+	                  'estado', MO.estado
+	                )
 	              )
 	              ORDER BY CU.numero
 	            )
 	          FROM cuotas_tarjeta AS CU
+	          INNER JOIN movimientos AS MO ON MO.id = CU.movimiento_id
+	          INNER JOIN categorias AS CA ON CA.id = MO.categoria_id
 	          WHERE CU.compra_id = CO.id
 	        ), '[]'::JSON) AS cuotas
        FROM compras_tarjeta AS CO
@@ -363,13 +375,19 @@ export class TarjetaRepository
       `
        SELECT
 	        VC.compra_id,
-	        VC.tarjeta_id,
+	        JSON_BUILD_OBJECT(
+	          'id', CT.id,
+	          'nombre', CT.nombre,
+	          'moneda', CT.moneda,
+	          'tipo', CT.tipo
+	        ) AS tarjeta,
 	        VC.comercio,
 	        VC.moneda,
 	        VC.importe_total::FLOAT8 AS total,
 	        VC.cuotas_restantes,
 	        TO_CHAR(VC.fecha_ultima_cuota, 'YYYY-MM-DD') AS fecha_ultima_cuota
        FROM vw_cuotas_por_terminar AS VC
+       INNER JOIN cuentas AS CT ON CT.id = VC.tarjeta_id
        WHERE VC.usuario_id = $1::UUID
        ORDER BY VC.fecha_ultima_cuota ASC, VC.compra_id ASC
       `,

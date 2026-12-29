@@ -1,11 +1,34 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class CategoriaCuotaResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() nombre: string;
+}
+
+export class MovimientoCuotaResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() importe: number;
+  @ApiProperty({ description: 'AAAA-MM-DD' }) fecha: string;
+  @ApiProperty() estado: number;
+}
+
+export class TarjetaResumenResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() nombre: string;
+  @ApiProperty() moneda: string;
+  @ApiProperty() tipo: string;
+}
+
 export class CuotaResponseDto {
   @ApiProperty() numero: number;
   @ApiProperty() importe: number;
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_vencimiento: string;
   @ApiProperty({ enum: ['pendiente', 'pagada', 'anulada'] }) estado: string;
   @ApiProperty() movimiento_id: string;
+  @ApiProperty({ type: CategoriaCuotaResponseDto })
+  categoria: CategoriaCuotaResponseDto;
+  @ApiProperty({ type: MovimientoCuotaResponseDto })
+  movimiento: MovimientoCuotaResponseDto;
 }
 
 export class CompraResponseDto {
@@ -28,7 +51,8 @@ export class CalendarioResponseDto {
 
 export class CuotasPorTerminarResponseDto {
   @ApiProperty() compra_id: string;
-  @ApiProperty() tarjeta_id: string;
+  @ApiProperty({ type: TarjetaResumenResponseDto })
+  tarjeta: TarjetaResumenResponseDto;
   @ApiProperty() comercio: string;
   @ApiProperty() moneda: string;
   @ApiProperty() total: number;
