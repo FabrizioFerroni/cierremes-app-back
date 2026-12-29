@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { crearApp, crearCuenta, crearPersona } from '../support/app';
 
-// FR-16 (issue #39), listado: GET /ajustes?cuenta_id= devuelve solo los ajustes vigentes
+// FR-16 (issue #39), listado: GET /cuentas/:cuentaId/ajustes devuelve solo los ajustes vigentes
 // de esa cuenta del usuario autenticado. Contrato supuesto (pendiente de confirmar con Jensen):
 //  - respuesta 200 con data.ajustes: [{ id, cuenta_id, importe, direccion, fecha, motivo, nota }]
 //  - ajustes borrados lógicamente y ajustes de otra cuenta no aparecen.
@@ -46,7 +46,7 @@ describe('Listado de ajustes de saldo (FR-16, integración)', () => {
         motivo: MOTIVO,
       })
       .expect(201);
-    const res = await p.get(`/ajustes?cuenta_id=${p.cuentaId}`);
+    const res = await p.get(`/cuentas/${p.cuentaId}/ajustes`);
     expect(res.status).toBe(200);
     const ajustes = res.body.data.ajustes;
     expect(ajustes).toHaveLength(2);
@@ -74,8 +74,22 @@ describe('Listado de ajustes de saldo (FR-16, integración)', () => {
       [p.id],
     );
     await p.delete(`/ajustes/${id}`).expect(200);
-    const res = await p.get(`/ajustes?cuenta_id=${p.cuentaId}`);
+    const res = await p.get(`/cuentas/${p.cuentaId}/ajustes`);
     expect(res.status).toBe(200);
     expect(res.body.data.ajustes).toHaveLength(0);
+  });
+
+  it('responde 404 si la cuenta es de otro usuario o no existe', async () => {
+    const p = await crearPersona(app, db, 500);
+    const q = await crearPersona(app, db, 500);
+    await p.get(`/cuentas/${q.cuentaId}/ajustes`).expect(404);
+    await p
+      .get('/cuentas/11111111-1111-4111-8111-111111111111/ajustes')
+      .expect(404);
+  });
+
+  it('responde 400 si el id de cuenta no es UUID', async () => {
+    const p = await crearPersona(app, db, 500);
+    await p.get('/cuentas/abc/ajustes').expect(400);
   });
 });
