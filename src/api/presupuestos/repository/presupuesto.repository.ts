@@ -121,4 +121,18 @@ export class PresupuestoRepository
     );
     return Number(filas[0]?.creados ?? 0);
   }
+
+  async diaInicioMes(usuarioId: string): Promise<number> {
+    const filas: { dia: number }[] = await this.repository.query(
+      `
+       SELECT
+	        US.dia_inicio_mes::INT AS dia
+       FROM usuarios AS US
+       WHERE US.id = $1::UUID
+	        AND US.deleted_at IS NULL
+      `,
+      [usuarioId],
+    );
+    return filas[0]?.dia ?? 1;
+  }
 }

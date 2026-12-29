@@ -33,4 +33,7 @@ export abstract class PresupuestoInterfaceRepository extends BaseAbstractReposit
   ): Promise<CategoriaPresupuestable | null>;
   /** Copia los presupuestos del mes anterior; devuelve cuántos creó. */
   abstract copiarMesAnterior(usuarioId: string, mes: string): Promise<number>;
+
+  /** Día de inicio de mes del perfil (1 si no hay). */
+  abstract diaInicioMes(usuarioId: string): Promise<number>;
 }

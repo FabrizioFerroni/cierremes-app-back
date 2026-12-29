@@ -21,6 +21,7 @@ import {
 } from '../messages/presupuesto.message';
 import { FilaProgreso } from '../interfaces/presupuesto.interface';
 import { PresupuestoInterfaceRepository } from '../repository/presupuesto.interface.repository';
+import { mesPresupuestoPorDefecto } from '../domain/periodo-presupuesto';
 import { calcularProgreso, umbralParaCopia } from '../domain/progreso';
 
 @Injectable()
@@ -57,7 +58,12 @@ export class PresupuestosService {
     const page = param.page ?? 1;
     const take = param.limit ?? DefaultPageSize.PRESUPUESTO;
     const skip = this.paginationService.calculateOffset(take, page);
-    const mes = param.mes ?? `${hoyCordoba().slice(0, 7)}-01`;
+    const mes =
+      param.mes ??
+      mesPresupuestoPorDefecto(
+        hoyCordoba(),
+        await this.presupuestos.diaInicioMes(usuarioId),
+      );
     const [lista, total] = await this.presupuestos.listarProgreso(
       usuarioId,
       mes,
