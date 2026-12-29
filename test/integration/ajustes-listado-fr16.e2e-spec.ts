@@ -4,8 +4,8 @@ import { crearApp, crearCuenta, crearPersona } from '../support/app';
 
 // FR-16 (issue #39), listado: GET /ajustes/cuenta/:cuentaId devuelve solo los ajustes vigentes
 // de esa cuenta del usuario autenticado. Contrato supuesto (pendiente de confirmar con Jensen):
-//  - respuesta 200 con data.ajustes: [{ id, usuario_id, cuenta_id, importe, direccion, fecha, motivo, nota }]
-//  - usuario_id es el UUID del usuario autenticado que registró el ajuste (AC-16.5)
+//  - respuesta 200 con data.ajustes: [{ id, usuario: { id, nombre, apellido, email }, cuenta: { id, nombre, moneda, tipo }, importe, direccion, fecha, motivo, nota }]
+//  - usuario.id es el UUID del usuario autenticado que registró el ajuste (AC-16.5); sin cuenta_id ni usuario_id sueltos
 //  - ajustes borrados lógicamente y ajustes de otra cuenta no aparecen.
 const FECHA = '2026-03-10';
 const MOTIVO = 'Corrección por arqueo';
@@ -52,19 +52,36 @@ describe('Listado de ajustes de saldo (FR-16, integración)', () => {
     const ajustes = res.body.data.ajustes;
     expect(ajustes).toHaveLength(2);
     expect(
-      ajustes.every((a: { cuenta_id: string }) => a.cuenta_id === p.cuentaId),
+      ajustes.every(
+        (a: { cuenta: { id: string } }) => a.cuenta.id === p.cuentaId,
+      ),
     ).toBe(true);
     expect(
       ajustes.map((a: { importe: number }) => Number(a.importe)).sort(),
     ).toEqual([25, 50]);
-    expect(
-      ajustes.every(
-        (a: { usuario_id: string }) =>
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-            a.usuario_id,
-          ) && a.usuario_id === p.id,
-      ),
-    ).toBe(true);
+    for (const a of ajustes) {
+      expect(a).not.toHaveProperty('cuenta_id');
+      expect(a).not.toHaveProperty('usuario_id');
+      expect(Object.keys(a.usuario).sort()).toEqual([
+        'apellido',
+        'email',
+        'id',
+        'nombre',
+      ]);
+      expect(a.usuario.id).toBe(p.id);
+      expect(a.usuario.nombre).toBe('Ana');
+      expect(a.usuario.apellido).toBe('Test');
+      expect(typeof a.usuario.email).toBe('string');
+      expect(Object.keys(a.cuenta).sort()).toEqual([
+        'id',
+        'moneda',
+        'nombre',
+        'tipo',
+      ]);
+      expect(a.cuenta.moneda).toBe('ARS');
+      expect(typeof a.cuenta.nombre).toBe('string');
+      expect(typeof a.cuenta.tipo).toBe('string');
+    }
   });
 
   it('no lista un ajuste borrado lógicamente', async () => {
