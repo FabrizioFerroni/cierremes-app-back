@@ -128,21 +128,23 @@ ALTER TABLE cuentas
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'ck_cuentas_emisor'
-      AND conrelid = 'cuentas'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE PC.conname = 'ck_cuentas_emisor'
+      AND PC.conrelid = 'cuentas'::REGCLASS
   ) THEN
     ALTER TABLE cuentas
       ADD CONSTRAINT ck_cuentas_emisor
-      CHECK (emisor IS NULL OR btrim(emisor) <> '');
+      CHECK (emisor IS NULL OR BTRIM(emisor) <> '');
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'ck_cuentas_pago_no_self'
-      AND conrelid = 'cuentas'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE PC.conname = 'ck_cuentas_pago_no_self'
+      AND PC.conrelid = 'cuentas'::REGCLASS
   ) THEN
     ALTER TABLE cuentas
       ADD CONSTRAINT ck_cuentas_pago_no_self
@@ -150,10 +152,11 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'ck_cuentas_config_solo_credito'
-      AND conrelid = 'cuentas'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE PC.conname = 'ck_cuentas_config_solo_credito'
+      AND PC.conrelid = 'cuentas'::REGCLASS
   ) THEN
     ALTER TABLE cuentas
       ADD CONSTRAINT ck_cuentas_config_solo_credito
@@ -164,10 +167,11 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'fk_cuentas_pago_habitual'
-      AND conrelid = 'cuentas'::regclass
+    SELECT
+      1
+    FROM pg_constraint AS PC
+    WHERE PC.conname = 'fk_cuentas_pago_habitual'
+      AND PC.conrelid = 'cuentas'::REGCLASS
   ) THEN
     ALTER TABLE cuentas
       ADD CONSTRAINT fk_cuentas_pago_habitual
@@ -193,14 +197,14 @@ COMMENT ON COLUMN cuentas.cuenta_pago_habitual_id IS
 -- 2.1 Calendario de cierre y vencimiento por tarjeta y mes.
 --     periodo = primer día del mes al que pertenece el resumen.
 CREATE TABLE IF NOT EXISTS tarjetas_calendario (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id        uuid        NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id        uuid        NOT NULL,
   periodo           date        NOT NULL,
   fecha_cierre      date        NOT NULL,
   fecha_vencimiento date        NOT NULL,
-  created_at        timestamptz NOT NULL DEFAULT now(),
-  updated_at        timestamptz NOT NULL DEFAULT now(),
+  created_at        timestamptz NOT NULL DEFAULT NOW(),
+  updated_at        timestamptz NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_tarjetas_calendario_periodo
     CHECK (EXTRACT(DAY FROM periodo) = 1),
@@ -225,7 +229,7 @@ CREATE INDEX IF NOT EXISTS ix_tarjetas_calendario_usuario_periodo
 
 -- 2.2 Compras con tarjeta (planes de cuotas o pago único USD).
 CREATE TABLE IF NOT EXISTS compras_tarjeta (
-  id                         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                         uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id                 uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id                 uuid          NOT NULL,
   categoria_id               uuid          NOT NULL,
@@ -239,13 +243,13 @@ CREATE TABLE IF NOT EXISTS compras_tarjeta (
   estado                     varchar(10)   NOT NULL DEFAULT 'activa',
   anulada_en                 timestamptz,
   nota_credito_movimiento_id uuid,
-  created_at                 timestamptz   NOT NULL DEFAULT now(),
-  updated_at                 timestamptz   NOT NULL DEFAULT now(),
+  created_at                 timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at                 timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_compras_tarjeta_tipo
     CHECK (tipo = 'Egreso'),
   CONSTRAINT ck_compras_tarjeta_comercio
-    CHECK (btrim(comercio) <> ''),
+    CHECK (BTRIM(comercio) <> ''),
   CONSTRAINT ck_compras_tarjeta_moneda
     CHECK (moneda IN ('ARS', 'USD')),
   CONSTRAINT ck_compras_tarjeta_importe
@@ -255,7 +259,7 @@ CREATE TABLE IF NOT EXISTS compras_tarjeta (
   CONSTRAINT ck_compras_tarjeta_primer_periodo
     CHECK (EXTRACT(DAY FROM primer_periodo) = 1),
   CONSTRAINT ck_compras_tarjeta_primer_periodo_fecha
-    CHECK (primer_periodo >= fecha - (EXTRACT(DAY FROM fecha)::int - 1)),
+    CHECK (primer_periodo >= fecha - (EXTRACT(DAY FROM fecha)::INT - 1)),
   CONSTRAINT ck_compras_usd_pago_unico
     CHECK (moneda <> 'USD' OR cantidad_cuotas = 1),
   CONSTRAINT ck_compras_tarjeta_estado
@@ -285,7 +289,7 @@ CREATE INDEX IF NOT EXISTS ix_compras_tarjeta_categoria
 -- 2.3 Cuotas generadas por compras con tarjeta. Cada cuota referencia su
 --     movimiento de egreso en la tarjeta.
 CREATE TABLE IF NOT EXISTS cuotas_tarjeta (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id        uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id        uuid          NOT NULL,
   compra_id         uuid          NOT NULL,
@@ -297,8 +301,8 @@ CREATE TABLE IF NOT EXISTS cuotas_tarjeta (
   estado            varchar(10)   NOT NULL DEFAULT 'pendiente',
   pagada_en         timestamptz,
   anulada_en        timestamptz,
-  created_at        timestamptz   NOT NULL DEFAULT now(),
-  updated_at        timestamptz   NOT NULL DEFAULT now(),
+  created_at        timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at        timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_cuotas_tarjeta_numero
     CHECK (numero BETWEEN 1 AND 60),
@@ -341,7 +345,7 @@ CREATE INDEX IF NOT EXISTS ix_cuotas_tarjeta_vencimiento
 
 -- 2.4 Suscripciones mensuales con tarjeta (sin número fijo de cuotas).
 CREATE TABLE IF NOT EXISTS suscripciones_tarjeta (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id            uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id    uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id    uuid          NOT NULL,
   categoria_id  uuid          NOT NULL,
@@ -354,13 +358,13 @@ CREATE TABLE IF NOT EXISTS suscripciones_tarjeta (
   fecha_inicio  date          NOT NULL,
   fecha_fin     date,
   estado        varchar(10)   NOT NULL DEFAULT 'activa',
-  created_at    timestamptz   NOT NULL DEFAULT now(),
-  updated_at    timestamptz   NOT NULL DEFAULT now(),
+  created_at    timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at    timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_suscripciones_tarjeta_tipo
     CHECK (tipo = 'Egreso'),
   CONSTRAINT ck_suscripciones_tarjeta_concepto
-    CHECK (btrim(concepto) <> ''),
+    CHECK (BTRIM(concepto) <> ''),
   CONSTRAINT ck_suscripciones_tarjeta_moneda
     CHECK (moneda IN ('ARS', 'USD')),
   CONSTRAINT ck_suscripciones_tarjeta_importe
@@ -395,7 +399,7 @@ CREATE INDEX IF NOT EXISTS ix_suscripciones_tarjeta_categoria
 
 -- 2.5 Cargos mensuales generados por las suscripciones con tarjeta.
 CREATE TABLE IF NOT EXISTS cargos_suscripcion_tarjeta (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id        uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id        uuid          NOT NULL,
   suscripcion_id    uuid          NOT NULL,
@@ -408,8 +412,8 @@ CREATE TABLE IF NOT EXISTS cargos_suscripcion_tarjeta (
   estado            varchar(10)   NOT NULL DEFAULT 'pendiente',
   pagado_en         timestamptz,
   anulado_en        timestamptz,
-  created_at        timestamptz   NOT NULL DEFAULT now(),
-  updated_at        timestamptz   NOT NULL DEFAULT now(),
+  created_at        timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at        timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_cargos_suscripcion_tarjeta_periodo
     CHECK (EXTRACT(DAY FROM periodo) = 1),
@@ -448,14 +452,14 @@ CREATE INDEX IF NOT EXISTS ix_cargos_suscripcion_tarjeta_vencimiento
 
 -- 2.6 Resumen mensual por tarjeta y período.
 CREATE TABLE IF NOT EXISTS resumenes_tarjeta (
-  id                          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                          uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id                  uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id                  uuid          NOT NULL,
   periodo                     date          NOT NULL,
   fecha_cierre                date          NOT NULL,
   fecha_vencimiento           date          NOT NULL,
   estado                      varchar(12)   NOT NULL DEFAULT 'abierto',
-  listo_banco                 boolean       NOT NULL DEFAULT false,
+  listo_banco                 boolean       NOT NULL DEFAULT FALSE,
   listo_banco_en              timestamptz,
   saldo_anterior              numeric(18,2) NOT NULL DEFAULT 0,
   consumos_ars                numeric(18,2) NOT NULL DEFAULT 0,
@@ -471,8 +475,8 @@ CREATE TABLE IF NOT EXISTS resumenes_tarjeta (
   saldo_cierre_ars            numeric(18,2) NOT NULL DEFAULT 0,
   saldo_cierre_usd            numeric(18,2) NOT NULL DEFAULT 0,
   pago_minimo                 numeric(18,2) NOT NULL DEFAULT 0,
-  created_at                  timestamptz   NOT NULL DEFAULT now(),
-  updated_at                  timestamptz   NOT NULL DEFAULT now(),
+  created_at                  timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at                  timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_resumenes_tarjeta_periodo
     CHECK (EXTRACT(DAY FROM periodo) = 1),
@@ -513,7 +517,7 @@ CREATE INDEX IF NOT EXISTS ix_resumenes_tarjeta_usuario_estado
 
 -- 2.7 Pagos totales o parciales del resumen/tarjeta.
 CREATE TABLE IF NOT EXISTS pagos_tarjeta (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id        uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id        uuid          NOT NULL,
   resumen_id        uuid,
@@ -526,8 +530,8 @@ CREATE TABLE IF NOT EXISTS pagos_tarjeta (
   importe_aplicado  numeric(18,2) NOT NULL,
   tipo_cambio       numeric(18,8) NOT NULL DEFAULT 1,
   fecha_tipo_cambio date,
-  created_at        timestamptz   NOT NULL DEFAULT now(),
-  updated_at        timestamptz   NOT NULL DEFAULT now(),
+  created_at        timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at        timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_pagos_tarjeta_moneda_origen
     CHECK (moneda_origen ~ '^[A-Z]{3}$'),
@@ -561,7 +565,7 @@ CREATE INDEX IF NOT EXISTS ix_pagos_tarjeta_resumen
 
 -- 2.8 Conciliación del resumen con el archivo del banco y diferencias.
 CREATE TABLE IF NOT EXISTS conciliaciones_tarjeta (
-  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id             uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id     uuid        NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id     uuid        NOT NULL,
   resumen_id     uuid        NOT NULL,
@@ -570,13 +574,13 @@ CREATE TABLE IF NOT EXISTS conciliaciones_tarjeta (
   hash_archivo   text,
   tamano_bytes   bigint,
   estado         varchar(12) NOT NULL DEFAULT 'pendiente',
-  subido_en      timestamptz NOT NULL DEFAULT now(),
+  subido_en      timestamptz NOT NULL DEFAULT NOW(),
   procesado_en   timestamptz,
-  created_at     timestamptz NOT NULL DEFAULT now(),
-  updated_at     timestamptz NOT NULL DEFAULT now(),
+  created_at     timestamptz NOT NULL DEFAULT NOW(),
+  updated_at     timestamptz NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_conciliaciones_tarjeta_nombre
-    CHECK (btrim(nombre_archivo) <> ''),
+    CHECK (BTRIM(nombre_archivo) <> ''),
   CONSTRAINT ck_conciliaciones_tarjeta_formato
     CHECK (formato IN ('pdf', 'csv', 'xlsx')),
   CONSTRAINT ck_conciliaciones_tarjeta_tamano
@@ -597,7 +601,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_conciliaciones_tarjeta_hash
   WHERE hash_archivo IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS diferencias_conciliacion_tarjeta (
-  id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                   uuid PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
   usuario_id           uuid          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
   tarjeta_id           uuid          NOT NULL,
   conciliacion_id      uuid          NOT NULL,
@@ -610,10 +614,10 @@ CREATE TABLE IF NOT EXISTS diferencias_conciliacion_tarjeta (
   importe_registrado   numeric(18,2),
   moneda_registrada    char(3),
   estado               varchar(12)   NOT NULL DEFAULT 'pendiente',
-  creada_en            timestamptz   NOT NULL DEFAULT now(),
+  creada_en            timestamptz   NOT NULL DEFAULT NOW(),
   revisada_en          timestamptz,
-  created_at           timestamptz   NOT NULL DEFAULT now(),
-  updated_at           timestamptz   NOT NULL DEFAULT now(),
+  created_at           timestamptz   NOT NULL DEFAULT NOW(),
+  updated_at           timestamptz   NOT NULL DEFAULT NOW(),
 
   CONSTRAINT ck_diferencias_conciliacion_tipo
     CHECK (tipo IN (
@@ -627,7 +631,7 @@ CREATE TABLE IF NOT EXISTS diferencias_conciliacion_tarjeta (
   CONSTRAINT ck_diferencias_conciliacion_referencia
     CHECK ((referencia_tipo IS NULL) = (referencia_id IS NULL)),
   CONSTRAINT ck_diferencias_conciliacion_descripcion
-    CHECK (btrim(descripcion) <> ''),
+    CHECK (BTRIM(descripcion) <> ''),
   CONSTRAINT ck_diferencias_conciliacion_importe_banco
     CHECK (importe_banco IS NULL OR importe_banco >= 0),
   CONSTRAINT ck_diferencias_conciliacion_importe_registrado
@@ -665,8 +669,8 @@ LANGUAGE sql
 IMMUTABLE
 AS $$
   SELECT CASE
-    WHEN p_numero < p_cantidad THEN round(p_importe_total / p_cantidad, 2)
-    ELSE p_importe_total - round(p_importe_total / p_cantidad, 2) * (p_cantidad - 1)
+    WHEN p_numero < p_cantidad THEN ROUND(p_importe_total / p_cantidad, 2)
+    ELSE p_importe_total - ROUND(p_importe_total / p_cantidad, 2) * (p_cantidad - 1)
   END;
 $$;
 
@@ -685,23 +689,24 @@ DECLARE
   v_periodo date;
   v_cierre  date;
 BEGIN
-  v_periodo := date_trunc('month', p_fecha)::date;
+  v_periodo := DATE_TRUNC('month', p_fecha)::DATE;
 
-  SELECT TC.fecha_cierre
+  SELECT
+    TC.fecha_cierre
     INTO v_cierre
     FROM tarjetas_calendario AS TC
    WHERE TC.tarjeta_id = p_tarjeta_id
      AND TC.periodo = v_periodo;
 
   IF v_cierre IS NULL THEN
-    v_cierre := (v_periodo + INTERVAL '1 month - 1 day')::date;
+    v_cierre := (v_periodo + INTERVAL '1 month - 1 day')::DATE;
   END IF;
 
   IF p_fecha <= v_cierre THEN
     RETURN v_periodo;
   END IF;
 
-  RETURN (v_periodo + INTERVAL '1 month')::date;
+  RETURN (v_periodo + INTERVAL '1 month')::DATE;
 END;
 $$;
 
@@ -713,7 +718,8 @@ RETURNS date
 LANGUAGE sql
 STABLE
 AS $$
-  SELECT TC.fecha_vencimiento
+  SELECT
+    TC.fecha_vencimiento
     FROM tarjetas_calendario AS TC
    WHERE TC.tarjeta_id = p_tarjeta_id
      AND TC.periodo = p_periodo;
@@ -725,7 +731,7 @@ $$;
 CREATE OR REPLACE FUNCTION fn_validar_tarjeta_credito(
   p_tarjeta_id uuid,
   p_usuario_id uuid,
-  p_exigir_activa boolean DEFAULT true
+  p_exigir_activa boolean DEFAULT TRUE
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -735,8 +741,14 @@ DECLARE
   v_deleted   timestamptz;
   v_archivada timestamptz;
 BEGIN
-  SELECT CU.tipo, CU.deleted_at, CU.archivada_en
-    INTO v_tipo, v_deleted, v_archivada
+  SELECT
+    CU.tipo,
+    CU.deleted_at,
+    CU.archivada_en
+    INTO
+      v_tipo,
+      v_deleted,
+      v_archivada
     FROM cuentas AS CU
    WHERE CU.id = p_tarjeta_id
      AND CU.usuario_id = p_usuario_id;
@@ -779,7 +791,7 @@ DECLARE
   v_exigir_activa boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
@@ -789,7 +801,8 @@ BEGIN
     IF (NEW.fecha_cierre IS DISTINCT FROM OLD.fecha_cierre
         OR NEW.fecha_vencimiento IS DISTINCT FROM OLD.fecha_vencimiento)
        AND EXISTS (
-         SELECT 1
+         SELECT
+           1
            FROM resumenes_tarjeta AS RE
           WHERE RE.tarjeta_id = OLD.tarjeta_id
             AND RE.periodo = OLD.periodo
@@ -825,11 +838,11 @@ DECLARE
   v_mov_cuenta    uuid;
   v_mov_usuario   uuid;
   v_mov_deleted   timestamptz;
-  v_revisar_nota  boolean := false;
+  v_revisar_nota  boolean := FALSE;
   v_revisar_periodo boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
@@ -863,7 +876,8 @@ BEGIN
         OR NEW.cantidad_cuotas IS DISTINCT FROM OLD.cantidad_cuotas
         OR NEW.moneda IS DISTINCT FROM OLD.moneda)
        AND EXISTS (
-         SELECT 1
+         SELECT
+           1
            FROM cuotas_tarjeta AS CU
           WHERE CU.compra_id = OLD.id
             AND CU.estado = 'pagada'
@@ -876,15 +890,23 @@ BEGIN
 
   IF NEW.nota_credito_movimiento_id IS NOT NULL THEN
     IF TG_OP = 'INSERT' THEN
-      v_revisar_nota := true;
+      v_revisar_nota := TRUE;
     ELSE
       v_revisar_nota := NEW.nota_credito_movimiento_id IS DISTINCT FROM OLD.nota_credito_movimiento_id;
     END IF;
   END IF;
 
   IF v_revisar_nota THEN
-    SELECT MO.tipo, MO.cuenta_id, MO.usuario_id, MO.deleted_at
-      INTO v_mov_tipo, v_mov_cuenta, v_mov_usuario, v_mov_deleted
+    SELECT
+      MO.tipo,
+      MO.cuenta_id,
+      MO.usuario_id,
+      MO.deleted_at
+      INTO
+        v_mov_tipo,
+        v_mov_cuenta,
+        v_mov_usuario,
+        v_mov_deleted
       FROM movimientos AS MO
      WHERE MO.id = NEW.nota_credito_movimiento_id;
 
@@ -923,9 +945,11 @@ BEGIN
   END IF;
 
   SELECT
-    COUNT(*)::int,
-    COALESCE(SUM(CU.importe), 0)::numeric(18,2)
-    INTO v_cantidad, v_suma
+    COUNT(CU.id)::INT,
+    COALESCE(SUM(CU.importe), 0)::NUMERIC(18,2)
+    INTO
+      v_cantidad,
+      v_suma
     FROM cuotas_tarjeta AS CU
    WHERE CU.compra_id = NEW.id;
 
@@ -944,7 +968,8 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1
+    SELECT
+      1
       FROM cuotas_tarjeta AS CU
      WHERE CU.compra_id = NEW.id
        AND CU.importe IS DISTINCT FROM fn_importe_cuota_tarjeta(
@@ -1012,8 +1037,20 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT CO.importe_total, CO.cantidad_cuotas, CO.moneda, CO.categoria_id, CO.primer_periodo, CO.estado
-    INTO v_total, v_cantidad, v_moneda, v_categoria, v_primer, v_estado
+  SELECT
+    CO.importe_total,
+    CO.cantidad_cuotas,
+    CO.moneda,
+    CO.categoria_id,
+    CO.primer_periodo,
+    CO.estado
+    INTO
+      v_total,
+      v_cantidad,
+      v_moneda,
+      v_categoria,
+      v_primer,
+      v_estado
     FROM compras_tarjeta AS CO
    WHERE CO.id = NEW.compra_id;
 
@@ -1028,7 +1065,7 @@ BEGIN
       USING ERRCODE = 'CM033';
   END IF;
 
-  v_periodo := (v_primer + make_interval(months => (NEW.numero - 1)::int))::date;
+  v_periodo := (v_primer + MAKE_INTERVAL(months => (NEW.numero - 1)::INT))::DATE;
   IF NEW.periodo IS DISTINCT FROM v_periodo THEN
     RAISE EXCEPTION
       'El período de la cuota % debe ser %',
@@ -1051,7 +1088,7 @@ BEGIN
   END IF;
 
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
@@ -1063,11 +1100,23 @@ BEGIN
   );
 
   SELECT
-    MO.tipo, MO.cuenta_id, MO.usuario_id, MO.importe,
-    MO.moneda, MO.categoria_id, MO.fecha, MO.deleted_at
+    MO.tipo,
+    MO.cuenta_id,
+    MO.usuario_id,
+    MO.importe,
+    MO.moneda,
+    MO.categoria_id,
+    MO.fecha,
+    MO.deleted_at
     INTO
-    v_mov_tipo, v_mov_cuenta, v_mov_usuario, v_mov_importe,
-    v_mov_moneda, v_mov_cat, v_mov_fecha, v_mov_deleted
+      v_mov_tipo,
+      v_mov_cuenta,
+      v_mov_usuario,
+      v_mov_importe,
+      v_mov_moneda,
+      v_mov_cat,
+      v_mov_fecha,
+      v_mov_deleted
     FROM movimientos AS MO
    WHERE MO.id = NEW.movimiento_id;
 
@@ -1079,7 +1128,7 @@ BEGIN
           OR v_mov_moneda <> v_moneda
           OR v_mov_cat <> v_categoria
           OR v_mov_deleted IS NOT NULL
-          OR date_trunc('month', v_mov_fecha) <> date_trunc('month', NEW.fecha_vencimiento)) THEN
+          OR DATE_TRUNC('month', v_mov_fecha) <> DATE_TRUNC('month', NEW.fecha_vencimiento)) THEN
     RAISE EXCEPTION
       'La cuota debe estar respaldada por un movimiento de egreso en la tarjeta, de su categoría y moneda, imputado al mes de vencimiento'
       USING ERRCODE = 'CM029';
@@ -1102,30 +1151,30 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
-  v_era_pagada boolean := false;
+  v_era_pagada boolean := FALSE;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     v_era_pagada := OLD.estado = 'pagada';
   END IF;
 
   IF NEW.estado = 'pagada' AND NOT v_era_pagada THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 1,
-           updated_at = now()
-     WHERE id = NEW.movimiento_id
-       AND estado <> 1
-       AND fecha <= current_date;
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id
+       AND MO.estado <> 1
+       AND MO.fecha <= CURRENT_DATE;
   ELSIF NEW.estado = 'pendiente' AND v_era_pagada THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 0,
-           updated_at = now()
-     WHERE id = NEW.movimiento_id;
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id;
   ELSIF NEW.estado = 'anulada' THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 0,
-           deleted_at = COALESCE(deleted_at, now()),
-           updated_at = now()
-     WHERE id = NEW.movimiento_id;
+           deleted_at = COALESCE(MO.deleted_at, NOW()),
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id;
   END IF;
 
   RETURN NEW;
@@ -1147,7 +1196,7 @@ AS $$
 DECLARE
   v_estado_compra varchar(10);
 BEGIN
-  IF current_setting('cierremes.eliminando_cuenta', true) = OLD.usuario_id::text THEN
+  IF CURRENT_SETTING('cierremes.eliminando_cuenta', TRUE) = OLD.usuario_id::TEXT THEN
     RETURN OLD;
   END IF;
 
@@ -1157,7 +1206,8 @@ BEGIN
       USING ERRCODE = 'CM028';
   END IF;
 
-  SELECT CO.estado
+  SELECT
+    CO.estado
     INTO v_estado_compra
     FROM compras_tarjeta AS CO
    WHERE CO.id = OLD.compra_id;
@@ -1182,11 +1232,11 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  UPDATE movimientos
+  UPDATE movimientos AS MO
      SET estado = 0,
-         deleted_at = COALESCE(deleted_at, now()),
-         updated_at = now()
-   WHERE id = OLD.movimiento_id;
+         deleted_at = COALESCE(MO.deleted_at, NOW()),
+         updated_at = NOW()
+   WHERE MO.id = OLD.movimiento_id;
   RETURN OLD;
 END;
 $$;
@@ -1207,10 +1257,10 @@ DECLARE
   v_recurrente_cuenta   uuid;
   v_recurrente_frec     varchar(10);
   v_exigir_activa       boolean;
-  v_revisar_recurrente  boolean := false;
+  v_revisar_recurrente  boolean := FALSE;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
@@ -1218,7 +1268,7 @@ BEGIN
 
   IF NEW.recurrente_id IS NOT NULL THEN
     IF TG_OP = 'INSERT' THEN
-      v_revisar_recurrente := true;
+      v_revisar_recurrente := TRUE;
     ELSE
       v_revisar_recurrente := NEW.recurrente_id IS DISTINCT FROM OLD.recurrente_id
         OR NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
@@ -1226,8 +1276,14 @@ BEGIN
   END IF;
 
   IF v_revisar_recurrente THEN
-    SELECT RE.tipo, RE.cuenta_id, RE.frecuencia
-      INTO v_recurrente_tipo, v_recurrente_cuenta, v_recurrente_frec
+    SELECT
+      RE.tipo,
+      RE.cuenta_id,
+      RE.frecuencia
+      INTO
+        v_recurrente_tipo,
+        v_recurrente_cuenta,
+        v_recurrente_frec
       FROM recurrentes AS RE
      WHERE RE.id = NEW.recurrente_id
        AND RE.usuario_id = NEW.usuario_id;
@@ -1288,8 +1344,14 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT SU.moneda, SU.categoria_id, SU.estado
-    INTO v_suscripcion_moneda, v_suscripcion_cat, v_suscripcion_estado
+  SELECT
+    SU.moneda,
+    SU.categoria_id,
+    SU.estado
+    INTO
+      v_suscripcion_moneda,
+      v_suscripcion_cat,
+      v_suscripcion_estado
     FROM suscripciones_tarjeta AS SU
    WHERE SU.id = NEW.suscripcion_id;
 
@@ -1304,7 +1366,7 @@ BEGIN
   END IF;
 
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
@@ -1335,11 +1397,23 @@ BEGIN
   END IF;
 
   SELECT
-    MO.tipo, MO.cuenta_id, MO.usuario_id, MO.importe,
-    MO.moneda, MO.categoria_id, MO.fecha, MO.deleted_at
+    MO.tipo,
+    MO.cuenta_id,
+    MO.usuario_id,
+    MO.importe,
+    MO.moneda,
+    MO.categoria_id,
+    MO.fecha,
+    MO.deleted_at
     INTO
-    v_mov_tipo, v_mov_cuenta, v_mov_usuario, v_mov_importe,
-    v_mov_moneda, v_mov_cat, v_mov_fecha, v_mov_deleted
+      v_mov_tipo,
+      v_mov_cuenta,
+      v_mov_usuario,
+      v_mov_importe,
+      v_mov_moneda,
+      v_mov_cat,
+      v_mov_fecha,
+      v_mov_deleted
     FROM movimientos AS MO
    WHERE MO.id = NEW.movimiento_id;
 
@@ -1351,7 +1425,7 @@ BEGIN
           OR v_mov_moneda <> NEW.moneda
           OR v_mov_cat <> v_suscripcion_cat
           OR v_mov_deleted IS NOT NULL
-          OR date_trunc('month', v_mov_fecha) <> date_trunc('month', NEW.fecha_vencimiento)) THEN
+          OR DATE_TRUNC('month', v_mov_fecha) <> DATE_TRUNC('month', NEW.fecha_vencimiento)) THEN
     RAISE EXCEPTION
       'El cargo debe estar respaldado por un movimiento de egreso en la tarjeta, de la categoría y moneda de la suscripción, imputado al mes de vencimiento'
       USING ERRCODE = 'CM029';
@@ -1377,30 +1451,30 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
-  v_era_pagado boolean := false;
+  v_era_pagado boolean := FALSE;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     v_era_pagado := OLD.estado = 'pagado';
   END IF;
 
   IF NEW.estado = 'pagado' AND NOT v_era_pagado THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 1,
-           updated_at = now()
-     WHERE id = NEW.movimiento_id
-       AND estado <> 1
-       AND fecha <= current_date;
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id
+       AND MO.estado <> 1
+       AND MO.fecha <= CURRENT_DATE;
   ELSIF NEW.estado = 'pendiente' AND v_era_pagado THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 0,
-           updated_at = now()
-     WHERE id = NEW.movimiento_id;
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id;
   ELSIF NEW.estado = 'anulado' THEN
-    UPDATE movimientos
+    UPDATE movimientos AS MO
        SET estado = 0,
-           deleted_at = COALESCE(deleted_at, now()),
-           updated_at = now()
-     WHERE id = NEW.movimiento_id;
+           deleted_at = COALESCE(MO.deleted_at, NOW()),
+           updated_at = NOW()
+     WHERE MO.id = NEW.movimiento_id;
   END IF;
 
   RETURN NEW;
@@ -1417,7 +1491,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF current_setting('cierremes.eliminando_cuenta', true) = OLD.usuario_id::text THEN
+  IF CURRENT_SETTING('cierremes.eliminando_cuenta', TRUE) = OLD.usuario_id::TEXT THEN
     RETURN OLD;
   END IF;
 
@@ -1453,14 +1527,18 @@ DECLARE
   v_exigir_activa   boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
+    v_exigir_activa := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
   END IF;
   PERFORM fn_validar_tarjeta_credito(NEW.tarjeta_id, NEW.usuario_id, v_exigir_activa);
 
-  SELECT TC.fecha_cierre, TC.fecha_vencimiento
-    INTO v_cal_cierre, v_cal_vencimiento
+  SELECT
+    TC.fecha_cierre,
+    TC.fecha_vencimiento
+    INTO
+      v_cal_cierre,
+      v_cal_vencimiento
     FROM tarjetas_calendario AS TC
    WHERE TC.tarjeta_id = NEW.tarjeta_id
      AND TC.periodo = NEW.periodo;
@@ -1519,16 +1597,22 @@ DECLARE
   v_cambio_origen  boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    v_exigir_activa := true;
-    v_cambio_origen := true;
+    v_exigir_activa := TRUE;
+    v_cambio_origen := TRUE;
   ELSE
     v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
     v_cambio_origen := NEW.cuenta_origen_id IS DISTINCT FROM OLD.cuenta_origen_id;
   END IF;
   PERFORM fn_validar_tarjeta_credito(NEW.tarjeta_id, NEW.usuario_id, v_exigir_activa);
 
-  SELECT CU.moneda, CU.deleted_at, CU.archivada_en
-    INTO v_origen_moneda, v_origen_deleted, v_origen_archiv
+  SELECT
+    CU.moneda,
+    CU.deleted_at,
+    CU.archivada_en
+    INTO
+      v_origen_moneda,
+      v_origen_deleted,
+      v_origen_archiv
     FROM cuentas AS CU
    WHERE CU.id = NEW.cuenta_origen_id
      AND CU.usuario_id = NEW.usuario_id;
@@ -1573,12 +1657,12 @@ BEGIN
     END IF;
 
     IF NEW.moneda_origen = 'ARS' AND NEW.moneda_aplicada = 'USD'
-       AND round(NEW.importe_pagado / NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
+       AND ROUND(NEW.importe_pagado / NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
       RAISE EXCEPTION
         'El importe aplicado en USD no coincide con el importe pagado en ARS y el tipo de cambio'
         USING ERRCODE = 'CM030';
     ELSIF NEW.moneda_origen = 'USD' AND NEW.moneda_aplicada = 'ARS'
-          AND round(NEW.importe_pagado * NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
+          AND ROUND(NEW.importe_pagado * NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
       RAISE EXCEPTION
         'El importe aplicado en ARS no coincide con el importe pagado en USD y el tipo de cambio'
         USING ERRCODE = 'CM030';
@@ -1600,29 +1684,29 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1
+    SELECT
+      1
       FROM movimientos AS EG
-      INNER JOIN movimientos AS ING
-        ON ING.transferencia_id = EG.transferencia_id
-       AND ING.transferencia_tipo = EG.transferencia_tipo
-     WHERE EG.transferencia_id = NEW.transferencia_id
+      INNER JOIN movimientos AS IG ON IG.transferencia_id = EG.transferencia_id
+     WHERE IG.transferencia_tipo = EG.transferencia_tipo
+       AND EG.transferencia_id = NEW.transferencia_id
        AND EG.transferencia_tipo = 'interna'
        AND EG.usuario_id = NEW.usuario_id
-       AND ING.usuario_id = NEW.usuario_id
+       AND IG.usuario_id = NEW.usuario_id
        AND EG.tipo = 'Egreso'
-       AND ING.tipo = 'Ingreso'
+       AND IG.tipo = 'Ingreso'
        AND EG.cuenta_id = NEW.cuenta_origen_id
-       AND ING.cuenta_id = NEW.tarjeta_id
+       AND IG.cuenta_id = NEW.tarjeta_id
        AND EG.importe = NEW.importe_pagado
        AND EG.moneda = NEW.moneda_origen
-       AND ING.importe = NEW.importe_aplicado
-       AND ING.moneda = NEW.moneda_aplicada
+       AND IG.importe = NEW.importe_aplicado
+       AND IG.moneda = NEW.moneda_aplicada
        AND EG.fecha = NEW.fecha
-       AND ING.fecha = NEW.fecha
+       AND IG.fecha = NEW.fecha
        AND EG.estado = 1
-       AND ING.estado = 1
+       AND IG.estado = 1
        AND EG.deleted_at IS NULL
-       AND ING.deleted_at IS NULL
+       AND IG.deleted_at IS NULL
   ) THEN
     RAISE EXCEPTION
       'El pago debe estar respaldado por una transferencia interna completa: egreso en la cuenta origen e ingreso en la tarjeta'
@@ -1646,7 +1730,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  PERFORM fn_validar_tarjeta_credito(NEW.tarjeta_id, NEW.usuario_id, false);
+  PERFORM fn_validar_tarjeta_credito(NEW.tarjeta_id, NEW.usuario_id, FALSE);
   RETURN NEW;
 END;
 $$;
@@ -1673,7 +1757,9 @@ BEGIN
   SELECT
     CU.moneda,
     CU.tipo
-    INTO v_moneda, v_tipo
+    INTO
+      v_moneda,
+      v_tipo
     FROM cuentas AS CU
    WHERE CU.id = NEW.cuenta_id;
 
@@ -1716,8 +1802,8 @@ SELECT
   CO.moneda,
   CO.importe_total,
   CO.cantidad_cuotas,
-  COUNT(*) FILTER (WHERE CU.estado = 'pendiente')::int AS cuotas_restantes,
-  COUNT(*) FILTER (WHERE CU.estado = 'pagada')::int AS cuotas_pagadas,
+  COUNT(CU.id) FILTER (WHERE CU.estado = 'pendiente')::INT AS cuotas_restantes,
+  COUNT(CU.id) FILTER (WHERE CU.estado = 'pagada')::INT AS cuotas_pagadas,
   MIN(CU.fecha_vencimiento) FILTER (WHERE CU.estado = 'pendiente') AS proximo_vencimiento,
   MAX(CU.fecha_vencimiento) AS fecha_ultima_cuota,
   MAX(CU.numero) AS ultima_cuota_numero,
@@ -1737,7 +1823,7 @@ GROUP BY
   CO.cantidad_cuotas,
   CO.created_at,
   CO.updated_at
-HAVING COUNT(*) FILTER (WHERE CU.estado = 'pendiente') > 0;
+HAVING COUNT(CU.id) FILTER (WHERE CU.estado = 'pendiente') > 0;
 
 COMMENT ON VIEW vw_cuotas_por_terminar IS
   'FR-15 AC-15.15: compras activas con cuotas pendientes, cuántas restan y fecha de la última cuota.';
@@ -1748,7 +1834,7 @@ COMMENT ON VIEW vw_cuotas_por_terminar IS
 CREATE OR REPLACE VIEW vw_cargos_tarjeta AS
 SELECT
   CU.id,
-  'cuota'::varchar(12) AS origen,
+  'cuota'::VARCHAR(12) AS origen,
   CU.usuario_id,
   CU.tarjeta_id,
   CU.movimiento_id,
@@ -1756,14 +1842,14 @@ SELECT
   CU.fecha_vencimiento,
   CO.moneda,
   CU.importe,
-  CU.estado::varchar(10) AS estado
+  CU.estado::VARCHAR(10) AS estado
 FROM cuotas_tarjeta AS CU
 INNER JOIN compras_tarjeta AS CO ON CO.id = CU.compra_id
 WHERE CU.estado <> 'anulada'
 UNION ALL
 SELECT
   CS.id,
-  'suscripcion'::varchar(12) AS origen,
+  'suscripcion'::VARCHAR(12) AS origen,
   CS.usuario_id,
   CS.tarjeta_id,
   CS.movimiento_id,
@@ -1771,32 +1857,45 @@ SELECT
   CS.fecha_vencimiento,
   CS.moneda,
   CS.importe,
-  CASE CS.estado WHEN 'pagado' THEN 'pagada' ELSE 'pendiente' END::varchar(10) AS estado
+  CASE CS.estado WHEN 'pagado' THEN 'pagada' ELSE 'pendiente' END::VARCHAR(10) AS estado
 FROM cargos_suscripcion_tarjeta AS CS
 WHERE CS.estado <> 'anulado';
 
 -- deuda > 0 se debe; deuda < 0 es saldo a favor. Incluye cuotas futuras.
 CREATE OR REPLACE VIEW vw_deuda_tarjeta AS
 WITH monedas AS (
-  SELECT id AS tarjeta_id, moneda FROM cuentas WHERE tipo = 'Tarjeta de crédito'
+  SELECT
+    CU.id AS tarjeta_id,
+    CU.moneda
+  FROM cuentas AS CU
+  WHERE CU.tipo = 'Tarjeta de crédito'
   UNION
-  SELECT MO.cuenta_id, MO.moneda
+  SELECT
+    MO.cuenta_id,
+    MO.moneda
   FROM movimientos AS MO
   INNER JOIN cuentas AS CU ON CU.id = MO.cuenta_id
-  WHERE CU.tipo = 'Tarjeta de crédito' AND MO.deleted_at IS NULL
+  WHERE CU.tipo = 'Tarjeta de crédito'
+    AND MO.deleted_at IS NULL
 ),
 totales AS (
   SELECT
     MS.cuenta_id AS tarjeta_id,
     MS.moneda,
     COALESCE(SUM(MS.importe_firmado) FILTER (WHERE MS.estado = 1), 0) AS registrado,
-    COALESCE(SUM(MS.importe) FILTER (
-      WHERE MS.estado = 0
-        AND EXISTS (SELECT 1 FROM vw_cargos_tarjeta AS CT WHERE CT.movimiento_id = MS.id)
-    ), 0) AS pendiente
+    COALESCE(SUM(MS.importe) FILTER (WHERE MS.estado = 0 AND CG.movimiento_id IS NOT NULL), 0) AS pendiente
   FROM vw_movimientos_saldo AS MS
+  LEFT JOIN LATERAL (
+    SELECT
+      CT.movimiento_id
+    FROM vw_cargos_tarjeta AS CT
+    WHERE CT.movimiento_id = MS.id
+    LIMIT 1
+  ) AS CG ON TRUE
   WHERE MS.deleted_at IS NULL
-  GROUP BY MS.cuenta_id, MS.moneda
+  GROUP BY
+    MS.cuenta_id,
+    MS.moneda
 ),
 deuda AS (
   SELECT
@@ -1804,24 +1903,24 @@ deuda AS (
     CU.id AS tarjeta_id,
     MN.moneda,
     (
-      COALESCE(TOT.pendiente, 0)
-      - COALESCE(TOT.registrado, 0)
+      COALESCE(TT.pendiente, 0)
+      - COALESCE(TT.registrado, 0)
       - CASE WHEN MN.moneda = CU.moneda THEN CU.saldo_inicial ELSE 0 END
-    )::numeric(18,2) AS deuda,
+    )::NUMERIC(18,2) AS deuda,
     CASE WHEN MN.moneda = CU.moneda THEN CU.limite_credito END AS limite_credito
   FROM monedas AS MN
   INNER JOIN cuentas AS CU ON CU.id = MN.tarjeta_id
-  LEFT JOIN totales AS TOT ON TOT.tarjeta_id = MN.tarjeta_id AND TOT.moneda = MN.moneda
+  LEFT JOIN totales AS TT ON TT.tarjeta_id = MN.tarjeta_id AND TT.moneda = MN.moneda
   WHERE CU.deleted_at IS NULL
 )
 SELECT
-  usuario_id,
-  tarjeta_id,
-  moneda,
-  deuda,
-  limite_credito,
-  (limite_credito - deuda)::numeric(18,2) AS disponible
-FROM deuda;
+  DE.usuario_id,
+  DE.tarjeta_id,
+  DE.moneda,
+  DE.deuda,
+  DE.limite_credito,
+  (DE.limite_credito - DE.deuda)::NUMERIC(18,2) AS disponible
+FROM deuda AS DE;
 
 -- ---------------------------------------------------------------------------
 -- 6.2 El calendario manda sobre lo pendiente del mes
@@ -1831,41 +1930,42 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  UPDATE resumenes_tarjeta
+  UPDATE resumenes_tarjeta AS RE
      SET fecha_cierre = NEW.fecha_cierre,
          fecha_vencimiento = NEW.fecha_vencimiento,
-         updated_at = now()
-   WHERE tarjeta_id = NEW.tarjeta_id
-     AND periodo = NEW.periodo
-     AND estado = 'abierto';
+         updated_at = NOW()
+   WHERE RE.tarjeta_id = NEW.tarjeta_id
+     AND RE.periodo = NEW.periodo
+     AND RE.estado = 'abierto';
 
   -- Primero el movimiento: la validación de la cuota exige el mismo mes.
-  UPDATE movimientos
+  UPDATE movimientos AS MO
      SET fecha = NEW.fecha_vencimiento,
-         updated_at = now()
-   WHERE estado = 0
-     AND deleted_at IS NULL
-     AND id IN (
-       SELECT movimiento_id
-         FROM vw_cargos_tarjeta
-        WHERE tarjeta_id = NEW.tarjeta_id
-          AND periodo = NEW.periodo
-          AND estado = 'pendiente'
+         updated_at = NOW()
+   WHERE MO.estado = 0
+     AND MO.deleted_at IS NULL
+     AND MO.id IN (
+       SELECT
+         CT.movimiento_id
+         FROM vw_cargos_tarjeta AS CT
+        WHERE CT.tarjeta_id = NEW.tarjeta_id
+          AND CT.periodo = NEW.periodo
+          AND CT.estado = 'pendiente'
      );
 
-  UPDATE cuotas_tarjeta
+  UPDATE cuotas_tarjeta AS CU
      SET fecha_vencimiento = NEW.fecha_vencimiento,
-         updated_at = now()
-   WHERE tarjeta_id = NEW.tarjeta_id
-     AND periodo = NEW.periodo
-     AND estado = 'pendiente';
+         updated_at = NOW()
+   WHERE CU.tarjeta_id = NEW.tarjeta_id
+     AND CU.periodo = NEW.periodo
+     AND CU.estado = 'pendiente';
 
-  UPDATE cargos_suscripcion_tarjeta
+  UPDATE cargos_suscripcion_tarjeta AS CS
      SET fecha_vencimiento = NEW.fecha_vencimiento,
-         updated_at = now()
-   WHERE tarjeta_id = NEW.tarjeta_id
-     AND periodo = NEW.periodo
-     AND estado = 'pendiente';
+         updated_at = NOW()
+   WHERE CS.tarjeta_id = NEW.tarjeta_id
+     AND CS.periodo = NEW.periodo
+     AND CS.estado = 'pendiente';
 
   RETURN NEW;
 END;
@@ -1889,7 +1989,12 @@ BEGIN
        OR (NEW.importe, NEW.cuenta_id, NEW.moneda, NEW.tipo, NEW.categoria_id)
           IS DISTINCT FROM (OLD.importe, OLD.cuenta_id, OLD.moneda, OLD.tipo, OLD.categoria_id)
      )
-     AND EXISTS (SELECT 1 FROM vw_cargos_tarjeta AS CT WHERE CT.movimiento_id = OLD.id) THEN
+     AND EXISTS (
+       SELECT
+         1
+         FROM vw_cargos_tarjeta AS CT
+        WHERE CT.movimiento_id = OLD.id
+     ) THEN
     RAISE EXCEPTION
       'El movimiento pertenece a una cuota o suscripción de tarjeta: modificalo desde la tarjeta'
       USING ERRCODE = 'CM029';
@@ -1914,7 +2019,7 @@ AS $$
 DECLARE
   v_cuenta uuid;
 BEGIN
-  IF p_cuentas IS NULL OR COALESCE(array_length(p_cuentas, 1), 0) = 0 THEN
+  IF p_cuentas IS NULL OR COALESCE(ARRAY_LENGTH(p_cuentas, 1), 0) = 0 THEN
     RETURN;
   END IF;
 
@@ -1922,28 +2027,30 @@ BEGIN
   -- toma una foto nueva y una transacción concurrente espera y ve lo confirmado,
   -- sin pisar el saldo ni interbloquearse con otra que toque las mismas cuentas.
   PERFORM 1
-    FROM cuentas
-   WHERE id = ANY(p_cuentas)
-   ORDER BY id
+    FROM cuentas AS CU
+   WHERE CU.id = ANY(p_cuentas)
+   ORDER BY CU.id
    FOR NO KEY UPDATE;
 
   FOR v_cuenta IN
-    SELECT DISTINCT C.id
-      FROM cuentas AS C
-     WHERE C.id = ANY(p_cuentas)
-     ORDER BY C.id
+    SELECT DISTINCT
+      CC.id
+      FROM cuentas AS CC
+     WHERE CC.id = ANY(p_cuentas)
+     ORDER BY CC.id
   LOOP
-    UPDATE cuentas c
-       SET saldo = c.saldo_inicial + COALESCE((
-             SELECT SUM(MS.importe_firmado)
+    UPDATE cuentas AS CU
+       SET saldo = CU.saldo_inicial + COALESCE((
+             SELECT
+               SUM(MS.importe_firmado)
                FROM vw_movimientos_saldo AS MS
-              WHERE MS.cuenta_id = c.id
+              WHERE MS.cuenta_id = CU.id
                 AND MS.estado = 1
                 AND MS.deleted_at IS NULL
-                AND MS.moneda = c.moneda
+                AND MS.moneda = CU.moneda
            ), 0),
-           updated_at = now()
-     WHERE c.id = v_cuenta;
+           updated_at = NOW()
+     WHERE CU.id = v_cuenta;
   END LOOP;
 END;
 $$;
@@ -1955,12 +2062,8 @@ CREATE OR REPLACE VIEW vw_presupuestos_progreso AS
 WITH gastos AS (
   SELECT
     PR.id AS presupuesto_id,
-    COALESCE(SUM(MO.importe) FILTER (WHERE MO.estado = 1 OR EXISTS (
-      SELECT 1 FROM vw_cargos_tarjeta AS CT WHERE CT.movimiento_id = MO.id
-    )), 0)::NUMERIC(18,2) AS pagado,
-    COALESCE(SUM(MO.importe) FILTER (WHERE MO.estado = 0 AND NOT EXISTS (
-      SELECT 1 FROM vw_cargos_tarjeta AS CT WHERE CT.movimiento_id = MO.id
-    )), 0)::NUMERIC(18,2) AS pendiente
+    COALESCE(SUM(MO.importe) FILTER (WHERE MO.estado = 1 OR CG.movimiento_id IS NOT NULL), 0)::NUMERIC(18,2) AS pagado,
+    COALESCE(SUM(MO.importe) FILTER (WHERE MO.estado = 0 AND CG.movimiento_id IS NULL), 0)::NUMERIC(18,2) AS pendiente
   FROM presupuestos AS PR
   LEFT JOIN movimientos AS MO ON MO.usuario_id = PR.usuario_id
     AND MO.fecha BETWEEN PR.periodo_inicio AND PR.periodo_fin
@@ -1974,7 +2077,8 @@ WITH gastos AS (
     AND (
       MO.transferencia_tipo IS DISTINCT FROM 'externa'
       OR EXISTS (
-        SELECT 1
+        SELECT
+          1
         FROM presupuestos AS PX
         WHERE PX.usuario_id = MO.usuario_id
           AND PX.categoria_id = MO.categoria_id
@@ -1982,6 +2086,13 @@ WITH gastos AS (
           AND MO.fecha BETWEEN PX.periodo_inicio AND PX.periodo_fin
       )
     )
+  LEFT JOIN LATERAL (
+    SELECT
+      CT.movimiento_id
+    FROM vw_cargos_tarjeta AS CT
+    WHERE CT.movimiento_id = MO.id
+    LIMIT 1
+  ) AS CG ON TRUE
   WHERE PR.deleted_at IS NULL
   GROUP BY PR.id
 )
