@@ -289,3 +289,97 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
     expect(String(fila.fecha_ultima_cuota).slice(0, 10)).toBe('2027-12-27');
   });
 });
+
+// Forma de respuesta anidada (pedido de Fabrizio, TDD): objeto tarjeta en cuotas por terminar,
+// y objetos categoria y movimiento dentro de cada cuota de las compras.
+describe('Tarjetas FR-15: forma de respuesta con objetos anidados', () => {
+  let app: INestApplication;
+  let db: DataSource;
+
+  beforeAll(async () => ({ app, db } = await crearApp()));
+  afterAll(() => app.close());
+
+  async function tarjetaDePrueba(p: { cuentaId: string }, nombre: string) {
+    await db.query('UPDATE cuentas SET tipo = $1, nombre = $2 WHERE id = $3', [
+      TIPO_TARJETA,
+      nombre,
+      p.cuentaId,
+    ]);
+    return p.cuentaId;
+  }
+
+  it('cuotas por terminar: cada item trae el objeto tarjeta con id, nombre, moneda y tipo', async () => {
+    const p = await crearPersona(app, db, 500);
+    const tarjetaId = await tarjetaDePrueba(p, 'FR15 forma tarjeta');
+    await p
+      .post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'FR15-FORMA-TARJETA',
+        fecha: '2026-12-20',
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        total: 300,
+        cantidad_cuotas: 3,
+      })
+      .expect(201);
+    const compra = await p.get(`/tarjetas/${tarjetaId}/compras`);
+    const compraId = compra.body.data.compras[0].id;
+    const res = await p.get('/tarjetas/cuotas-por-terminar');
+    expect(res.status).toBe(200);
+    const fila = res.body.data.compras.find(
+      (c: { compra_id: string }) => c.compra_id === compraId,
+    );
+    expect(fila).toBeDefined();
+    expect(fila.tarjeta).toBeDefined();
+    expect(Object.keys(fila.tarjeta).sort()).toEqual([
+      'id',
+      'moneda',
+      'nombre',
+      'tipo',
+    ]);
+    expect(fila.tarjeta).toMatchObject({
+      id: tarjetaId,
+      nombre: 'FR15 forma tarjeta',
+      tipo: TIPO_TARJETA,
+    });
+  });
+
+  it('compras: cada cuota trae categoria (id, nombre) y movimiento (id, importe, fecha, estado)', async () => {
+    const p = await crearPersona(app, db, 500);
+    const tarjetaId = await tarjetaDePrueba(p, 'FR15 forma cuotas');
+    await p
+      .post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'FR15-FORMA-CUOTAS',
+        fecha: '2026-12-20',
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        total: 300,
+        cantidad_cuotas: 3,
+      })
+      .expect(201);
+    const res = await p.get(`/tarjetas/${tarjetaId}/compras`);
+    expect(res.status).toBe(200);
+    const categorias: { nombre: string }[] = await db.query(
+      'SELECT nombre FROM categorias WHERE id = $1',
+      [p.egresoId],
+    );
+    const cuotas = res.body.data.compras[0].cuotas;
+    expect(cuotas).toHaveLength(3);
+    for (const cuota of cuotas) {
+      expect(cuota.categoria).toBeDefined();
+      expect(Object.keys(cuota.categoria).sort()).toEqual(['id', 'nombre']);
+      expect(cuota.categoria).toMatchObject({
+        id: p.egresoId,
+        nombre: categorias[0].nombre,
+      });
+      expect(cuota.movimiento).toBeDefined();
+      expect(Object.keys(cuota.movimiento).sort()).toEqual([
+        'estado',
+        'fecha',
+        'id',
+        'importe',
+      ]);
+      expect(cuota.movimiento.id).toBe(cuota.movimiento_id);
+      expect(Number(cuota.movimiento.importe)).toBe(Number(cuota.importe));
+    }
+  });
+});
