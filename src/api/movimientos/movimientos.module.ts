@@ -11,35 +11,19 @@ import { MovimientosController } from './controller/movimientos.controller';
 import { TransferenciasController } from './controller/transferencias.controller';
 import { TransferenciasService } from './service/transferencias.service';
 
-import { AjusteEntity } from './entity/ajuste.entity';
-import { AjusteInterfaceRepository } from './repository/ajuste.interface.repository';
-import { AjusteRepository } from './repository/ajuste.repository';
-import { AjusteService } from './service/ajuste.service';
-import { AjustesController } from './controller/ajustes.controller';
-import { CuentaAjustesController } from './controller/cuenta-ajustes.controller';
 import { UnidadDeTrabajoMovimientos } from './repository/movimientos.unit-of-work';
 import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimientos.unit-of-work';
 
 @Module({
-  controllers: [
-    MovimientosController,
-    TransferenciasController,
-    AjustesController,
-    CuentaAjustesController,
-  ],
+  controllers: [MovimientosController, TransferenciasController],
   imports: [
-    TypeOrmModule.forFeature([MovimientoEntity, AjusteEntity]),
+    TypeOrmModule.forFeature([MovimientoEntity]),
     UsuarioModule,
     CoreModule,
   ],
   providers: [
     MovimientosService,
     TransferenciasService,
-    AjusteService,
-    {
-      provide: AjusteInterfaceRepository,
-      useClass: AjusteRepository,
-    },
     {
       provide: MovimientoInterfaceRepository,
       useClass: MovimientoRepository,

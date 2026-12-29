@@ -1,4 +1,4 @@
-import { AjusteEntity } from '@/api/movimientos/entity/ajuste.entity';
+import { AjusteEntity } from '@/api/ajustes/entity/ajuste.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { configApp } from '../app/config.app';
 import { Logger as NestLogger, Module } from '@nestjs/common';

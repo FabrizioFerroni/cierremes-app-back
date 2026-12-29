@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -41,6 +42,18 @@ export class AjustesController {
     @Body() dto: AjusteDto,
   ) {
     return await this.ajusteService.create(usuario_id, dto);
+  }
+
+  @Get('cuenta/:cuentaId')
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Lista los ajustes vigentes de una cuenta' })
+  async findAll(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('cuentaId', ParseUUIDPipe) cuentaId: string,
+  ) {
+    return await this.ajusteService.listar(usuario_id, cuentaId);
   }
 
   @Put(':id')
