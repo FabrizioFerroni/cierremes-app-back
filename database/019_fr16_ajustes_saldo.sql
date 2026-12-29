@@ -31,8 +31,10 @@
 --      Los ajustes se aplican de inmediato: no existe estado Pendiente.
 --   3. recalcular_saldo_cuenta() ahora suma importe_firmado de
 --      vw_movimientos_saldo (estado = 1 y deleted_at IS NULL). El caché
---      cuentas.saldo incluye ambos orígenes y se mantiene con los triggers
---      de movimientos y de ajustes_saldo.
+--      cuentas.saldo incluye ambos orígenes y se mantiene con triggers POR
+--      SENTENCIA en movimientos y ajustes_saldo (tablas de transición): una
+--      carga masiva recalcula una sola vez las cuentas afectadas, no una vez
+--      por fila (evita el costo O(n²) en el INSERT ... SELECT de 5.000 filas).
 --   4. vw_movimientos_periodo y vw_movimientos_consolidado se recrean a
 --      partir de vw_movimientos_saldo para que los reportes y el consolidado
 --      multimoneda vean también los ajustes. En consolidado se agregan
@@ -220,61 +222,214 @@ COMMENT ON VIEW vw_movimientos_saldo IS
 -- ---------------------------------------------------------------------------
 -- 3. El saldo en caché sale de la vista única
 -- ---------------------------------------------------------------------------
+-- Bloquea y recalcula una o varias cuentas una sola vez por sentencia. Se usa
+-- con las tablas de transición de los triggers de sentencia: una carga masiva
+-- de N movimientos no recalcula N veces el saldo (evita O(n²) y el timeout).
+CREATE OR REPLACE FUNCTION recalcular_saldos_cuentas(p_cuentas uuid[])
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuenta uuid;
+BEGIN
+  IF p_cuentas IS NULL OR COALESCE(array_length(p_cuentas, 1), 0) = 0 THEN
+    RETURN;
+  END IF;
+
+  -- Bloquea todas las cuentas afectadas en orden fijo: así el UPDATE siguiente
+  -- toma una foto nueva y una transacción concurrente espera y ve lo confirmado,
+  -- sin pisar el saldo ni interbloquearse con otra que toque las mismas cuentas.
+  PERFORM 1
+    FROM cuentas
+   WHERE id = ANY(p_cuentas)
+   ORDER BY id
+   FOR NO KEY UPDATE;
+
+  FOR v_cuenta IN
+    SELECT DISTINCT C.id
+      FROM cuentas AS C
+     WHERE C.id = ANY(p_cuentas)
+     ORDER BY C.id
+  LOOP
+    UPDATE cuentas c
+       SET saldo = c.saldo_inicial + COALESCE((
+             SELECT SUM(MS.importe_firmado)
+               FROM vw_movimientos_saldo AS MS
+              WHERE MS.cuenta_id = c.id
+                AND MS.estado = 1
+                AND MS.deleted_at IS NULL
+           ), 0),
+           updated_at = now()
+     WHERE c.id = v_cuenta;
+  END LOOP;
+END;
+$$;
+
+-- Se conserva la firma de una cuenta: la usan trg_cuentas_saldo_inicial y la API.
 CREATE OR REPLACE FUNCTION recalcular_saldo_cuenta(p_cuenta_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  -- Primero se bloquea la cuenta: así el UPDATE siguiente toma una foto nueva y
-  -- ve lo que confirmaron las transacciones concurrentes. Sin esto, dos altas
-  -- simultáneas (de movimientos o ajustes) se pisan el saldo.
-  PERFORM 1 FROM cuentas WHERE id = p_cuenta_id FOR NO KEY UPDATE;
-
-  UPDATE cuentas c
-     SET saldo = c.saldo_inicial + COALESCE((
-           SELECT SUM(MS.importe_firmado)
-             FROM vw_movimientos_saldo AS MS
-            WHERE MS.cuenta_id = c.id
-              AND MS.estado = 1
-              AND MS.deleted_at IS NULL
-         ), 0),
-         updated_at = now()
-   WHERE c.id = p_cuenta_id;
+  PERFORM recalcular_saldos_cuentas(ARRAY[p_cuenta_id]::uuid[]);
 END;
 $$;
 
 -- ---------------------------------------------------------------------------
 -- 4. Triggers de saldo y validaciones de ajustes_saldo
+--    Los triggers de saldo son POR SENTENCIA con tablas de transición:
+--    recalculan una vez las cuentas afectadas (no una vez por fila).
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION trg_ajustes_saldo_recalcular()
+CREATE OR REPLACE FUNCTION trg_movimientos_saldo_ins()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
+DECLARE
+  v_cuentas uuid[];
 BEGIN
-  IF TG_OP = 'INSERT' THEN
-    PERFORM recalcular_saldo_cuenta(NEW.cuenta_id);
-  ELSIF TG_OP = 'UPDATE' THEN
-    IF NEW.cuenta_id IS DISTINCT FROM OLD.cuenta_id THEN
-      -- Al cambiar de cuenta se bloquean las dos en orden fijo (evita interbloqueos).
-      PERFORM 1 FROM cuentas
-        WHERE id IN (OLD.cuenta_id, NEW.cuenta_id)
-        ORDER BY id
-        FOR NO KEY UPDATE;
-      PERFORM recalcular_saldo_cuenta(OLD.cuenta_id);
-    END IF;
-    PERFORM recalcular_saldo_cuenta(NEW.cuenta_id);
-  ELSIF TG_OP = 'DELETE' THEN
-    PERFORM recalcular_saldo_cuenta(OLD.cuenta_id);
-  END IF;
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM nuevos
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
+  RETURN NULL;
+END;
+$$;
 
+CREATE OR REPLACE FUNCTION trg_movimientos_saldo_upd()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuentas uuid[];
+BEGIN
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM (
+      SELECT cuenta_id FROM viejos
+      UNION
+      SELECT cuenta_id FROM nuevos
+    ) AS afectadas
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION trg_movimientos_saldo_del()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuentas uuid[];
+BEGIN
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM viejos
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
+  RETURN NULL;
+END;
+$$;
+
+-- Reemplaza el trigger por fila de 001: con 1 fila hace el mismo recálculo y
+-- con miles evita repetir la suma completa por cada movimiento insertado.
+DROP TRIGGER IF EXISTS trg_movimientos_saldo ON movimientos;
+DROP TRIGGER IF EXISTS trg_movimientos_saldo_ins ON movimientos;
+DROP TRIGGER IF EXISTS trg_movimientos_saldo_upd ON movimientos;
+DROP TRIGGER IF EXISTS trg_movimientos_saldo_del ON movimientos;
+
+CREATE TRIGGER trg_movimientos_saldo_ins
+AFTER INSERT ON movimientos
+REFERENCING NEW TABLE AS nuevos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_movimientos_saldo_ins();
+
+CREATE TRIGGER trg_movimientos_saldo_upd
+AFTER UPDATE ON movimientos
+REFERENCING OLD TABLE AS viejos NEW TABLE AS nuevos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_movimientos_saldo_upd();
+
+CREATE TRIGGER trg_movimientos_saldo_del
+AFTER DELETE ON movimientos
+REFERENCING OLD TABLE AS viejos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_movimientos_saldo_del();
+
+DROP FUNCTION IF EXISTS trg_movimientos_saldo();
+
+-- Ajustes de saldo: mismos triggers de sentencia, sobre su propia tabla.
+CREATE OR REPLACE FUNCTION trg_ajustes_saldo_ins()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuentas uuid[];
+BEGIN
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM nuevos
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION trg_ajustes_saldo_upd()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuentas uuid[];
+BEGIN
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM (
+      SELECT cuenta_id FROM viejos
+      UNION
+      SELECT cuenta_id FROM nuevos
+    ) AS afectadas
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION trg_ajustes_saldo_del()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cuentas uuid[];
+BEGIN
+  SELECT array_agg(DISTINCT cuenta_id)
+    INTO v_cuentas
+    FROM viejos
+   WHERE cuenta_id IS NOT NULL;
+  PERFORM recalcular_saldos_cuentas(v_cuentas);
   RETURN NULL;
 END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_ajustes_saldo_recalcular ON ajustes_saldo;
-CREATE TRIGGER trg_ajustes_saldo_recalcular
-AFTER INSERT OR UPDATE OR DELETE ON ajustes_saldo
-FOR EACH ROW EXECUTE FUNCTION trg_ajustes_saldo_recalcular();
+DROP TRIGGER IF EXISTS trg_ajustes_saldo_ins ON ajustes_saldo;
+DROP TRIGGER IF EXISTS trg_ajustes_saldo_upd ON ajustes_saldo;
+DROP TRIGGER IF EXISTS trg_ajustes_saldo_del ON ajustes_saldo;
+
+CREATE TRIGGER trg_ajustes_saldo_ins
+AFTER INSERT ON ajustes_saldo
+REFERENCING NEW TABLE AS nuevos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_ajustes_saldo_ins();
+
+CREATE TRIGGER trg_ajustes_saldo_upd
+AFTER UPDATE ON ajustes_saldo
+REFERENCING OLD TABLE AS viejos NEW TABLE AS nuevos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_ajustes_saldo_upd();
+
+CREATE TRIGGER trg_ajustes_saldo_del
+AFTER DELETE ON ajustes_saldo
+REFERENCING OLD TABLE AS viejos
+FOR EACH STATEMENT EXECUTE FUNCTION trg_ajustes_saldo_del();
+
+DROP FUNCTION IF EXISTS trg_ajustes_saldo_recalcular();
 
 -- Misma red de seguridad que 005/008 para movimientos: un ajuste no nace ni
 -- se muda a una cuenta eliminada o archivada. Bloquea la cuenta para

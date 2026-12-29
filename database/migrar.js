@@ -373,14 +373,25 @@ FROM objetos`,
 		)
 	UNION ALL
 	SELECT
-		'función recalcular_saldo_cuenta desde la vista única',
+		'función recalcular_saldos_cuentas desde la vista única',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'recalcular_saldos_cuentas'
+				AND PO.prosrc ILIKE '%vw_movimientos_saldo%'
+		)
+	UNION ALL
+	SELECT
+		'función recalcular_saldo_cuenta',
 		EXISTS (
 			SELECT
 				1
 			FROM pg_proc AS PO
 			WHERE PO.pronamespace = 'public'::REGNAMESPACE
 				AND PO.proname = 'recalcular_saldo_cuenta'
-				AND PO.prosrc ILIKE '%vw_movimientos_saldo%'
+				AND PO.prosrc ILIKE '%recalcular_saldos_cuentas%'
 		)
 	UNION ALL
 	SELECT
@@ -393,7 +404,12 @@ FROM objetos`,
 				AND PO.proname = X.proname
 		)
 	FROM (VALUES
-		('trg_ajustes_saldo_recalcular'),
+		('trg_movimientos_saldo_ins'),
+		('trg_movimientos_saldo_upd'),
+		('trg_movimientos_saldo_del'),
+		('trg_ajustes_saldo_ins'),
+		('trg_ajustes_saldo_upd'),
+		('trg_ajustes_saldo_del'),
 		('trg_ajustes_cuenta_activa'),
 		('trg_ajustes_fecha_no_futura')
 	) AS X(proname)
@@ -429,7 +445,12 @@ FROM objetos`,
 				)
 		)
 	FROM (VALUES
-		('trg_ajustes_saldo_recalcular', 'ajustes_saldo', FALSE),
+		('trg_movimientos_saldo_ins', 'movimientos', FALSE),
+		('trg_movimientos_saldo_upd', 'movimientos', FALSE),
+		('trg_movimientos_saldo_del', 'movimientos', FALSE),
+		('trg_ajustes_saldo_ins', 'ajustes_saldo', FALSE),
+		('trg_ajustes_saldo_upd', 'ajustes_saldo', FALSE),
+		('trg_ajustes_saldo_del', 'ajustes_saldo', FALSE),
 		('trg_ajustes_cuenta_activa', 'ajustes_saldo', FALSE),
 		('trg_ajustes_fecha_no_futura', 'ajustes_saldo', FALSE),
 		('trg_cuentas_no_borrar_con_movimientos', 'cuentas', TRUE),
