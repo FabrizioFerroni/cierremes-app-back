@@ -75,6 +75,8 @@ describe('Registro de migraciones (db:migrate)', () => {
       '016_fr11_borrado_cuenta_categorias_sistema.sql',
       '017_fr12_configuracion_inicial.sql',
       '018_fr12_bloqueo_login.sql',
+      '019_fr16_ajustes_saldo.sql',
+      '020_fr16_triggers_por_sentencia.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
@@ -93,6 +95,8 @@ describe('Registro de migraciones (db:migrate)', () => {
       '016_fr11_borrado_cuenta_categorias_sistema.sql',
       '017_fr12_configuracion_inicial.sql',
       '018_fr12_bloqueo_login.sql',
+      '019_fr16_ajustes_saldo.sql',
+      '020_fr16_triggers_por_sentencia.sql',
     ]);
     for (const f of filas) {
       expect(f.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -123,7 +127,7 @@ WHERE VI.table_schema = 'public'
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(15);
+    expect(await registro()).toHaveLength(17);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -199,6 +203,8 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
+        '020_fr16_triggers_por_sentencia.sql',
       ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -217,13 +223,15 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
+        '020_fr16_triggers_por_sentencia.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
       expect(mensajes).toContain(AL_DIA);
     });
 
-    it('001, 004, 005, 006, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017 y 018 aplicadas a mano: se registran todas', async () => {
+    it('001, 004, 005, 006, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 018, 019 y 020 aplicadas a mano: se registran todas', async () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       await client.query(leer('005_cuentas_borrado_carrera.sql'));
@@ -241,6 +249,8 @@ WHERE VI.table_schema = 'public'
       );
       await client.query(leer('017_fr12_configuracion_inicial.sql'));
       await client.query(leer('018_fr12_bloqueo_login.sql'));
+      await client.query(leer('019_fr16_ajustes_saldo.sql'));
+      await client.query(leer('020_fr16_triggers_por_sentencia.sql'));
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([]);
       expect(res.registradas).toEqual([
@@ -259,10 +269,12 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
+        '020_fr16_triggers_por_sentencia.sql',
       ]);
     });
 
-    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017 y 018', async () => {
+    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017, 018, 019 y 020', async () => {
       for (const n of [
         '001_init.sql',
         '004_cuentas_fr01.sql',
@@ -285,6 +297,8 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
+        '020_fr16_triggers_por_sentencia.sql',
       ]);
     });
 
@@ -307,7 +321,71 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
+        '020_fr16_triggers_por_sentencia.sql',
       ]);
+    });
+  });
+
+  describe('020 sobre una base con 019 ya aplicada', () => {
+    const hasta019 = [
+      '001_init.sql',
+      '004_cuentas_fr01.sql',
+      '005_cuentas_borrado_carrera.sql',
+      '006_categorias_fr02.sql',
+      '008_movimientos_fr03.sql',
+      '009_movimientos_transferencias.sql',
+      '010_fr05_transferencias.sql',
+      '011_fr06_recurrentes.sql',
+      '012_fr06_vista_vigentes.sql',
+      '013_fr07_presupuestos.sql',
+      '014_fr10_multimoneda.sql',
+      '015_fr11_perfil_preferencias.sql',
+      '016_fr11_borrado_cuenta_categorias_sistema.sql',
+      '017_fr12_configuracion_inicial.sql',
+      '018_fr12_bloqueo_login.sql',
+      '019_fr16_ajustes_saldo.sql',
+    ];
+
+    it('aplica 020 y conserva el checksum de 019 registrado', async () => {
+      for (const n of hasta019) {
+        await client.query(readFileSync(join(REAL, n), 'utf8'));
+        await registrar(client, { dir: REAL, archivo: n, log });
+      }
+      const res = await migrar(client, { dir: REAL, log });
+      expect(res.aplicadas).toEqual(['020_fr16_triggers_por_sentencia.sql']);
+      expect(res.registradas).toEqual([]);
+      expect(await registro()).toHaveLength(17);
+      const f = (await registro()).find(
+        (x) => x.nombre === '019_fr16_ajustes_saldo.sql',
+      );
+      expect(f?.checksum).toBe(
+        checksum(
+          readFileSync(join(REAL, '019_fr16_ajustes_saldo.sql'), 'utf8'),
+        ),
+      );
+      mensajes = [];
+      await migrar(client, { dir: REAL, log });
+      expect(mensajes).toContain(AL_DIA);
+    });
+
+    it('020 aplicada a medias falla y nombra lo que falta', async () => {
+      for (const n of hasta019) {
+        await client.query(readFileSync(join(REAL, n), 'utf8'));
+        await registrar(client, { dir: REAL, archivo: n, log });
+      }
+      await client.query(
+        readFileSync(join(REAL, '020_fr16_triggers_por_sentencia.sql'), 'utf8'),
+      );
+      await client.query(
+        'DROP TRIGGER trg_movimientos_saldo_ins ON movimientos',
+      );
+      await expect(migrar(client, { dir: REAL, log })).rejects.toThrow(
+        /020_fr16_triggers_por_sentencia\.sql.*a medias.*trg_movimientos_saldo_ins/,
+      );
+      expect((await registro()).map((f) => f.nombre)).not.toContain(
+        '020_fr16_triggers_por_sentencia.sql',
+      );
     });
   });
 

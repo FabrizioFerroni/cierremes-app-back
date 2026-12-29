@@ -5,6 +5,8 @@ export interface FilaResumen {
   estado: number;
   movimiento: number;
   transferenciaTipo?: string | null;
+  /** Solo en ajustes de saldo (FR-16): aumentar o disminuir. */
+  direccion?: string;
 }
 
 export interface Resumen {
@@ -12,6 +14,8 @@ export interface Resumen {
   egresosPagados: number;
   neto: number;
   pendientes: number;
+  /** Ajustes de saldo pagados del período, con signo; aparte de ingresos, egresos y neto. */
+  ajustes: number;
 }
 
 const redondear = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -73,7 +77,15 @@ export function calcularResumen(filas: FilaResumen[]): Resumen {
   let ingresos = 0;
   let egresos = 0;
   let pendientes = 0;
+  let ajustes = 0;
   for (const f of filas) {
+    if (f.tipo === 'Ajuste') {
+      // No son ingreso ni egreso ni pendiente: solo cuentan los pagados, con su signo.
+      if (f.estado === 1) {
+        ajustes += (f.direccion === 'aumentar' ? 1 : -1) * Number(f.movimiento);
+      }
+      continue;
+    }
     if (f.transferenciaTipo === 'interna') continue;
     const importe = Number(f.movimiento);
     const signo = f.tipo === 'Ingreso' ? 1 : -1;
@@ -89,5 +101,6 @@ export function calcularResumen(filas: FilaResumen[]): Resumen {
     egresosPagados: redondear(egresos),
     neto: redondear(ingresos - egresos),
     pendientes: redondear(pendientes),
+    ajustes: redondear(ajustes),
   };
 }

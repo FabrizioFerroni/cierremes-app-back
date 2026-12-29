@@ -135,6 +135,7 @@ describe('FR-04 Vista mensual (integración)', () => {
         egresosPagados: 0,
         neto: 0,
         pendientes: 0,
+        ajustes: 0,
         variacionPct: null,
       });
       expect(r.movimientos).toEqual([]);

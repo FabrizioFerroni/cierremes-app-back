@@ -78,6 +78,7 @@ describe('Logs de todos los módulos', () => {
         .map((c) => c.metatype.name)
         .sort();
       expect(nombres).toEqual([
+        'AjustesController',
         'AuthController',
         'CategoriaController',
         'ConsolidadoController',
@@ -112,6 +113,7 @@ describe('Logs de todos los módulos', () => {
       ['usuarios', '/usuarios/:id', `/usuarios/${AUSENTE}`],
       ['tipos-cambio', '/tipos-cambio', '/tipos-cambio'],
       ['consolidado', '/consolidado', '/consolidado'],
+      ['ajustes', '/ajustes/cuenta/:cuentaId', `/ajustes/cuenta/${AUSENTE}`],
       ['perfil', '/perfil', '/perfil'],
       [
         'multimoneda',

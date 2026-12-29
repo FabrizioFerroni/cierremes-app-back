@@ -91,6 +91,7 @@ describe('FR-04 resumen mensual (unitario)', () => {
         egresosPagados: 195,
         neto: 305,
         pendientes: 20,
+        ajustes: 0,
       });
     });
 
@@ -100,6 +101,7 @@ describe('FR-04 resumen mensual (unitario)', () => {
         egresosPagados: 0,
         neto: 0,
         pendientes: 0,
+        ajustes: 0,
       });
     });
   });

@@ -143,6 +143,7 @@ export class PerfilRepository
         [usuarioId],
       );
       const borrados: Array<[string, string]> = [
+        ['ajustes_saldo', 'usuario_id'],
         ['movimientos', 'usuario_id'],
         ['recurrentes', 'usuario_id'],
         ['presupuestos', 'usuario_id'],

@@ -1,3 +1,4 @@
+import { AjusteEntity } from '@/api/ajustes/entity/ajuste.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { configApp } from '../app/config.app';
 import { Logger as NestLogger, Module } from '@nestjs/common';
@@ -35,6 +36,7 @@ import { VerificadorMigraciones } from './verificador-migraciones.service';
           CuentaEntity,
           CategoriaEntity,
           MovimientoEntity,
+          AjusteEntity,
           RecurrenteEntity,
           PresupuestoEntity,
           TipoCambioEntity,

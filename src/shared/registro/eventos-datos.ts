@@ -15,6 +15,7 @@ export type EventoDato =
   | 'consolidado_consultado'
   | 'perfil_actualizado'
   | 'perfil_borrado'
+  | `ajuste_${'creado' | 'actualizado' | 'borrado'}`
   | 'transferencia_creada'
   | 'transferencia_borrada'
   | 'categoria_archivada'

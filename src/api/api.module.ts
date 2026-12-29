@@ -9,6 +9,7 @@ import { RecurrentesModule } from './recurrentes/recurrentes.module';
 import { PresupuestosModule } from './presupuestos/presupuestos.module';
 import { MultimonedaModule } from './multimoneda/multimoneda.module';
 import { PerfilModule } from './perfil/perfil.module';
+import { AjustesModule } from './ajustes/ajustes.module';
 import { TokenModule } from './token/token.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { TokenModule } from './token/token.module';
     CategoriasModule,
     CuentasModule,
     MovimientosModule,
+    AjustesModule,
     RecurrentesModule,
     PresupuestosModule,
     MultimonedaModule,
@@ -29,6 +31,7 @@ import { TokenModule } from './token/token.module';
     CategoriasModule,
     CuentasModule,
     MovimientosModule,
+    AjustesModule,
     RecurrentesModule,
     PresupuestosModule,
     MultimonedaModule,

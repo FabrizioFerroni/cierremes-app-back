@@ -209,8 +209,20 @@ export class CuentaRepository
   }
 
   async tieneMovimientos(id: string): Promise<boolean> {
+    // Los ajustes de saldo (FR-16) también cuentan como historial de la cuenta.
     const filas = await this.repository.query(
-      'SELECT 1 FROM movimientos WHERE cuenta_id = $1 LIMIT 1',
+      `
+       SELECT
+	        1
+       FROM movimientos AS MO
+       WHERE MO.cuenta_id = $1::UUID
+       UNION ALL
+       SELECT
+	        1
+       FROM ajustes_saldo AS AJ
+       WHERE AJ.cuenta_id = $1::UUID
+       LIMIT 1
+      `,
       [id],
     );
     return filas.length > 0;
@@ -243,6 +255,8 @@ export class CuentaRepository
          SELECT count(*)::int AS total FROM borrados`,
         [id],
       );
+      // Los ajustes de saldo (FR-16) tienen FK a la cuenta: se borran antes.
+      await tx.query('DELETE FROM ajustes_saldo WHERE cuenta_id = $1', [id]);
       await tx.query('DELETE FROM cuentas WHERE id = $1', [id]);
       return { estado: 'borrada', movimientos: total };
     });
