@@ -172,14 +172,20 @@ export class MovimientosService {
           this.paginationService.calculateOffset(limit, page),
           limit,
         );
-        const actual = calcularResumen(
-          await this.movimientoRepository.agregadosMensual(
+        const actual = calcularResumen([
+          ...(await this.movimientoRepository.agregadosMensual(
             usuario_id,
             periodo.desde,
             limiteSup,
             filtros,
-          ),
-        );
+          )),
+          ...(await this.movimientoRepository.agregadosAjustes(
+            usuario_id,
+            periodo.desde,
+            limiteSup,
+            filtros,
+          )),
+        ]);
         const previo = calcularResumen(
           await this.movimientoRepository.agregadosMensual(
             usuario_id,

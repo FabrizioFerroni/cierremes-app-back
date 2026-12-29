@@ -12,4 +12,6 @@ export interface AgregadoMensual {
   estado: number;
   transferenciaTipo: string | null;
   movimiento: number;
+  /** Solo en filas de ajuste (FR-16): aumentar o disminuir. */
+  direccion?: string;
 }

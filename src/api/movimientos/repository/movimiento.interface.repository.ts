@@ -44,6 +44,13 @@ export abstract class MovimientoInterfaceRepository extends BaseAbstractReposito
     hastaExcl: string,
     filtros: FiltrosMensual,
   ): Promise<AgregadoMensual[]>;
+  /** Ajustes de saldo pagados del período (FR-16), leídos de la vista única, por dirección. */
+  abstract agregadosAjustes(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+    filtros: FiltrosMensual,
+  ): Promise<AgregadoMensual[]>;
   /** Día de inicio del mes calendario del perfil (1 a 28); 1 si no hay perfil. */
   abstract diaInicioMes(usuarioId: string): Promise<number>;
 }

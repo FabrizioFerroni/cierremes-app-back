@@ -173,6 +173,51 @@ export class MovimientoRepository
     }));
   }
 
+  async agregadosAjustes(
+    usuarioId: string,
+    desde: string,
+    hastaExcl: string,
+    f: FiltrosMensual,
+  ): Promise<AgregadoMensual[]> {
+    // Un ajuste no tiene categoría, no es Ingreso ni Egreso y siempre está pagado.
+    if (f.categoriaId || f.tipo || (f.estado !== undefined && f.estado !== 1)) {
+      return [];
+    }
+    const texto = f.concepto?.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const filas: { direccion: string; total: string }[] =
+      await this.repository.query(
+        `
+       SELECT
+	        MS.direccion AS direccion,
+	        COALESCE(SUM(MS.importe), 0) AS total
+       FROM vw_movimientos_saldo AS MS
+       WHERE MS.usuario_id = $1::UUID
+	        AND MS.origen = 'ajuste'
+	        AND MS.estado = 1
+	        AND MS.deleted_at IS NULL
+	        AND MS.fecha >= $2::DATE
+	        AND MS.fecha < $3::DATE
+	        AND ($4::UUID IS NULL OR MS.cuenta_id = $4::UUID)
+	        AND ($5::TEXT IS NULL OR MS.concepto ILIKE $5::TEXT ESCAPE '\\')
+       GROUP BY MS.direccion
+        `,
+        [
+          usuarioId,
+          desde,
+          hastaExcl,
+          f.cuentaId ?? null,
+          texto ? `%${texto}%` : null,
+        ],
+      );
+    return filas.map((fila) => ({
+      tipo: 'Ajuste',
+      estado: 1,
+      transferenciaTipo: null,
+      movimiento: Number(fila.total),
+      direccion: fila.direccion,
+    }));
+  }
+
   async diaInicioMes(usuarioId: string): Promise<number> {
     const filas: { dia: number }[] = await this.repository.query(
       `
