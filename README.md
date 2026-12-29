@@ -26,7 +26,7 @@ El navegador consulta antes de cada petición cruzada (preflight `OPTIONS`). Se 
 
 | Variable | Qué hace | Por defecto |
 | --- | --- | --- |
-| `FRONT_HOST` | Origen del frontend permitido (uno solo) | `APP_FRONT_HOST`, o `http://localhost:4200` |
+| `FRONT_HOST` | Orígenes del frontend permitidos, separados por coma (ej. `http://localhost:4200,https://app.ejemplo.com`). Se responde solo al origen de la petición que coincide; si no está en la lista, no se envía `Access-Control-Allow-Origin` | `APP_FRONT_HOST`, o `http://localhost:4200` |
 | `HOST_METHODS` | Métodos permitidos | `GET,POST,PUT,PATCH,DELETE,OPTIONS` |
 | `HOST_ALLOWED_HEADERS` | Cabeceras permitidas | `Content-Type,Authorization,X-Client-Data` |
 | `HOST_CREDENTIALS` | Permite cookies y credenciales (`true` o `false`) | `false` |

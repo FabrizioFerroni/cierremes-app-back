@@ -5,7 +5,9 @@ import { CustomExceptionFilter } from './shared/filters/exceptions.filter';
 import { configStrings } from './config/app/config.strings';
 import { setupSwagger } from './config/swagger/config.swagger.app';
 import { configApp } from './config/app/config.app';
+import { activarRechazoDeOrigen } from './config/cors/rechazo-origen';
 import { opcionesCors } from './config/cors/config.cors';
+import { ocultarTecnologia } from './config/app/ocultar-tecnologia';
 
 async function bootstrap() {
   // abortOnError false: si falla el arranque (p. ej. migraciones pendientes)
@@ -16,13 +18,14 @@ async function bootstrap() {
   const apiPort = configApp().apiPort;
   const tz = configApp().tz;
 
+  ocultarTecnologia(app);
+  activarRechazoDeOrigen(app);
   app.enableCors(opcionesCors());
 
   app.useGlobalFilters(new CustomExceptionFilter());
 
   app.use((req, res, next) => {
     req.timezone = tz;
-    res.removeHeader('X-Powered-By');
     next();
   });
 

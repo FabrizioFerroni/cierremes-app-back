@@ -17,11 +17,17 @@ const conCabeceraDeCifrado = (cabeceras: string[]): string[] =>
     ? cabeceras
     : [...cabeceras, CABECERA_CIFRADO];
 
+/** FRONT_HOST admite varios orígenes separados por coma; solo se responde con el que coincide. */
+const origenesPermitidos = (valor: string): string[] => {
+  const lista = separar(valor);
+  return lista.length > 0 ? lista : separar(configApp().appHost);
+};
+
 /** Opciones de CORS: valores por defecto si faltan las variables, y Retry-After expuesto. */
 export const opcionesCors = (): CorsOptions => {
   const cfg = configApp();
   return {
-    origin: cfg.frontHost || cfg.appHost,
+    origin: origenesPermitidos(cfg.frontHost || cfg.appHost),
     credentials: cfg.hostCredentials,
     methods: separar(cfg.hostMethod || METODOS_POR_DEFECTO),
     allowedHeaders: conCabeceraDeCifrado(
