@@ -7,6 +7,7 @@ import { join } from 'path';
 import * as request from 'supertest';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
+import { activarRechazoDeOrigen } from '@/config/cors/rechazo-origen';
 import { opcionesCors } from '@/config/cors/config.cors';
 import { ocultarTecnologia } from '@/config/app/ocultar-tecnologia';
 
@@ -80,6 +81,7 @@ export async function arrancarApp() {
   }).compile();
   const app: INestApplication = moduleRef.createNestApplication();
   ocultarTecnologia(app);
+  activarRechazoDeOrigen(app);
   app.enableCors(opcionesCors());
   app.useGlobalPipes(
     new ValidationPipe({
