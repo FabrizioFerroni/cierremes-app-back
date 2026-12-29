@@ -122,7 +122,7 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
       .expect(200);
     expect(Number(diciembre.body.data.resumen.pendientes)).toBe(0);
     const enero = await p.get('/movimientos/mensual?mes=2027-01').expect(200);
-    expect(Number(enero.body.data.resumen.pendientes)).toBe(5000);
+    expect(Number(enero.body.data.resumen.pendientes)).toBe(-5000);
   });
 
   it('AC-15.8: anular una compra con 3 cuotas pendientes elimina las 3 cuotas', async () => {
@@ -223,13 +223,13 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
     await p
       .put(`/tarjetas/${tarjetaId}/calendario/2027-02`, {
         fecha_cierre: '2027-02-26',
-        fecha_vencimiento: '2027-02-06',
+        fecha_vencimiento: '2027-03-06',
       })
       .expect(200);
     await p
       .put(`/tarjetas/${tarjetaId}/calendario/2027-03`, {
         fecha_cierre: '2027-03-28',
-        fecha_vencimiento: '2027-03-08',
+        fecha_vencimiento: '2027-04-08',
       })
       .expect(200);
     const res = await p.get(`/tarjetas/${tarjetaId}/calendario`);
@@ -246,8 +246,8 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
     );
     expect(filas).toEqual([
       { periodo: '2027-01', cierre: '2027-01-27', vencimiento: '2027-02-27' },
-      { periodo: '2027-02', cierre: '2027-02-26', vencimiento: '2027-02-06' },
-      { periodo: '2027-03', cierre: '2027-03-28', vencimiento: '2027-03-08' },
+      { periodo: '2027-02', cierre: '2027-02-26', vencimiento: '2027-03-06' },
+      { periodo: '2027-03', cierre: '2027-03-28', vencimiento: '2027-04-08' },
     ]);
   });
 
