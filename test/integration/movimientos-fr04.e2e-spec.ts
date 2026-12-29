@@ -4,7 +4,7 @@ import { crearApp, crearCuenta, crearPersona } from '../support/app';
 
 // FR-04 (issue #37). Pruebas escritas antes del código: deben fallar hasta
 // que exista GET /movimientos/mensual con período, resumen y filtros.
-// AC-04.6 (inicio de mes el día 5) queda pendiente: depende de FR-11 y no tiene prueba.
+// AC-04.6 (inicio de mes el día 5) se prueba en movimientos-fr04-ac46.e2e-spec.ts.
 const PAGADO = 1;
 const PENDIENTE = 0;
 const ZONA = 'America/Argentina/Cordoba';
@@ -613,9 +613,4 @@ describe('FR-04 Vista mensual (integración)', () => {
       expect(r.resumen.neto).toBe(90);
     });
   });
-
-  // AC-04.6 (inicio de mes el día 5): fuera de alcance de FR-04, depende de FR-11.
-  it.todo(
-    'AC-04.6: con inicio de mes el día 5, un movimiento del 4 de diciembre pertenece al período "5 nov – 4 dic" (pendiente, FR-11)',
-  );
 });
