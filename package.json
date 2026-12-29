@@ -12,7 +12,7 @@
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "husky:install": "husky install",
-    "prepare": "husky || true",
+    "prepare": "husky install || true",
     "start": "nest start",
     "start:dev": "NODE_ENV=development TZ=America/Argentina/Cordoba nest start --watch",
     "start:dev:w": "cross-env NODE_ENV=development TZ=America/Argentina/Cordoba nest start --watch",
