@@ -8,8 +8,8 @@ import {
 import { armarCsv } from './csv-movimientos';
 import {
   calcularResumen,
+  limiteExclusivo,
   mesAnterior,
-  mesSiguiente,
   periodoDelMes,
   variacionPorcentual,
 } from './resumen-mensual';
@@ -155,13 +155,15 @@ export class MovimientosService {
       estado: param.estado,
     };
 
+    const diaInicio = await this.movimientoRepository.diaInicioMes(usuario_id);
+
     return await this.cache.leer(
       'movimientos',
       usuario_id,
-      `mensual:${mes}:${page}:${limit}:${JSON.stringify(filtros)}`,
+      `mensual:${mes}:${diaInicio}:${page}:${limit}:${JSON.stringify(filtros)}`,
       async () => {
-        const periodo = periodoDelMes(mes);
-        const limiteSup = `${mesSiguiente(mes)}-01`;
+        const periodo = periodoDelMes(mes, diaInicio);
+        const limiteSup = limiteExclusivo(mes, diaInicio);
         const [data, count] = await this.movimientoRepository.listarMensual(
           usuario_id,
           periodo.desde,
@@ -181,7 +183,7 @@ export class MovimientosService {
         const previo = calcularResumen(
           await this.movimientoRepository.agregadosMensual(
             usuario_id,
-            `${mesAnterior(mes)}-01`,
+            periodoDelMes(mesAnterior(mes), diaInicio).desde,
             periodo.desde,
             filtros,
           ),

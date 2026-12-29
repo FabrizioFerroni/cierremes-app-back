@@ -44,4 +44,6 @@ export abstract class MovimientoInterfaceRepository extends BaseAbstractReposito
     hastaExcl: string,
     filtros: FiltrosMensual,
   ): Promise<AgregadoMensual[]>;
+  /** Día de inicio del mes calendario del perfil (1 a 28); 1 si no hay perfil. */
+  abstract diaInicioMes(usuarioId: string): Promise<number>;
 }

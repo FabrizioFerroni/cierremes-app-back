@@ -1,4 +1,4 @@
-/** Cálculos de la vista mensual (FR-04). Período: mes calendario desde el día 1. */
+/** Cálculos de la vista mensual (FR-04). Período según el día de inicio de mes del perfil. */
 
 export interface FilaResumen {
   tipo: string;
@@ -16,22 +16,36 @@ export interface Resumen {
 
 const redondear = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Del día 1 al último día del mes AAAA-MM. */
-export function periodoDelMes(mes: string): { desde: string; hasta: string } {
+const dos = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Período del mes AAAA-MM. Con día de inicio 1 (o sin día) es el mes calendario.
+ * Con día de inicio D > 1 va del día D del mes anterior al día D − 1 del mes dado.
+ */
+export function periodoDelMes(
+  mes: string,
+  diaInicio = 1,
+): { desde: string; hasta: string } {
   const [anio, numero] = mes.split('-').map(Number);
+  if (diaInicio > 1) {
+    return {
+      desde: `${mesAnterior(mes)}-${dos(diaInicio)}`,
+      hasta: `${mes}-${dos(diaInicio - 1)}`,
+    };
+  }
   const ultimo = new Date(Date.UTC(anio, numero, 0)).getUTCDate();
-  return {
-    desde: `${mes}-01`,
-    hasta: `${mes}-${String(ultimo).padStart(2, '0')}`,
-  };
+  return { desde: `${mes}-01`, hasta: `${mes}-${dos(ultimo)}` };
+}
+
+/** Día siguiente al fin del período (límite exclusivo), AAAA-MM-DD. */
+export function limiteExclusivo(mes: string, diaInicio = 1): string {
+  return diaInicio > 1 ? `${mes}-${dos(diaInicio)}` : `${mesSiguiente(mes)}-01`;
 }
 
 /** Primer día del mes siguiente (límite exclusivo) de un mes AAAA-MM. */
 export function mesSiguiente(mes: string): string {
   const [anio, numero] = mes.split('-').map(Number);
-  return numero === 12
-    ? `${anio + 1}-01`
-    : `${anio}-${String(numero + 1).padStart(2, '0')}`;
+  return numero === 12 ? `${anio + 1}-01` : `${anio}-${dos(numero + 1)}`;
 }
 
 /** Mes AAAA-MM anterior al dado. */
