@@ -75,6 +75,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '016_fr11_borrado_cuenta_categorias_sistema.sql',
       '017_fr12_configuracion_inicial.sql',
       '018_fr12_bloqueo_login.sql',
+      '019_fr16_ajustes_saldo.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
@@ -93,6 +94,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '016_fr11_borrado_cuenta_categorias_sistema.sql',
       '017_fr12_configuracion_inicial.sql',
       '018_fr12_bloqueo_login.sql',
+      '019_fr16_ajustes_saldo.sql',
     ]);
     for (const f of filas) {
       expect(f.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -123,7 +125,7 @@ WHERE VI.table_schema = 'public'
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(15);
+    expect(await registro()).toHaveLength(16);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -199,6 +201,7 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
       ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -217,13 +220,14 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
       expect(mensajes).toContain(AL_DIA);
     });
 
-    it('001, 004, 005, 006, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017 y 018 aplicadas a mano: se registran todas', async () => {
+    it('001, 004, 005, 006, 008, 009, 010, 011, 012, 013, 014, 015, 016, 017, 018 y 019 aplicadas a mano: se registran todas', async () => {
       await client.query(leer('001_init.sql'));
       await client.query(leer('004_cuentas_fr01.sql'));
       await client.query(leer('005_cuentas_borrado_carrera.sql'));
@@ -241,6 +245,7 @@ WHERE VI.table_schema = 'public'
       );
       await client.query(leer('017_fr12_configuracion_inicial.sql'));
       await client.query(leer('018_fr12_bloqueo_login.sql'));
+      await client.query(leer('019_fr16_ajustes_saldo.sql'));
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([]);
       expect(res.registradas).toEqual([
@@ -259,10 +264,11 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
       ]);
     });
 
-    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017 y 018', async () => {
+    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017, 018 y 019', async () => {
       for (const n of [
         '001_init.sql',
         '004_cuentas_fr01.sql',
@@ -285,6 +291,7 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
       ]);
     });
 
@@ -307,6 +314,7 @@ WHERE VI.table_schema = 'public'
         '016_fr11_borrado_cuenta_categorias_sistema.sql',
         '017_fr12_configuracion_inicial.sql',
         '018_fr12_bloqueo_login.sql',
+        '019_fr16_ajustes_saldo.sql',
       ]);
     });
   });

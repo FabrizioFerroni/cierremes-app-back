@@ -283,6 +283,165 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+  '019_fr16_ajustes_saldo.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'tabla ajustes_saldo',
+		to_regclass('public.ajustes_saldo') IS NOT NULL
+	UNION ALL
+	SELECT
+		'columna ajustes_saldo.' || E.col,
+		EXISTS (
+			SELECT
+				1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'ajustes_saldo'
+				AND CO.column_name = E.col
+				AND CO.data_type = E.tipo
+				AND CO.is_nullable = E.nul
+				AND CO.column_default IS NOT DISTINCT FROM E.defecto
+				AND (E.precision IS NULL OR CO.numeric_precision = E.precision)
+				AND (E.escala IS NULL OR CO.numeric_scale = E.escala)
+				AND (E.largo IS NULL OR CO.character_maximum_length = E.largo)
+		)
+	FROM (VALUES
+		('id'::text, 'uuid'::text, 'NO'::text, 'gen_random_uuid()'::text, NULL::int, NULL::int, NULL::int),
+		('usuario_id', 'uuid', 'NO', NULL, NULL, NULL, NULL),
+		('cuenta_id', 'uuid', 'NO', NULL, NULL, NULL, NULL),
+		('importe', 'numeric', 'NO', NULL, 18, 2, NULL),
+		('direccion', 'character varying', 'NO', NULL, NULL, NULL, 10),
+		('fecha', 'date', 'NO', NULL, NULL, NULL, NULL),
+		('motivo', 'text', 'NO', NULL, NULL, NULL, NULL),
+		('nota', 'text', 'YES', NULL, NULL, NULL, NULL),
+		('created_at', 'timestamp with time zone', 'NO', 'now()', NULL, NULL, NULL),
+		('updated_at', 'timestamp with time zone', 'NO', 'now()', NULL, NULL, NULL),
+		('deleted_at', 'timestamp with time zone', 'YES', NULL, NULL, NULL, NULL)
+	) AS E(col, tipo, nul, defecto, precision, escala, largo)
+	UNION ALL
+	SELECT
+		'constraint ' || X.nombre,
+		EXISTS (
+			SELECT
+				1
+			FROM pg_constraint AS CO
+			WHERE CO.conname = X.nombre
+				AND CO.conrelid = to_regclass(X.tabla)
+				AND CO.contype = X.tipo
+		)
+	FROM (VALUES
+		('ajustes_saldo_pkey', 'ajustes_saldo', 'p'),
+		('ck_ajustes_importe', 'ajustes_saldo', 'c'),
+		('ck_ajustes_direccion', 'ajustes_saldo', 'c'),
+		('ck_ajustes_motivo', 'ajustes_saldo', 'c'),
+		('fk_ajustes_usuario', 'ajustes_saldo', 'f'),
+		('fk_ajustes_cuenta', 'ajustes_saldo', 'f')
+	) AS X(nombre, tabla, tipo)
+	UNION ALL
+	SELECT
+		'vista vw_movimientos_saldo',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = 'vw_movimientos_saldo'
+				AND VI.definition ILIKE '%movimientos%'
+				AND VI.definition ILIKE '%ajustes_saldo%'
+				AND VI.definition ILIKE '%UNION ALL%'
+		)
+	UNION ALL
+	SELECT
+		'vista vw_movimientos_periodo',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = 'vw_movimientos_periodo'
+				AND VI.definition ILIKE '%vw_movimientos_saldo%'
+		)
+	UNION ALL
+	SELECT
+		'vista vw_movimientos_consolidado',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = 'vw_movimientos_consolidado'
+				AND VI.definition ILIKE '%vw_movimientos_saldo%'
+		)
+	UNION ALL
+	SELECT
+		'función recalcular_saldo_cuenta desde la vista única',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'recalcular_saldo_cuenta'
+				AND PO.prosrc ILIKE '%vw_movimientos_saldo%'
+		)
+	UNION ALL
+	SELECT
+		'función ' || X.proname,
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = X.proname
+		)
+	FROM (VALUES
+		('trg_ajustes_saldo_recalcular'),
+		('trg_ajustes_cuenta_activa'),
+		('trg_ajustes_fecha_no_futura')
+	) AS X(proname)
+	UNION ALL
+	SELECT
+		'función de cuentas ' || X.proname || ' incluye ajustes_saldo',
+		EXISTS (
+			SELECT
+				1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = X.proname
+				AND PO.prosrc ILIKE '%ajustes_saldo%'
+		)
+	FROM (VALUES
+		('trg_cuentas_no_borrar_con_movimientos'),
+		('trg_cuentas_moneda_inmutable')
+	) AS X(proname)
+	UNION ALL
+	SELECT
+		'trigger ' || X.nombre,
+		EXISTS (
+			SELECT
+				1
+			FROM pg_trigger AS TG
+			INNER JOIN pg_proc AS PO ON PO.oid = TG.tgfoid
+			WHERE TG.tgname = X.nombre
+				AND TG.tgrelid = to_regclass(X.tabla)
+				AND TG.tgenabled <> 'D'
+				AND (
+					NOT X.requiere_ajustes
+					OR PO.prosrc ILIKE '%ajustes_saldo%'
+				)
+		)
+	FROM (VALUES
+		('trg_ajustes_saldo_recalcular', 'ajustes_saldo', FALSE),
+		('trg_ajustes_cuenta_activa', 'ajustes_saldo', FALSE),
+		('trg_ajustes_fecha_no_futura', 'ajustes_saldo', FALSE),
+		('trg_cuentas_no_borrar_con_movimientos', 'cuentas', TRUE),
+		('trg_cuentas_moneda_inmutable', 'cuentas', TRUE)
+	) AS X(nombre, tabla, requiere_ajustes)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
