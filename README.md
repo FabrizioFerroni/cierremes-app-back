@@ -16,6 +16,8 @@ Se consulta en el campo `version` de [`package.json`](package.json).
 npm install
 ```
 
+`npm install` activa los hooks de git (husky): antes de cada push corren los tests unitarios y de integración.
+
 ## Configuración
 
 Las variables se leen al arrancar la aplicación, nunca al compilar. Usa [`.env.example`](.env.example) como guía y crea tu propio `.env` local. Ese archivo no se sube a git y nunca debe contener valores reales en el repositorio.
