@@ -236,7 +236,6 @@ export class TarjetaRepository
 	                'importe', CU.importe::FLOAT8,
 	                'fecha_vencimiento', TO_CHAR(CU.fecha_vencimiento, 'YYYY-MM-DD'),
 	                'estado', CU.estado,
-	                'movimiento_id', CU.movimiento_id,
 	                'categoria', JSON_BUILD_OBJECT(
 	                  'id', CA.id,
 	                  'nombre', CA.nombre

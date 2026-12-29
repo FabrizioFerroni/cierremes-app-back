@@ -24,7 +24,6 @@ export class CuotaResponseDto {
   @ApiProperty() importe: number;
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_vencimiento: string;
   @ApiProperty({ enum: ['pendiente', 'pagada', 'anulada'] }) estado: string;
-  @ApiProperty() movimiento_id: string;
   @ApiProperty({ type: CategoriaCuotaResponseDto })
   categoria: CategoriaCuotaResponseDto;
   @ApiProperty({ type: MovimientoCuotaResponseDto })
