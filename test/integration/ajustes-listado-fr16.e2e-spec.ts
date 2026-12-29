@@ -4,7 +4,8 @@ import { crearApp, crearCuenta, crearPersona } from '../support/app';
 
 // FR-16 (issue #39), listado: GET /ajustes/cuenta/:cuentaId devuelve solo los ajustes vigentes
 // de esa cuenta del usuario autenticado. Contrato supuesto (pendiente de confirmar con Jensen):
-//  - respuesta 200 con data.ajustes: [{ id, cuenta_id, importe, direccion, fecha, motivo, nota }]
+//  - respuesta 200 con data.ajustes: [{ id, usuario_id, cuenta_id, importe, direccion, fecha, motivo, nota }]
+//  - usuario_id es el UUID del usuario autenticado que registró el ajuste (AC-16.5)
 //  - ajustes borrados lógicamente y ajustes de otra cuenta no aparecen.
 const FECHA = '2026-03-10';
 const MOTIVO = 'Corrección por arqueo';
@@ -56,6 +57,14 @@ describe('Listado de ajustes de saldo (FR-16, integración)', () => {
     expect(
       ajustes.map((a: { importe: number }) => Number(a.importe)).sort(),
     ).toEqual([25, 50]);
+    expect(
+      ajustes.every(
+        (a: { usuario_id: string }) =>
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+            a.usuario_id,
+          ) && a.usuario_id === p.id,
+      ),
+    ).toBe(true);
   });
 
   it('no lista un ajuste borrado lógicamente', async () => {
