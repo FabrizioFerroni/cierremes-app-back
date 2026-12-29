@@ -95,9 +95,10 @@ describe('Ajustes de saldo (FR-16, integración)', () => {
     const p = await crearPersona(app, db, 500);
     await movimiento(p, 'Ingreso', 300).expect(201);
     await movimiento(p, 'Egreso', 100).expect(201);
-    const antes = (await p.get(`/movimientos/mensual?mes=${MES}`)).body.resumen;
+    const antes = (await p.get(`/movimientos/mensual?mes=${MES}`)).body.data
+      .resumen;
     await ajuste(p, { importe: 50, direccion: 'disminuir' }).expect(201);
-    const despues = (await p.get(`/movimientos/mensual?mes=${MES}`)).body
+    const despues = (await p.get(`/movimientos/mensual?mes=${MES}`)).body.data
       .resumen;
     expect(despues.ingresosPagados).toBe(antes.ingresosPagados);
     expect(despues.egresosPagados).toBe(antes.egresosPagados);
@@ -109,7 +110,8 @@ describe('Ajustes de saldo (FR-16, integración)', () => {
     await movimiento(p, 'Ingreso', 300).expect(201);
     await movimiento(p, 'Egreso', 100).expect(201);
     await ajuste(p, { importe: 50, direccion: 'disminuir' }).expect(201);
-    const r = (await p.get(`/movimientos/mensual?mes=${MES}`)).body.resumen;
+    const r = (await p.get(`/movimientos/mensual?mes=${MES}`)).body.data
+      .resumen;
     expect(r.ajustes).toBe(-50);
     expect(await saldoDe(db, p.cuentaId)).toBe(
       500 + r.ingresosPagados - r.egresosPagados + r.ajustes,
