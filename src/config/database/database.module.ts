@@ -1,3 +1,4 @@
+import { CompraTarjetaEntity } from '@/api/tarjetas/entity/compra-tarjeta.entity';
 import { AjusteEntity } from '@/api/ajustes/entity/ajuste.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { configApp } from '../app/config.app';
@@ -37,6 +38,7 @@ import { VerificadorMigraciones } from './verificador-migraciones.service';
           CategoriaEntity,
           MovimientoEntity,
           AjusteEntity,
+          CompraTarjetaEntity,
           RecurrenteEntity,
           PresupuestoEntity,
           TipoCambioEntity,
