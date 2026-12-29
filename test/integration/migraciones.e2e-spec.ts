@@ -59,6 +59,8 @@ describe('Registro de migraciones (db:migrate)', () => {
 
   it('crea schema_migrations sola y aplica en orden los archivos reales', async () => {
     const res = await migrar(client, { dir: REAL, log });
+    // La 021 ya deja las vistas de la 022: se registra sin volver a correrla.
+    expect(res.registradas).toEqual(['022_fr15_tarjetas_vistas.sql']);
     expect(res.aplicadas).toEqual([
       '001_init.sql',
       '004_cuentas_fr01.sql',
@@ -78,7 +80,6 @@ describe('Registro de migraciones (db:migrate)', () => {
       '019_fr16_ajustes_saldo.sql',
       '020_fr16_triggers_por_sentencia.sql',
       '021_fr15_tarjetas.sql',
-      '022_fr15_tarjetas_vistas.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
@@ -107,6 +108,16 @@ describe('Registro de migraciones (db:migrate)', () => {
       expect(f.aplicada_en).toBeInstanceOf(Date);
     }
     expect(await existe('cuentas')).toBe(true);
+  });
+
+  it('021 conserva el checksum registrado en la base de Fabrizio', async () => {
+    await migrar(client, { dir: REAL, log });
+    const o21 = (await registro()).find(
+      (f) => f.nombre === '021_fr15_tarjetas.sql',
+    );
+    expect(o21?.checksum).toBe(
+      '9912284d120d0cc7cce36da75ad67bb236846e1a3db3feee729e3f1eef5ab41a',
+    );
   });
 
   it('011 conserva su checksum y 012 crea la vista de recurrentes vigentes', async () => {
@@ -210,9 +221,12 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+      ]);
+      expect(res.registradas).toEqual([
+        '001_init.sql',
+        '004_cuentas_fr01.sql',
         '022_fr15_tarjetas_vistas.sql',
       ]);
-      expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
         '001_init.sql',
         '004_cuentas_fr01.sql',
@@ -300,7 +314,7 @@ WHERE VI.table_schema = 'public'
         await client.query(leer(n));
       }
       const res = await migrar(client, { dir: REAL, log });
-      expect(res.registradas).toHaveLength(8);
+      expect(res.registradas).toHaveLength(9);
       expect(res.aplicadas).toEqual([
         '012_fr06_vista_vigentes.sql',
         '013_fr07_presupuestos.sql',
@@ -312,14 +326,16 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
-        '022_fr15_tarjetas_vistas.sql',
       ]);
     });
 
     it('solo la 001 a mano: registra la 001 y aplica la 004', async () => {
       await client.query(leer('001_init.sql'));
       const res = await migrar(client, { dir: REAL, log });
-      expect(res.registradas).toEqual(['001_init.sql']);
+      expect(res.registradas).toEqual([
+        '001_init.sql',
+        '022_fr15_tarjetas_vistas.sql',
+      ]);
       expect(res.aplicadas).toEqual([
         '004_cuentas_fr01.sql',
         '005_cuentas_borrado_carrera.sql',
@@ -338,7 +354,6 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
-        '022_fr15_tarjetas_vistas.sql',
       ]);
     });
   });
@@ -372,9 +387,8 @@ WHERE VI.table_schema = 'public'
       expect(res.aplicadas).toEqual([
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
-        '022_fr15_tarjetas_vistas.sql',
       ]);
-      expect(res.registradas).toEqual([]);
+      expect(res.registradas).toEqual(['022_fr15_tarjetas_vistas.sql']);
       expect(await registro()).toHaveLength(19);
       const f = (await registro()).find(
         (x) => x.nombre === '019_fr16_ajustes_saldo.sql',
