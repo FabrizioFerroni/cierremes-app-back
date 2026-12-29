@@ -144,13 +144,26 @@ export class AjusteRepository
       `
        SELECT
 	        AJ.id,
-	        AJ.cuenta_id,
+	        JSON_BUILD_OBJECT(
+	          'id', US.id,
+	          'nombre', US.nombre,
+	          'apellido', US.apellido,
+	          'email', US.email
+	        ) AS usuario,
+	        JSON_BUILD_OBJECT(
+	          'id', CU.id,
+	          'nombre', CU.nombre,
+	          'moneda', CU.moneda,
+	          'tipo', CU.tipo
+	        ) AS cuenta,
 	        AJ.importe::FLOAT8 AS importe,
 	        AJ.direccion,
 	        TO_CHAR(AJ.fecha, 'YYYY-MM-DD') AS fecha,
 	        AJ.motivo,
 	        AJ.nota
        FROM ajustes_saldo AS AJ
+       INNER JOIN usuarios AS US ON US.id = AJ.usuario_id
+       INNER JOIN cuentas AS CU ON CU.id = AJ.cuenta_id
        WHERE AJ.cuenta_id = $1::UUID
 	        AND AJ.usuario_id = $2::UUID
 	        AND AJ.deleted_at IS NULL
