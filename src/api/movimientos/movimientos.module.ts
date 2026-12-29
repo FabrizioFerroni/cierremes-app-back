@@ -16,6 +16,7 @@ import { AjusteInterfaceRepository } from './repository/ajuste.interface.reposit
 import { AjusteRepository } from './repository/ajuste.repository';
 import { AjusteService } from './service/ajuste.service';
 import { AjustesController } from './controller/ajustes.controller';
+import { CuentaAjustesController } from './controller/cuenta-ajustes.controller';
 import { UnidadDeTrabajoMovimientos } from './repository/movimientos.unit-of-work';
 import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimientos.unit-of-work';
 
@@ -24,6 +25,7 @@ import { TypeOrmUnidadDeTrabajoMovimientos } from './repository/typeorm-movimien
     MovimientosController,
     TransferenciasController,
     AjustesController,
+    CuentaAjustesController,
   ],
   imports: [
     TypeOrmModule.forFeature([MovimientoEntity, AjusteEntity]),
