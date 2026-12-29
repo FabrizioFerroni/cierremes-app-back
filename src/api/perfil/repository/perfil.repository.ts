@@ -103,6 +103,7 @@ export class PerfilRepository
 	        moneda_base = $2::TEXT,
 	        zona_horaria = COALESCE($3::TEXT, US.zona_horaria),
 	        formato_fecha = COALESCE($4::TEXT, US.formato_fecha),
+	        dia_inicio_mes = COALESCE($5::SMALLINT, US.dia_inicio_mes),
 	        updated_at = NOW()
        WHERE US.id = $1::UUID
 	        AND US.deleted_at IS NULL
@@ -114,6 +115,7 @@ export class PerfilRepository
         datos.monedaBase,
         datos.zonaHoraria ?? null,
         datos.formatoFecha ?? null,
+        datos.diaInicioMes ?? null,
       ],
     );
     return filas.length > 0;

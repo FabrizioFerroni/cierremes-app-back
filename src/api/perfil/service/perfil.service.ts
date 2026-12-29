@@ -80,6 +80,7 @@ export class PerfilService {
         monedaBase: dto.moneda_base,
         zonaHoraria: dto.zona_horaria,
         formatoFecha: dto.formato_fecha,
+        diaInicioMes: dto.dia_inicio_mes,
       },
     );
     if (!reclamada) {
