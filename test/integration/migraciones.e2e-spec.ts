@@ -327,7 +327,6 @@ WHERE VI.table_schema = 'public'
     });
   });
 
-
   describe('020 sobre una base con 019 ya aplicada', () => {
     const hasta019 = [
       '001_init.sql',
@@ -350,22 +349,20 @@ WHERE VI.table_schema = 'public'
 
     it('aplica 020 y conserva el checksum de 019 registrado', async () => {
       for (const n of hasta019) {
-        await client.query(
-          readFileSync(join(REAL, n), 'utf8'),
-        );
+        await client.query(readFileSync(join(REAL, n), 'utf8'));
         await registrar(client, { dir: REAL, archivo: n, log });
       }
       const res = await migrar(client, { dir: REAL, log });
-      expect(res.aplicadas).toEqual([
-        '020_fr16_triggers_por_sentencia.sql',
-      ]);
+      expect(res.aplicadas).toEqual(['020_fr16_triggers_por_sentencia.sql']);
       expect(res.registradas).toEqual([]);
       expect(await registro()).toHaveLength(17);
       const f = (await registro()).find(
         (x) => x.nombre === '019_fr16_ajustes_saldo.sql',
       );
       expect(f?.checksum).toBe(
-        checksum(readFileSync(join(REAL, '019_fr16_ajustes_saldo.sql'), 'utf8')),
+        checksum(
+          readFileSync(join(REAL, '019_fr16_ajustes_saldo.sql'), 'utf8'),
+        ),
       );
       mensajes = [];
       await migrar(client, { dir: REAL, log });
@@ -374,9 +371,7 @@ WHERE VI.table_schema = 'public'
 
     it('020 aplicada a medias falla y nombra lo que falta', async () => {
       for (const n of hasta019) {
-        await client.query(
-          readFileSync(join(REAL, n), 'utf8'),
-        );
+        await client.query(readFileSync(join(REAL, n), 'utf8'));
         await registrar(client, { dir: REAL, archivo: n, log });
       }
       await client.query(
