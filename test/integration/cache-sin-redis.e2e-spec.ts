@@ -23,7 +23,6 @@ describe.each([
       TEST_REDIS_REAL: 'true',
       REDIS_HOST: '127.0.0.1',
       REDIS_PORT: String(port),
-      REDIS_PASSWORD: '',
     });
     ({ app, db } = await crearApp());
   }, 30000);
