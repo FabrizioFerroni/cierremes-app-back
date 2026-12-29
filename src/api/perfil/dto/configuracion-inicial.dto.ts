@@ -3,12 +3,15 @@ import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -23,6 +26,7 @@ const CAMPOS = [
   'moneda_base',
   'zona_horaria',
   'formato_fecha',
+  'dia_inicio_mes',
 ] as const;
 
 /** Primera cuenta del usuario, con su moneda. */
@@ -72,6 +76,13 @@ export class ConfiguracionInicialDto {
   @IsIn(FORMATOS_FECHA, { message: PerfilErrorMensaje.FORMATO_FECHA })
   @ApiPropertyOptional({ enum: FORMATOS_FECHA })
   formato_fecha?: FormatoFecha;
+
+  @IsOptional()
+  @IsInt({ message: PerfilErrorMensaje.DIA_INICIO })
+  @Min(1, { message: PerfilErrorMensaje.DIA_INICIO })
+  @Max(28, { message: PerfilErrorMensaje.DIA_INICIO })
+  @ApiPropertyOptional({ example: 1 })
+  dia_inicio_mes?: number;
 
   @SoloCampos(CAMPOS)
   readonly _forma?: never;

@@ -17,6 +17,7 @@ export interface DatosConfiguracionInicial {
   monedaBase: string;
   zonaHoraria?: string;
   formatoFecha?: FormatoFecha;
+  diaInicioMes?: number;
 }
 
 /** Cambios opcionales: lo que no viene no se toca. */
