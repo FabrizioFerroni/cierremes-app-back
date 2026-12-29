@@ -145,6 +145,7 @@ export class AjusteRepository
        SELECT
 	        AJ.id,
 	        AJ.cuenta_id,
+	        AJ.usuario_id,
 	        AJ.importe::FLOAT8 AS importe,
 	        AJ.direccion,
 	        TO_CHAR(AJ.fecha, 'YYYY-MM-DD') AS fecha,

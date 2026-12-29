@@ -4,6 +4,8 @@ import { DireccionAjuste } from '../../types/ajuste.type';
 export class AjusteResponseDto {
   @ApiProperty() id: string;
   @ApiProperty() cuenta_id: string;
+  @ApiProperty({ description: 'Usuario que registró el ajuste' })
+  usuario_id: string;
   @ApiProperty() importe: number;
   @ApiProperty({ enum: ['aumentar', 'disminuir'] }) direccion: DireccionAjuste;
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha: string;
