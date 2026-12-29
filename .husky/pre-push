@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-# Unitarias e integración (base PostgreSQL temporal) deben pasar antes del push.
+# Unitarias, integración y e2e (base PostgreSQL temporal) deben pasar antes del push.
 # cache-redis-acl necesita el Redis con ACL del CI (TEST_REDIS_REAL), por eso se omite acá.
 npm run test
 NODE_ENV=test npm run test:integration -- --testPathIgnorePatterns=cache-redis-acl
 
-#npm run test:e2e --passWithNoTests
+npm run test:e2e
