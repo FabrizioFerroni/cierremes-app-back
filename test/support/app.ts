@@ -8,6 +8,7 @@ import * as request from 'supertest';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import { opcionesCors } from '@/config/cors/config.cors';
+import { ocultarTecnologia } from '@/config/app/ocultar-tecnologia';
 
 // Redis no forma parte de estos tests: caché en memoria con la misma interfaz.
 // TEST_REDIS_REAL usa el cliente de verdad (tests de Redis caído).
@@ -78,6 +79,7 @@ export async function arrancarApp() {
     imports: [AppModule],
   }).compile();
   const app: INestApplication = moduleRef.createNestApplication();
+  ocultarTecnologia(app);
   app.enableCors(opcionesCors());
   app.useGlobalPipes(
     new ValidationPipe({
