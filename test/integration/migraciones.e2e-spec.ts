@@ -78,6 +78,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '019_fr16_ajustes_saldo.sql',
       '020_fr16_triggers_por_sentencia.sql',
       '021_fr15_tarjetas.sql',
+      '022_fr15_tarjetas_vistas.sql',
     ]);
     const filas = await registro();
     expect(filas.map((f) => f.nombre)).toEqual([
@@ -99,6 +100,7 @@ describe('Registro de migraciones (db:migrate)', () => {
       '019_fr16_ajustes_saldo.sql',
       '020_fr16_triggers_por_sentencia.sql',
       '021_fr15_tarjetas.sql',
+      '022_fr15_tarjetas_vistas.sql',
     ]);
     for (const f of filas) {
       expect(f.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -129,7 +131,7 @@ WHERE VI.table_schema = 'public'
     const res = await migrar(client, { dir: REAL, log });
     expect(res.aplicadas).toEqual([]);
     expect(mensajes).toContain(AL_DIA);
-    expect(await registro()).toHaveLength(18);
+    expect(await registro()).toHaveLength(19);
   });
 
   it('aplica solo los que faltan y en orden de nombre', async () => {
@@ -208,6 +210,7 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
       expect(res.registradas).toEqual(['001_init.sql', '004_cuentas_fr01.sql']);
       expect((await registro()).map((f) => f.nombre)).toEqual([
@@ -229,6 +232,7 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
       mensajes = [];
       await migrar(client, { dir: REAL, log });
@@ -256,6 +260,7 @@ WHERE VI.table_schema = 'public'
       await client.query(leer('019_fr16_ajustes_saldo.sql'));
       await client.query(leer('020_fr16_triggers_por_sentencia.sql'));
       await client.query(leer('021_fr15_tarjetas.sql'));
+      await client.query(leer('022_fr15_tarjetas_vistas.sql'));
       const res = await migrar(client, { dir: REAL, log });
       expect(res.aplicadas).toEqual([]);
       expect(res.registradas).toEqual([
@@ -277,10 +282,11 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
     });
 
-    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017, 018, 019 y 020', async () => {
+    it('hasta la 011 aplicadas a mano: registra todas y aplica 012, 013, 014, 015, 016, 017, 018, 019, 020, 021 y 022', async () => {
       for (const n of [
         '001_init.sql',
         '004_cuentas_fr01.sql',
@@ -306,6 +312,7 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
     });
 
@@ -331,6 +338,7 @@ WHERE VI.table_schema = 'public'
         '019_fr16_ajustes_saldo.sql',
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
     });
   });
@@ -364,9 +372,10 @@ WHERE VI.table_schema = 'public'
       expect(res.aplicadas).toEqual([
         '020_fr16_triggers_por_sentencia.sql',
         '021_fr15_tarjetas.sql',
+        '022_fr15_tarjetas_vistas.sql',
       ]);
       expect(res.registradas).toEqual([]);
-      expect(await registro()).toHaveLength(18);
+      expect(await registro()).toHaveLength(19);
       const f = (await registro()).find(
         (x) => x.nombre === '019_fr16_ajustes_saldo.sql',
       );

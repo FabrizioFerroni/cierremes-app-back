@@ -684,6 +684,38 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+	'022_fr15_tarjetas_vistas.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'vista ' || X.nombre,
+		EXISTS (
+			SELECT 1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = X.nombre
+				AND VI.definition ILIKE X.patron
+		)
+	FROM (VALUES
+		('vw_deuda_tarjeta', '%LATERAL%vw_cargos_tarjeta%'),
+		('vw_presupuestos_progreso', '%LATERAL%vw_cargos_tarjeta%'),
+		('vw_cuotas_por_terminar', '%count(cu.id)%')
+	) AS X(nombre, patron)
+	UNION ALL
+	SELECT
+		'función trg_compras_tarjeta_cuotas_completas con COUNT(CU.id)',
+		EXISTS (
+			SELECT 1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'trg_compras_tarjeta_cuotas_completas'
+				AND PO.prosrc ILIKE '%COUNT(CU.id)%'
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
