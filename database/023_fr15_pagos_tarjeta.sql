@@ -397,7 +397,12 @@ BEGIN
   IF NEW.moneda_origen = NEW.moneda_aplicada THEN
     -- Misma moneda: tipo de cambio 1, salvo un pago expresado en otra moneda
     -- y convertido (FR-15.3), que registra la fecha del tipo de cambio.
-    IF NEW.tipo_cambio <> 1 AND NEW.fecha_tipo_cambio IS NULL THEN
+    IF NEW.tipo_cambio <> 1
+       AND (
+         NEW.fecha_tipo_cambio IS NULL
+         OR NEW.moneda_origen <> 'ARS'
+         OR NEW.importe_pagado <> NEW.importe_aplicado
+       ) THEN
       RAISE EXCEPTION
         'Cuando el pago y la tarjeta tienen la misma moneda, el tipo de cambio debe ser 1'
         USING ERRCODE = 'CM030';
