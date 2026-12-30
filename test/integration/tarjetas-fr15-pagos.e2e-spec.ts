@@ -197,6 +197,16 @@ describe('Tarjetas FR-15.3: pagos del resumen de la tarjeta', () => {
     const p = await crearPersona(app, db, 500000);
     const tarjetaId = await crearTarjeta(p.id, 'FR15 pago USD TC');
     const resumenId = await cargarResumen(p.id, tarjetaId, 120000);
+    await p
+      .post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'Compra para pago en USD con TC',
+        fecha: '2026-12-10',
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        total: 120000,
+        cantidad_cuotas: 1,
+      })
+      .expect(201);
 
     await p
       .post(`/tarjetas/${tarjetaId}/resumenes/${resumenId}/pagos`, {
