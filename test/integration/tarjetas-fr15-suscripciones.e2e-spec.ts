@@ -119,4 +119,34 @@ describe('Tarjetas FR-15.2: suscripciones mensuales con tarjeta', () => {
       .expect(200);
     expect(String(movimiento.body.data.fecha).slice(0, 10)).toBe('2027-02-27');
   });
+
+  it('cargo de suscripción: trae movimiento {id, importe, fecha, estado} y no trae movimiento_id', async () => {
+    const p = await crearPersona(app, db, 500);
+    const tarjetaId = await crearTarjeta(p, 'FR15 susc forma');
+    await cargarCalendario(p, tarjetaId, '2026-12', '2026-12-27', '2027-01-27');
+    await p
+      .post(`/tarjetas/${tarjetaId}/suscripciones`, {
+        concepto: CONCEPTO,
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        importe: 5000,
+        fecha_inicio: '2026-12-10',
+      })
+      .expect(201);
+    const suscripcion = await suscripcionDe(p, tarjetaId);
+    const res = await p.get(
+      `/tarjetas/${tarjetaId}/suscripciones/${suscripcion.id}/cargos`,
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.data.cargos).toHaveLength(1);
+    const cargo = res.body.data.cargos[0];
+    expect(cargo).not.toHaveProperty('movimiento_id');
+    expect(cargo.movimiento).toBeDefined();
+    expect(Object.keys(cargo.movimiento).sort()).toEqual([
+      'estado',
+      'fecha',
+      'id',
+      'importe',
+    ]);
+  });
 });
