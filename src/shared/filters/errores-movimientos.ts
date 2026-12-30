@@ -97,6 +97,9 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM007':
     case 'CM010':
     case 'CM013':
+    case 'CM027':
+    case 'CM028':
+    case 'CM032':
       return new ConflictException(message);
     case 'CM008':
     case 'CM009':
@@ -108,6 +111,12 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM020':
     case 'CM021':
     case 'CM022':
+    case 'CM023':
+    case 'CM024':
+    case 'CM025':
+    case 'CM026':
+    case 'CM029':
+    case 'CM033':
       return new BadRequestException(message);
     default:
   }

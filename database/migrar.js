@@ -563,6 +563,159 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+	'021_fr15_tarjetas.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'columna cuentas.' || CO.column_name,
+		TRUE
+	FROM information_schema.columns AS CO
+	WHERE CO.table_schema = 'public'
+		AND CO.table_name = 'cuentas'
+		AND CO.column_name IN ('emisor', 'cuenta_pago_habitual_id')
+	UNION ALL
+	SELECT
+		'tabla ' || TA.table_name,
+		TRUE
+	FROM information_schema.tables AS TA
+	WHERE TA.table_schema = 'public'
+		AND TA.table_name IN (
+			'tarjetas_calendario',
+			'compras_tarjeta',
+			'cuotas_tarjeta',
+			'suscripciones_tarjeta',
+			'cargos_suscripcion_tarjeta',
+			'resumenes_tarjeta',
+			'pagos_tarjeta',
+			'conciliaciones_tarjeta',
+			'diferencias_conciliacion_tarjeta'
+		)
+	UNION ALL
+	SELECT
+		'función ' || X.proname,
+		EXISTS (
+			SELECT 1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = X.proname
+		)
+	FROM (VALUES
+		('fn_importe_cuota_tarjeta'),
+		('fn_periodo_resumen_tarjeta'),
+		('fn_vencimiento_tarjeta'),
+		('fn_validar_tarjeta_credito')
+	) AS X(proname)
+	UNION ALL
+	SELECT
+		'trigger ' || X.nombre,
+		EXISTS (
+			SELECT 1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = X.nombre
+				AND TG.tgrelid = to_regclass(X.tabla)
+				AND TG.tgenabled <> 'D'
+		)
+	FROM (VALUES
+		('trg_tarjetas_calendario_validar', 'tarjetas_calendario'),
+		('trg_compras_tarjeta_validar', 'compras_tarjeta'),
+		('trg_compras_tarjeta_cuotas_completas', 'compras_tarjeta'),
+		('trg_cuotas_tarjeta_validar', 'cuotas_tarjeta'),
+		('trg_cuotas_tarjeta_estado_movimiento', 'cuotas_tarjeta'),
+		('trg_cuotas_tarjeta_borrar', 'cuotas_tarjeta'),
+		('trg_cuotas_tarjeta_movimiento_borrado', 'cuotas_tarjeta'),
+		('trg_suscripciones_tarjeta_validar', 'suscripciones_tarjeta'),
+		('trg_cargos_suscripcion_tarjeta_validar', 'cargos_suscripcion_tarjeta'),
+		('trg_cargos_suscripcion_tarjeta_estado_movimiento', 'cargos_suscripcion_tarjeta'),
+		('trg_cargos_suscripcion_tarjeta_borrar', 'cargos_suscripcion_tarjeta'),
+		('trg_resumenes_tarjeta_validar', 'resumenes_tarjeta'),
+		('trg_pagos_tarjeta_validar', 'pagos_tarjeta'),
+		('trg_pagos_tarjeta_transferencia', 'pagos_tarjeta'),
+		('trg_conciliaciones_tarjeta_validar', 'conciliaciones_tarjeta'),
+		('trg_cargos_suscripcion_tarjeta_movimiento_borrado', 'cargos_suscripcion_tarjeta'),
+		('trg_tarjetas_calendario_sincronizar', 'tarjetas_calendario'),
+		('trg_movimientos_tarjeta_protegido', 'movimientos')
+	) AS X(nombre, tabla)
+	UNION ALL
+	SELECT
+		'constraint ' || X.nombre,
+		EXISTS (
+			SELECT 1
+			FROM pg_constraint AS CO
+			WHERE CO.conname = X.nombre
+				AND CO.conrelid = to_regclass(X.tabla)
+				AND CO.contype = X.tipo
+		)
+	FROM (VALUES
+		('ck_compras_usd_pago_unico', 'compras_tarjeta', 'c'),
+		('ck_compras_tarjeta_cuotas', 'compras_tarjeta', 'c'),
+		('uq_tarjetas_calendario_tarjeta_periodo', 'tarjetas_calendario', 'u'),
+		('uq_resumenes_tarjeta_tarjeta_periodo', 'resumenes_tarjeta', 'u'),
+		('uq_cuotas_tarjeta_compra_numero', 'cuotas_tarjeta', 'u'),
+		('fk_pagos_tarjeta_cuenta_origen', 'pagos_tarjeta', 'f')
+	) AS X(nombre, tabla, tipo)
+	UNION ALL
+	SELECT
+		'vista vw_cuotas_por_terminar',
+		EXISTS (
+			SELECT 1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = 'vw_cuotas_por_terminar'
+				AND VI.definition ILIKE '%cuotas_tarjeta%'
+		)
+	UNION ALL
+	SELECT
+		'vista ' || X.nombre,
+		to_regclass(X.nombre) IS NOT NULL
+	FROM (VALUES ('vw_cargos_tarjeta'), ('vw_deuda_tarjeta')) AS X(nombre)
+	UNION ALL
+	SELECT
+		'CM020 permite ARS/USD en tarjetas de crédito',
+		EXISTS (
+			SELECT 1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'trg_movimientos_moneda_cuenta'
+				AND PO.prosrc ILIKE '%Tarjeta de crédito%'
+				AND PO.prosrc ILIKE '%ARS%'
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
+	'022_fr15_tarjetas_vistas.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'vista ' || X.nombre,
+		EXISTS (
+			SELECT 1
+			FROM pg_views AS VI
+			WHERE VI.schemaname = 'public'
+				AND VI.viewname = X.nombre
+				AND VI.definition ILIKE X.patron
+		)
+	FROM (VALUES
+		('vw_deuda_tarjeta', '%LATERAL%vw_cargos_tarjeta%'),
+		('vw_presupuestos_progreso', '%LATERAL%vw_cargos_tarjeta%'),
+		('vw_cuotas_por_terminar', '%count(cu.id)%')
+	) AS X(nombre, patron)
+	UNION ALL
+	SELECT
+		'función trg_compras_tarjeta_cuotas_completas con COUNT(CU.id)',
+		EXISTS (
+			SELECT 1
+			FROM pg_proc AS PO
+			WHERE PO.pronamespace = 'public'::REGNAMESPACE
+				AND PO.proname = 'trg_compras_tarjeta_cuotas_completas'
+				AND PO.prosrc ILIKE '%COUNT(CU.id)%'
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

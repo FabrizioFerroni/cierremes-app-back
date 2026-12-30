@@ -89,6 +89,7 @@ describe('Logs de todos los módulos', () => {
         'PresupuestosController',
         'RecurrentesController',
         'StatusController',
+        'TarjetasController',
         'TiposCambioController',
         'TokenController',
         'TransferenciasController',
@@ -114,6 +115,11 @@ describe('Logs de todos los módulos', () => {
       ['tipos-cambio', '/tipos-cambio', '/tipos-cambio'],
       ['consolidado', '/consolidado', '/consolidado'],
       ['ajustes', '/ajustes/cuenta/:cuentaId', `/ajustes/cuenta/${AUSENTE}`],
+      [
+        'tarjetas',
+        '/tarjetas/cuotas-por-terminar',
+        '/tarjetas/cuotas-por-terminar',
+      ],
       ['perfil', '/perfil', '/perfil'],
       [
         'multimoneda',
