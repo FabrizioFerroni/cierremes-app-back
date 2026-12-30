@@ -59,3 +59,24 @@ export class CuotasPorTerminarResponseDto {
   @ApiProperty() cuotas_restantes: number;
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_ultima_cuota: string;
 }
+
+export class SuscripcionResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() concepto: string;
+  @ApiProperty({ type: CategoriaCuotaResponseDto })
+  categoria: CategoriaCuotaResponseDto;
+  @ApiProperty() moneda: string;
+  @ApiProperty() importe: number;
+  @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_inicio: string;
+  @ApiProperty({ enum: ['activa', 'pausada', 'cancelada'] }) estado: string;
+}
+
+export class CargoSuscripcionResponseDto {
+  @ApiProperty({ description: 'AAAA-MM-DD (primer día del período)' })
+  periodo: string;
+  @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_vencimiento: string;
+  @ApiProperty() moneda: string;
+  @ApiProperty() importe: number;
+  @ApiProperty({ type: MovimientoCuotaResponseDto })
+  movimiento: MovimientoCuotaResponseDto;
+}

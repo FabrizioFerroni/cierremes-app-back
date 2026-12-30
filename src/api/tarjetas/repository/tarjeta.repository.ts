@@ -5,12 +5,15 @@ import { BaseAbstractRepository } from '@/config/database/repository/typeorm/bas
 import { CompraTarjetaEntity } from '../entity/compra-tarjeta.entity';
 import {
   CalendarioResponseDto,
+  CargoSuscripcionResponseDto,
   CompraResponseDto,
   CuotasPorTerminarResponseDto,
+  SuscripcionResponseDto,
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
   DatosCompra,
+  DatosSuscripcion,
   EstadoCompra,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
@@ -319,6 +322,212 @@ export class TarjetaRepository
         [compraId, usuarioId],
       );
     });
+  }
+
+  async crearSuscripcion(
+    usuarioId: string,
+    datos: DatosSuscripcion,
+  ): Promise<string> {
+    return await this.repository.manager.transaction(async (manager) => {
+      // El período sale del cierre; sin calendario, se usa el día 10 del mes
+      // siguiente como vencimiento (igual que las cuotas de compras).
+      const [cargo]: { periodo: string; vencimiento: string }[] =
+        await manager.query(
+          `
+           SELECT
+	            PE.periodo::TEXT AS periodo,
+	            COALESCE(
+	              fn_vencimiento_tarjeta($1::UUID, PE.periodo),
+	              (PE.periodo + INTERVAL '1 month 9 days')::DATE
+	            )::TEXT AS vencimiento
+           FROM (
+	            SELECT
+	              fn_periodo_resumen_tarjeta($1::UUID, $2::DATE) AS periodo
+           ) AS PE
+          `,
+          [datos.tarjetaId, datos.fechaInicio],
+        );
+      const [{ id: suscripcionId }]: { id: string }[] = await manager.query(
+        `
+         INSERT INTO suscripciones_tarjeta (
+	          usuario_id,
+	          tarjeta_id,
+	          categoria_id,
+	          concepto,
+	          moneda,
+	          importe,
+	          fecha_inicio
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          $4,
+	          $5,
+	          $6::NUMERIC,
+	          $7::DATE
+         )
+         RETURNING id
+        `,
+        [
+          usuarioId,
+          datos.tarjetaId,
+          datos.categoriaId,
+          datos.concepto.trim(),
+          datos.moneda,
+          datos.importe,
+          datos.fechaInicio,
+        ],
+      );
+      const [{ id: movimientoId }]: { id: string }[] = await manager.query(
+        `
+         INSERT INTO movimientos (
+	          usuario_id,
+	          cuenta_id,
+	          categoria_id,
+	          tipo,
+	          estado,
+	          fecha,
+	          concepto,
+	          importe,
+	          moneda
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          'Egreso',
+	          0,
+	          $4::DATE,
+	          $5,
+	          $6::NUMERIC,
+	          $7
+         )
+         RETURNING id
+        `,
+        [
+          usuarioId,
+          datos.tarjetaId,
+          datos.categoriaId,
+          cargo.vencimiento,
+          datos.concepto.trim(),
+          datos.importe,
+          datos.moneda,
+        ],
+      );
+      await manager.query(
+        `
+         INSERT INTO cargos_suscripcion_tarjeta (
+	          usuario_id,
+	          tarjeta_id,
+	          suscripcion_id,
+	          movimiento_id,
+	          periodo,
+	          fecha_cargo,
+	          fecha_vencimiento,
+	          importe,
+	          moneda
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          $4::UUID,
+	          $5::DATE,
+	          $6::DATE,
+	          $7::DATE,
+	          $8::NUMERIC,
+	          $9
+         )
+        `,
+        [
+          usuarioId,
+          datos.tarjetaId,
+          suscripcionId,
+          movimientoId,
+          cargo.periodo,
+          datos.fechaInicio,
+          cargo.vencimiento,
+          datos.importe,
+          datos.moneda,
+        ],
+      );
+      return suscripcionId;
+    });
+  }
+
+  async listarSuscripciones(
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<SuscripcionResponseDto[]> {
+    return await this.repository.query(
+      `
+       SELECT
+	        SU.id,
+	        SU.concepto,
+	        JSON_BUILD_OBJECT(
+	          'id', CA.id,
+	          'nombre', CA.nombre
+	        ) AS categoria,
+	        SU.moneda,
+	        SU.importe::FLOAT8 AS importe,
+	        TO_CHAR(SU.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
+	        SU.estado
+       FROM suscripciones_tarjeta AS SU
+       INNER JOIN categorias AS CA ON CA.id = SU.categoria_id
+       WHERE SU.tarjeta_id = $1::UUID
+	        AND SU.usuario_id = $2::UUID
+       ORDER BY SU.created_at, SU.id
+      `,
+      [tarjetaId, usuarioId],
+    );
+  }
+
+  async suscripcionExiste(
+    suscripcionId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<boolean> {
+    const filas: unknown[] = await this.repository.query(
+      `
+       SELECT
+	        1
+       FROM suscripciones_tarjeta AS SU
+       WHERE SU.id = $1::UUID
+	        AND SU.tarjeta_id = $2::UUID
+	        AND SU.usuario_id = $3::UUID
+       LIMIT 1
+      `,
+      [suscripcionId, tarjetaId, usuarioId],
+    );
+    return filas.length > 0;
+  }
+
+  async listarCargos(
+    suscripcionId: string,
+    usuarioId: string,
+  ): Promise<CargoSuscripcionResponseDto[]> {
+    return await this.repository.query(
+      `
+       SELECT
+	        TO_CHAR(CS.periodo, 'YYYY-MM-DD') AS periodo,
+	        TO_CHAR(CS.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+	        CS.moneda,
+	        CS.importe::FLOAT8 AS importe,
+	        JSON_BUILD_OBJECT(
+	          'id', MO.id,
+	          'importe', MO.importe::FLOAT8,
+	          'fecha', TO_CHAR(MO.fecha, 'YYYY-MM-DD'),
+	          'estado', MO.estado
+	        ) AS movimiento
+       FROM cargos_suscripcion_tarjeta AS CS
+       INNER JOIN movimientos AS MO ON MO.id = CS.movimiento_id
+       WHERE CS.suscripcion_id = $1::UUID
+	        AND CS.usuario_id = $2::UUID
+       ORDER BY CS.periodo
+      `,
+      [suscripcionId, usuarioId],
+    );
   }
 
   async listarCalendario(
