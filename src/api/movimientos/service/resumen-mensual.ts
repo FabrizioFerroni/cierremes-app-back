@@ -87,6 +87,8 @@ export function calcularResumen(filas: FilaResumen[]): Resumen {
       continue;
     }
     if (f.transferenciaTipo === 'interna') continue;
+    // El pago de una tarjeta no es un ingreso ni un egreso del mes.
+    if (f.tipo === 'pago_tarjeta') continue;
     const importe = Number(f.movimiento);
     const signo = f.tipo === 'Ingreso' ? 1 : -1;
     if (f.estado === 1) {

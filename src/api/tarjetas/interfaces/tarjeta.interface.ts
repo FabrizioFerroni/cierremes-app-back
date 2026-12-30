@@ -33,3 +33,24 @@ export interface DatosSuscripcion {
   importe: number;
   fechaInicio: string;
 }
+
+export interface ResumenDelUsuario {
+  estado: string;
+}
+
+export interface CuentaDeOrigen {
+  tipo: string;
+  moneda: string;
+}
+
+export interface DatosPago {
+  tarjetaId: string;
+  resumenId: string;
+  cuentaOrigenId: string;
+  monedaOrigen: string;
+  importePagado: number;
+  monedaAplicada: MonedaCompra;
+  importeAplicado: number;
+  tipoCambio: number;
+  fecha: string;
+}

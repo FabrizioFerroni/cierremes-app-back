@@ -10,9 +10,12 @@ import {
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
+  CuentaDeOrigen,
   DatosCompra,
+  DatosPago,
   DatosSuscripcion,
   EstadoCompra,
+  ResumenDelUsuario,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
 
@@ -75,6 +78,21 @@ export abstract class TarjetaInterfaceRepository extends BaseAbstractRepository<
     suscripcionId: string,
     usuarioId: string,
   ): Promise<CargoSuscripcionResponseDto[]>;
+  abstract resumenDelUsuario(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenDelUsuario | null>;
+  /** Cuenta viva del usuario; devuelve su tipo y moneda. */
+  abstract cuentaDeOrigen(
+    cuentaId: string,
+    usuarioId: string,
+  ): Promise<CuentaDeOrigen | null>;
+  /**
+   * Dos movimientos 'pago_tarjeta' (cuenta origen y tarjeta), el registro del
+   * pago y los totales y estado del resumen, en una transacción.
+   */
+  abstract registrarPago(usuarioId: string, datos: DatosPago): Promise<string>;
   abstract cuotasPorTerminar(
     usuarioId: string,
   ): Promise<CuotasPorTerminarResponseDto[]>;

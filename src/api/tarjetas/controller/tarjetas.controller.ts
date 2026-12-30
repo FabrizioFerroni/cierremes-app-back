@@ -23,9 +23,11 @@ import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
 import { CalendarioTarjetaDto } from '../dto/calendario-tarjeta.dto';
 import { CompraTarjetaDto } from '../dto/compra-tarjeta.dto';
+import { PagoTarjetaDto } from '../dto/pago-tarjeta.dto';
 import { SuscripcionTarjetaDto } from '../dto/suscripcion-tarjeta.dto';
 import { CalendarioTarjetaService } from '../service/calendario-tarjeta.service';
 import { CompraTarjetaService } from '../service/compra-tarjeta.service';
+import { PagoTarjetaService } from '../service/pago-tarjeta.service';
 import { SuscripcionTarjetaService } from '../service/suscripcion-tarjeta.service';
 import { PeriodoPipe } from '../validations/periodo.pipe';
 
@@ -38,6 +40,7 @@ export class TarjetasController {
     private readonly compraService: CompraTarjetaService,
     private readonly calendarioService: CalendarioTarjetaService,
     private readonly suscripcionService: SuscripcionTarjetaService,
+    private readonly pagoService: PagoTarjetaService,
   ) {}
 
   // Va antes de las rutas con :tarjetaId para que no se lea como un id.
@@ -124,6 +127,21 @@ export class TarjetasController {
       tarjetaId,
       suscripcionId,
     );
+  }
+
+  @Post(':tarjetaId/resumenes/:resumenId/pagos')
+  @ApiResponse({ status: HttpStatus.CREATED, type: CreateResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Paga total o parcialmente un resumen de tarjeta' })
+  async pagarResumen(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Param('resumenId', ParseUUIDPipe) resumenId: string,
+    @Body() dto: PagoTarjetaDto,
+  ) {
+    return await this.pagoService.pagar(usuario_id, tarjetaId, resumenId, dto);
   }
 
   @Get(':tarjetaId/calendario')

@@ -12,9 +12,12 @@ import {
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
+  CuentaDeOrigen,
   DatosCompra,
+  DatosPago,
   DatosSuscripcion,
   EstadoCompra,
+  ResumenDelUsuario,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
 import { TarjetaInterfaceRepository } from './tarjeta.interface.repository';
@@ -578,6 +581,173 @@ export class TarjetaRepository
         datos.fechaVencimiento,
       ],
     );
+  }
+
+  async resumenDelUsuario(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenDelUsuario | null> {
+    const filas: ResumenDelUsuario[] = await this.repository.query(
+      `
+       SELECT
+	        RE.estado
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.id = $1::UUID
+	        AND RE.tarjeta_id = $2::UUID
+	        AND RE.usuario_id = $3::UUID
+       LIMIT 1
+      `,
+      [resumenId, tarjetaId, usuarioId],
+    );
+    return filas[0] ?? null;
+  }
+
+  async cuentaDeOrigen(
+    cuentaId: string,
+    usuarioId: string,
+  ): Promise<CuentaDeOrigen | null> {
+    const filas: CuentaDeOrigen[] = await this.repository.query(
+      `
+       SELECT
+	        CU.tipo,
+	        CU.moneda
+       FROM cuentas AS CU
+       WHERE CU.id = $1::UUID
+	        AND CU.usuario_id = $2::UUID
+	        AND CU.deleted_at IS NULL
+       LIMIT 1
+      `,
+      [cuentaId, usuarioId],
+    );
+    return filas[0] ?? null;
+  }
+
+  async registrarPago(usuarioId: string, datos: DatosPago): Promise<string> {
+    return await this.repository.manager.transaction(async (manager) => {
+      const insertarPata = async (
+        cuentaId: string,
+        importe: number,
+        moneda: string,
+      ): Promise<string> => {
+        const [{ id }]: { id: string }[] = await manager.query(
+          `
+           INSERT INTO movimientos (
+	            usuario_id,
+	            cuenta_id,
+	            categoria_id,
+	            tipo,
+	            estado,
+	            fecha,
+	            concepto,
+	            importe,
+	            moneda
+           )
+           VALUES (
+	            $1::UUID,
+	            $2::UUID,
+	            NULL,
+	            'pago_tarjeta',
+	            1,
+	            $3::DATE,
+	            'Pago de tarjeta',
+	            $4::NUMERIC,
+	            $5
+           )
+           RETURNING id
+          `,
+          [usuarioId, cuentaId, datos.fecha, importe, moneda],
+        );
+        return id;
+      };
+      const movimientoOrigenId = await insertarPata(
+        datos.cuentaOrigenId,
+        datos.importePagado,
+        datos.monedaOrigen,
+      );
+      const movimientoTarjetaId = await insertarPata(
+        datos.tarjetaId,
+        datos.importeAplicado,
+        datos.monedaAplicada,
+      );
+      const [{ id: pagoId }]: { id: string }[] = await manager.query(
+        `
+         INSERT INTO pagos_tarjeta (
+	          usuario_id,
+	          tarjeta_id,
+	          resumen_id,
+	          cuenta_origen_id,
+	          movimiento_origen_id,
+	          movimiento_tarjeta_id,
+	          fecha,
+	          moneda_origen,
+	          importe_pagado,
+	          moneda_aplicada,
+	          importe_aplicado,
+	          tipo_cambio,
+	          fecha_tipo_cambio
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          $4::UUID,
+	          $5::UUID,
+	          $6::UUID,
+	          $7::DATE,
+	          $8::CHAR(3),
+	          $9::NUMERIC,
+	          $10::CHAR(3),
+	          $11::NUMERIC,
+	          $12::NUMERIC,
+	          CASE
+	            WHEN $8::CHAR(3) <> $10::CHAR(3) THEN $7::DATE
+	          END
+         )
+         RETURNING id
+        `,
+        [
+          usuarioId,
+          datos.tarjetaId,
+          datos.resumenId,
+          datos.cuentaOrigenId,
+          movimientoOrigenId,
+          movimientoTarjetaId,
+          datos.fecha,
+          datos.monedaOrigen,
+          datos.importePagado,
+          datos.monedaAplicada,
+          datos.importeAplicado,
+          datos.tipoCambio,
+        ],
+      );
+      // pagos_ars / pagos_usd suman lo que salió de las cuentas de origen;
+      // el estado sale de lo aplicado a la deuda de cada moneda.
+      await manager.query(
+        `
+         UPDATE resumenes_tarjeta AS RE
+         SET
+	          pagos_ars = RE.pagos_ars + CASE WHEN $2::TEXT = 'ARS' THEN $3::NUMERIC ELSE 0 END,
+	          pagos_usd = RE.pagos_usd + CASE WHEN $2::TEXT = 'USD' THEN $3::NUMERIC ELSE 0 END,
+	          estado = CASE
+	            WHEN RE.estado = 'abierto' THEN RE.estado
+	            WHEN AP.aplicado_ars >= RE.saldo_cierre_ars
+	              AND AP.aplicado_usd >= RE.saldo_cierre_usd THEN 'pagado'
+	            ELSE 'parcial'
+	          END
+         FROM (
+	          SELECT
+	            COALESCE(SUM(PT.importe_aplicado) FILTER (WHERE PT.moneda_aplicada = 'ARS'), 0) AS aplicado_ars,
+	            COALESCE(SUM(PT.importe_aplicado) FILTER (WHERE PT.moneda_aplicada = 'USD'), 0) AS aplicado_usd
+	          FROM pagos_tarjeta AS PT
+	          WHERE PT.resumen_id = $1::UUID
+         ) AS AP
+         WHERE RE.id = $1::UUID
+        `,
+        [datos.resumenId, datos.monedaOrigen, datos.importePagado],
+      );
+      return pagoId;
+    });
   }
 
   async cuotasPorTerminar(

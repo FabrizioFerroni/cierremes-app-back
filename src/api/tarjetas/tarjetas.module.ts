@@ -8,6 +8,7 @@ import { TarjetaInterfaceRepository } from './repository/tarjeta.interface.repos
 import { TarjetaRepository } from './repository/tarjeta.repository';
 import { CalendarioTarjetaService } from './service/calendario-tarjeta.service';
 import { CompraTarjetaService } from './service/compra-tarjeta.service';
+import { PagoTarjetaService } from './service/pago-tarjeta.service';
 import { SuscripcionTarjetaService } from './service/suscripcion-tarjeta.service';
 
 @Module({
@@ -20,6 +21,7 @@ import { SuscripcionTarjetaService } from './service/suscripcion-tarjeta.service
   providers: [
     CompraTarjetaService,
     SuscripcionTarjetaService,
+    PagoTarjetaService,
     CalendarioTarjetaService,
     {
       provide: TarjetaInterfaceRepository,
