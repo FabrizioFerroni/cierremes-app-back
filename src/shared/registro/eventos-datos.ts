@@ -17,6 +17,7 @@ export type EventoDato =
   | 'perfil_borrado'
   | `ajuste_${'creado' | 'actualizado' | 'borrado'}`
   | `compra_tarjeta_${'creada' | 'anulada'}`
+  | 'suscripcion_tarjeta_creada'
   | 'calendario_tarjeta_guardado'
   | 'transferencia_creada'
   | 'transferencia_borrada'

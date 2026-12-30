@@ -23,8 +23,10 @@ import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
 import { CalendarioTarjetaDto } from '../dto/calendario-tarjeta.dto';
 import { CompraTarjetaDto } from '../dto/compra-tarjeta.dto';
+import { SuscripcionTarjetaDto } from '../dto/suscripcion-tarjeta.dto';
 import { CalendarioTarjetaService } from '../service/calendario-tarjeta.service';
 import { CompraTarjetaService } from '../service/compra-tarjeta.service';
+import { SuscripcionTarjetaService } from '../service/suscripcion-tarjeta.service';
 import { PeriodoPipe } from '../validations/periodo.pipe';
 
 @Controller('tarjetas')
@@ -35,6 +37,7 @@ export class TarjetasController {
   constructor(
     private readonly compraService: CompraTarjetaService,
     private readonly calendarioService: CalendarioTarjetaService,
+    private readonly suscripcionService: SuscripcionTarjetaService,
   ) {}
 
   // Va antes de las rutas con :tarjetaId para que no se lea como un id.
@@ -81,6 +84,46 @@ export class TarjetasController {
     @Param('compraId', ParseUUIDPipe) compraId: string,
   ) {
     return await this.compraService.anular(usuario_id, tarjetaId, compraId);
+  }
+
+  @Post(':tarjetaId/suscripciones')
+  @ApiResponse({ status: HttpStatus.CREATED, type: CreateResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Registra una suscripción mensual con tarjeta' })
+  async crearSuscripcion(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Body() dto: SuscripcionTarjetaDto,
+  ) {
+    return await this.suscripcionService.crear(usuario_id, tarjetaId, dto);
+  }
+
+  @Get(':tarjetaId/suscripciones')
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Lista las suscripciones de la tarjeta' })
+  async listarSuscripciones(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+  ) {
+    return await this.suscripcionService.listar(usuario_id, tarjetaId);
+  }
+
+  @Get(':tarjetaId/suscripciones/:suscripcionId/cargos')
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Cargos mensuales de una suscripción' })
+  async cargosSuscripcion(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Param('suscripcionId', ParseUUIDPipe) suscripcionId: string,
+  ) {
+    return await this.suscripcionService.cargos(
+      usuario_id,
+      tarjetaId,
+      suscripcionId,
+    );
   }
 
   @Get(':tarjetaId/calendario')

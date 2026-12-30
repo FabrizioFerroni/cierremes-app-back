@@ -3,12 +3,15 @@ import { BaseAbstractRepository } from '@/config/database/repository/typeorm/bas
 import { CompraTarjetaEntity } from '../entity/compra-tarjeta.entity';
 import {
   CalendarioResponseDto,
+  CargoSuscripcionResponseDto,
   CompraResponseDto,
   CuotasPorTerminarResponseDto,
+  SuscripcionResponseDto,
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
   DatosCompra,
+  DatosSuscripcion,
   EstadoCompra,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
@@ -51,6 +54,27 @@ export abstract class TarjetaInterfaceRepository extends BaseAbstractRepository<
     usuarioId: string,
     datos: DatosCalendario,
   ): Promise<void>;
+  /**
+   * Suscripción y su primer cargo (con su movimiento de egreso al
+   * vencimiento del período), en una transacción.
+   */
+  abstract crearSuscripcion(
+    usuarioId: string,
+    datos: DatosSuscripcion,
+  ): Promise<string>;
+  abstract listarSuscripciones(
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<SuscripcionResponseDto[]>;
+  abstract suscripcionExiste(
+    suscripcionId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<boolean>;
+  abstract listarCargos(
+    suscripcionId: string,
+    usuarioId: string,
+  ): Promise<CargoSuscripcionResponseDto[]>;
   abstract cuotasPorTerminar(
     usuarioId: string,
   ): Promise<CuotasPorTerminarResponseDto[]>;

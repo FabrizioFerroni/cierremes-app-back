@@ -24,3 +24,12 @@ export interface EstadoCompra {
   estado: string;
   cuotasPagadas: number;
 }
+
+export interface DatosSuscripcion {
+  tarjetaId: string;
+  concepto: string;
+  categoriaId: string;
+  moneda: MonedaCompra;
+  importe: number;
+  fechaInicio: string;
+}
