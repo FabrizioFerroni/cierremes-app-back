@@ -223,7 +223,10 @@ export class TarjetaRepository
 	        CO.id,
 	        CO.comercio,
 	        TO_CHAR(CO.fecha, 'YYYY-MM-DD') AS fecha,
-	        CO.categoria_id,
+	        JSON_BUILD_OBJECT(
+	          'id', CC.id,
+	          'nombre', CC.nombre
+	        ) AS categoria,
 	        CO.moneda,
 	        CO.importe_total::FLOAT8 AS total,
 	        CO.cantidad_cuotas,
@@ -255,6 +258,7 @@ export class TarjetaRepository
 	          WHERE CU.compra_id = CO.id
 	        ), '[]'::JSON) AS cuotas
        FROM compras_tarjeta AS CO
+       INNER JOIN categorias AS CC ON CC.id = CO.categoria_id
        WHERE CO.tarjeta_id = $1::UUID
 	        AND CO.usuario_id = $2::UUID
        ORDER BY CO.fecha DESC, CO.created_at DESC

@@ -34,7 +34,8 @@ export class CompraResponseDto {
   @ApiProperty() id: string;
   @ApiProperty() comercio: string;
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha: string;
-  @ApiProperty() categoria_id: string;
+  @ApiProperty({ type: CategoriaCuotaResponseDto })
+  categoria: CategoriaCuotaResponseDto;
   @ApiProperty() moneda: string;
   @ApiProperty() total: number;
   @ApiProperty() cantidad_cuotas: number;
