@@ -37,6 +37,8 @@ export interface DatosSuscripcion {
 export interface ResumenDelUsuario {
   estado: string;
   fechaCierre: string;
+  /** Saldo de cierre en USD aún sin cancelar con pagos. */
+  pendienteUsd: number;
 }
 
 export interface CuentaDeOrigen {

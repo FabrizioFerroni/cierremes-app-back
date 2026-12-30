@@ -75,18 +75,28 @@ export class PagoTarjetaService {
       throw new BadRequestException(TarjetaErrorMensaje.ORIGIN_IS_CARD);
     }
 
-    const datos = this.armarPago(tarjetaId, resumenId, origen.moneda, dto);
+    const datos = this.armarPago(
+      tarjetaId,
+      resumenId,
+      origen.moneda,
+      resumen.pendienteUsd,
+      dto,
+    );
     const id = await this.repository.registrarPago(usuarioId, datos);
     await this.cache.invalidar(usuarioId, 'cuentas', 'movimientos');
     registrarDato('pago_tarjeta_creado', usuarioId, id);
     return TarjetaMensaje.PAYMENT_OK;
   }
 
-  /** Misma moneda: sin conversión. ARS pagando USD: pesos = importe × cambio. */
+  /**
+   * Misma moneda: sin conversión. ARS pagando USD: pesos = importe × cambio;
+   * cancela deuda USD si la hay y, si no, deuda ARS por esos pesos.
+   */
   private armarPago(
     tarjetaId: string,
     resumenId: string,
     monedaOrigen: string,
+    pendienteUsd: number,
     dto: PagoTarjetaDto,
   ): DatosPago {
     const base = {
@@ -116,10 +126,23 @@ export class PagoTarjetaService {
           TarjetaErrorMensaje.PAYMENT_NEEDS_EXCHANGE_RATE,
         );
       }
+      const pesos = Math.round(dto.importe * dto.tipo_cambio * 100) / 100;
+      // Sin deuda USD pendiente, el pago en USD cancela la deuda en ARS por
+      // su equivalente en pesos al tipo de cambio indicado.
+      if (pendienteUsd <= 0) {
+        return {
+          ...base,
+          monedaAplicada: 'ARS',
+          importeAplicado: pesos,
+          monedaOrigen,
+          importePagado: pesos,
+          tipoCambio: dto.tipo_cambio,
+        };
+      }
       return {
         ...base,
         monedaOrigen,
-        importePagado: Math.round(dto.importe * dto.tipo_cambio * 100) / 100,
+        importePagado: pesos,
         tipoCambio: dto.tipo_cambio,
       };
     }

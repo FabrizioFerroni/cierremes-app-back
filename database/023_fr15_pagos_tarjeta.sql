@@ -334,6 +334,98 @@ BEGIN
 END;
 $$;
 
+-- Un pago expresado en USD desde una cuenta en ARS puede cancelar deuda en ARS:
+-- misma moneda de cuenta y deuda, con el tipo de cambio y su fecha registrados.
+CREATE OR REPLACE FUNCTION trg_pagos_tarjeta_validar()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_origen_moneda  char(3);
+  v_origen_deleted timestamptz;
+  v_origen_archiv  timestamptz;
+  v_exigir_activa  boolean;
+  v_cambio_origen  boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_exigir_activa := TRUE;
+    v_cambio_origen := TRUE;
+  ELSE
+    v_exigir_activa := NEW.tarjeta_id IS DISTINCT FROM OLD.tarjeta_id;
+    v_cambio_origen := NEW.cuenta_origen_id IS DISTINCT FROM OLD.cuenta_origen_id;
+  END IF;
+  PERFORM fn_validar_tarjeta_credito(NEW.tarjeta_id, NEW.usuario_id, v_exigir_activa);
+
+  SELECT
+    CU.moneda,
+    CU.deleted_at,
+    CU.archivada_en
+    INTO
+      v_origen_moneda,
+      v_origen_deleted,
+      v_origen_archiv
+    FROM cuentas AS CU
+   WHERE CU.id = NEW.cuenta_origen_id
+     AND CU.usuario_id = NEW.usuario_id;
+
+  IF FOUND THEN
+    IF v_origen_deleted IS NOT NULL THEN
+      RAISE EXCEPTION
+        'La cuenta de origen está eliminada'
+        USING ERRCODE = 'CM001';
+    END IF;
+
+    IF v_cambio_origen AND v_origen_archiv IS NOT NULL THEN
+      RAISE EXCEPTION
+        'La cuenta de origen está archivada: no admite pagos nuevos'
+        USING ERRCODE = 'CM007';
+    END IF;
+
+    IF NEW.moneda_origen IS DISTINCT FROM v_origen_moneda THEN
+      RAISE EXCEPTION
+        'La moneda del pago debe coincidir con la moneda de la cuenta de origen'
+        USING ERRCODE = 'CM030';
+    END IF;
+  END IF;
+
+  IF NEW.moneda_aplicada NOT IN ('ARS', 'USD') THEN
+    RAISE EXCEPTION
+      'El pago solo puede cancelar deuda en ARS o USD'
+      USING ERRCODE = 'CM030';
+  END IF;
+
+  IF NEW.moneda_origen = NEW.moneda_aplicada THEN
+    -- Misma moneda: tipo de cambio 1, salvo un pago expresado en otra moneda
+    -- y convertido (FR-15.3), que registra la fecha del tipo de cambio.
+    IF NEW.tipo_cambio <> 1 AND NEW.fecha_tipo_cambio IS NULL THEN
+      RAISE EXCEPTION
+        'Cuando el pago y la tarjeta tienen la misma moneda, el tipo de cambio debe ser 1'
+        USING ERRCODE = 'CM030';
+    END IF;
+  ELSE
+    IF NEW.fecha_tipo_cambio IS NULL THEN
+      RAISE EXCEPTION
+        'Un pago entre monedas distintas debe registrar la fecha del tipo de cambio'
+        USING ERRCODE = 'CM030';
+    END IF;
+
+    IF NEW.moneda_origen = 'ARS' AND NEW.moneda_aplicada = 'USD'
+       AND ROUND(NEW.importe_pagado / NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
+      RAISE EXCEPTION
+        'El importe aplicado en USD no coincide con el importe pagado en ARS y el tipo de cambio'
+        USING ERRCODE = 'CM030';
+    ELSIF NEW.moneda_origen = 'USD' AND NEW.moneda_aplicada = 'ARS'
+          AND ROUND(NEW.importe_pagado * NEW.tipo_cambio, 2) <> NEW.importe_aplicado THEN
+      RAISE EXCEPTION
+        'El importe aplicado en ARS no coincide con el importe pagado en USD y el tipo de cambio'
+        USING ERRCODE = 'CM030';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
 -- 6. Las patas de un pago no se editan ni se borran sueltas
 CREATE OR REPLACE FUNCTION trg_movimientos_pago_tarjeta_protegido()
 RETURNS trigger

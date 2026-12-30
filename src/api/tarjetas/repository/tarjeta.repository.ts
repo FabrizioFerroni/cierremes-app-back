@@ -592,7 +592,16 @@ export class TarjetaRepository
       `
        SELECT
 	        RE.estado,
-	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS "fechaCierre"
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS "fechaCierre",
+	        (
+	          RE.saldo_cierre_usd - COALESCE((
+	            SELECT
+	              SUM(PT.importe_aplicado)
+	            FROM pagos_tarjeta AS PT
+	            WHERE PT.resumen_id = RE.id
+	              AND PT.moneda_aplicada = 'USD'
+	          ), 0)
+	        )::FLOAT8 AS "pendienteUsd"
        FROM resumenes_tarjeta AS RE
        WHERE RE.id = $1::UUID
 	        AND RE.tarjeta_id = $2::UUID
@@ -702,7 +711,7 @@ export class TarjetaRepository
 	          $11::NUMERIC,
 	          $12::NUMERIC,
 	          CASE
-	            WHEN $8::CHAR(3) <> $10::CHAR(3) THEN $7::DATE
+	            WHEN $8::CHAR(3) <> $10::CHAR(3) OR $12::NUMERIC <> 1 THEN $7::DATE
 	          END
          )
          RETURNING id
