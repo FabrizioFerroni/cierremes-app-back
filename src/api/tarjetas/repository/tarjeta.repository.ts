@@ -591,7 +591,8 @@ export class TarjetaRepository
     const filas: ResumenDelUsuario[] = await this.repository.query(
       `
        SELECT
-	        RE.estado
+	        RE.estado,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS "fechaCierre"
        FROM resumenes_tarjeta AS RE
        WHERE RE.id = $1::UUID
 	        AND RE.tarjeta_id = $2::UUID

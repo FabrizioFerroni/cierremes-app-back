@@ -36,6 +36,7 @@ export interface DatosSuscripcion {
 
 export interface ResumenDelUsuario {
   estado: string;
+  fechaCierre: string;
 }
 
 export interface CuentaDeOrigen {

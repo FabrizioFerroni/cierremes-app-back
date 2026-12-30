@@ -236,6 +236,13 @@ ALTER TABLE pagos_tarjeta
   ADD COLUMN IF NOT EXISTS movimiento_tarjeta_id uuid;
 
 ALTER TABLE pagos_tarjeta
+  DROP CONSTRAINT IF EXISTS fk_pagos_tarjeta_mov_origen,
+  DROP CONSTRAINT IF EXISTS fk_pagos_tarjeta_mov_tarjeta,
+  DROP CONSTRAINT IF EXISTS uq_pagos_tarjeta_mov_origen,
+  DROP CONSTRAINT IF EXISTS uq_pagos_tarjeta_mov_tarjeta,
+  DROP CONSTRAINT IF EXISTS ck_pagos_tarjeta_respaldo;
+
+ALTER TABLE pagos_tarjeta
   ADD CONSTRAINT fk_pagos_tarjeta_mov_origen
     FOREIGN KEY (movimiento_origen_id) REFERENCES movimientos (id) ON DELETE RESTRICT,
   ADD CONSTRAINT fk_pagos_tarjeta_mov_tarjeta
@@ -244,8 +251,16 @@ ALTER TABLE pagos_tarjeta
   ADD CONSTRAINT uq_pagos_tarjeta_mov_tarjeta UNIQUE (movimiento_tarjeta_id),
   ADD CONSTRAINT ck_pagos_tarjeta_respaldo
     CHECK (
-      transferencia_id IS NOT NULL
-      OR (movimiento_origen_id IS NOT NULL AND movimiento_tarjeta_id IS NOT NULL)
+      (
+        transferencia_id IS NOT NULL
+        AND movimiento_origen_id IS NULL
+        AND movimiento_tarjeta_id IS NULL
+      )
+      OR (
+        transferencia_id IS NULL
+        AND movimiento_origen_id IS NOT NULL
+        AND movimiento_tarjeta_id IS NOT NULL
+      )
     );
 
 CREATE OR REPLACE FUNCTION trg_pagos_tarjeta_transferencia()

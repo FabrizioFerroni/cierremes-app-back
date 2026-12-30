@@ -19,6 +19,7 @@ export enum TarjetaErrorMensaje {
   STATEMENT_ALREADY_PAID = 'El resumen ya está pagado',
   ORIGIN_ACCOUNT_NOT_FOUND = 'No se ha encontrado la cuenta de origen.',
   ORIGIN_IS_CARD = 'La cuenta de origen no puede ser una tarjeta de crédito',
+  PAYMENT_DATE_BEFORE_CLOSING = 'La fecha del pago no puede ser anterior al cierre del resumen',
   PAYMENT_DATE_FUTURE = 'La fecha del pago no puede ser futura: no hay pagos programados',
   PAYMENT_NEEDS_EXCHANGE_RATE = 'Un pago en USD desde una cuenta en ARS requiere tipo_cambio',
   PAYMENT_EXCHANGE_RATE_NOT_ALLOWED = 'El tipo_cambio solo corresponde a un pago en USD desde una cuenta en ARS',

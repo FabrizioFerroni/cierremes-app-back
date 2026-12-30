@@ -58,7 +58,7 @@ describe('Tarjetas FR-15.3: estado del resumen y validaciones del pago', () => {
       .expect(409);
   });
 
-  it('rechaza fecha futura, tipo de cambio sobrante y resumen inexistente', async () => {
+  it('rechaza fecha futura o previa al cierre, tipo de cambio sobrante y resumen inexistente', async () => {
     const { p, tarjetaId, resumenId } = await preparar(1000);
     const base = { cuenta_origen_id: p.cuentaId, moneda: 'ARS', importe: 100 };
     await p
@@ -71,6 +71,12 @@ describe('Tarjetas FR-15.3: estado del resumen y validaciones del pago', () => {
         tipo_cambio: 1200,
       })
       .expect(400);
+    await p
+      .post(ruta(tarjetaId, resumenId), { ...base, fecha: '2026-12-19' })
+      .expect(400);
+    await p
+      .post(ruta(tarjetaId, resumenId), { ...base, fecha: '2026-12-20' })
+      .expect(201);
     await p
       .post(ruta(tarjetaId, '00000000-0000-4000-8000-000000000000'), {
         ...base,

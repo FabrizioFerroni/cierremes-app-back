@@ -56,6 +56,11 @@ export class PagoTarjetaService {
     if (dto.fecha > hoyCordoba()) {
       throw new BadRequestException(TarjetaErrorMensaje.PAYMENT_DATE_FUTURE);
     }
+    if (dto.fecha < resumen.fechaCierre) {
+      throw new BadRequestException(
+        TarjetaErrorMensaje.PAYMENT_DATE_BEFORE_CLOSING,
+      );
+    }
     const origen = await this.repository.cuentaDeOrigen(
       dto.cuenta_origen_id,
       usuarioId,
