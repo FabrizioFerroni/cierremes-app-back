@@ -152,6 +152,14 @@ describe('Tarjetas FR-15.3: pagos del resumen de la tarjeta', () => {
       })
       .expect(201);
 
+    // saldo_anterior del resumen siguiente = remanente de la deuda que el
+    // cálculo existente devuelve (vw_deuda_tarjeta) para el período siguiente
+    // (fn_periodo_resumen_tarjeta). Sin ruta nueva.
+    const periodoSiguiente: { periodo: string }[] = await db.query(
+      `SELECT TO_CHAR(fn_periodo_resumen_tarjeta($1, '2027-01-05'), 'YYYY-MM-DD') AS periodo`,
+      [tarjetaId],
+    );
+    expect(periodoSiguiente[0].periodo).toBe('2027-01-01');
     expect(await deudaArs(tarjetaId)).toBe(200);
     expect(await pagadoEnResumen(resumenId)).toBe(1000);
   });
