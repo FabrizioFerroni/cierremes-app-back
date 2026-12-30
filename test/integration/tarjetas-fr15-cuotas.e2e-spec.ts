@@ -404,4 +404,36 @@ describe('Tarjetas FR-15: forma de respuesta con objetos anidados', () => {
       expect(cuota.movimiento.id).toEqual(expect.any(String));
     }
   });
+
+  it('compras: cada compra trae categoria {id, nombre} y no trae categoria_id', async () => {
+    const p = await crearPersona(app, db, 500);
+    const tarjetaId = await tarjetaDePrueba(p, 'FR15 forma compra');
+    await p
+      .post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'FR15-FORMA-COMPRA',
+        fecha: '2026-12-20',
+        categoria_id: p.egresoId,
+        moneda: 'ARS',
+        total: 300,
+        cantidad_cuotas: 3,
+      })
+      .expect(201);
+    const categorias: { nombre: string }[] = await db.query(
+      'SELECT nombre FROM categorias WHERE id = $1',
+      [p.egresoId],
+    );
+    const res = await p.get(`/tarjetas/${tarjetaId}/compras`);
+    expect(res.status).toBe(200);
+    const compras = res.body.data.compras;
+    expect(compras.length).toBeGreaterThan(0);
+    for (const compra of compras) {
+      expect(compra).not.toHaveProperty('categoria_id');
+      expect(compra.categoria).toBeDefined();
+      expect(Object.keys(compra.categoria).sort()).toEqual(['id', 'nombre']);
+      expect(compra.categoria).toMatchObject({
+        id: p.egresoId,
+        nombre: categorias[0].nombre,
+      });
+    }
+  });
 });
