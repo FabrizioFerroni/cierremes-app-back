@@ -514,8 +514,14 @@ export class TarjetaRepository
 	        TO_CHAR(CS.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
 	        CS.moneda,
 	        CS.importe::FLOAT8 AS importe,
-	        CS.movimiento_id
+	        JSON_BUILD_OBJECT(
+	          'id', MO.id,
+	          'importe', MO.importe::FLOAT8,
+	          'fecha', TO_CHAR(MO.fecha, 'YYYY-MM-DD'),
+	          'estado', MO.estado
+	        ) AS movimiento
        FROM cargos_suscripcion_tarjeta AS CS
+       INNER JOIN movimientos AS MO ON MO.id = CS.movimiento_id
        WHERE CS.suscripcion_id = $1::UUID
 	        AND CS.usuario_id = $2::UUID
        ORDER BY CS.periodo

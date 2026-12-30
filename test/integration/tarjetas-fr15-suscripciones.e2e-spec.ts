@@ -84,7 +84,7 @@ describe('Tarjetas FR-15.2: suscripciones mensuales con tarjeta', () => {
     expect(cargo.moneda).toBe('USD');
     expect(Number(cargo.importe)).toBe(10);
     const movimiento = await p
-      .get(`/movimientos/${cargo.movimiento_id}`)
+      .get(`/movimientos/${cargo.movimiento.id}`)
       .expect(200);
     expect(String(movimiento.body.data.fecha).slice(0, 10)).toBe('2027-01-27');
   });
@@ -115,7 +115,7 @@ describe('Tarjetas FR-15.2: suscripciones mensuales con tarjeta', () => {
     expect(cargo.moneda).toBe('ARS');
     expect(Number(cargo.importe)).toBe(5000);
     const movimiento = await p
-      .get(`/movimientos/${cargo.movimiento_id}`)
+      .get(`/movimientos/${cargo.movimiento.id}`)
       .expect(200);
     expect(String(movimiento.body.data.fecha).slice(0, 10)).toBe('2027-02-27');
   });

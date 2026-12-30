@@ -77,5 +77,6 @@ export class CargoSuscripcionResponseDto {
   @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_vencimiento: string;
   @ApiProperty() moneda: string;
   @ApiProperty() importe: number;
-  @ApiProperty() movimiento_id: string;
+  @ApiProperty({ type: MovimientoCuotaResponseDto })
+  movimiento: MovimientoCuotaResponseDto;
 }
