@@ -8,13 +8,18 @@ import {
   CargoSuscripcionResponseDto,
   CompraResponseDto,
   CuotasPorTerminarResponseDto,
+  ResumenResponseDto,
   SuscripcionResponseDto,
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
+  CuentaDeOrigen,
   DatosCompra,
+  DatosPago,
   DatosSuscripcion,
   EstadoCompra,
+  ResumenDelUsuario,
+  ResumenGenerado,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
 import { TarjetaInterfaceRepository } from './tarjeta.interface.repository';
@@ -578,6 +583,349 @@ export class TarjetaRepository
         datos.fechaVencimiento,
       ],
     );
+  }
+
+  async resumenDelUsuario(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenDelUsuario | null> {
+    const filas: ResumenDelUsuario[] = await this.repository.query(
+      `
+       SELECT
+	        RE.estado,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS "fechaCierre",
+	        (
+	          RE.saldo_cierre_usd - COALESCE((
+	            SELECT
+	              SUM(PT.importe_aplicado)
+	            FROM pagos_tarjeta AS PT
+	            WHERE PT.resumen_id = RE.id
+	              AND PT.moneda_aplicada = 'USD'
+	          ), 0)
+	        )::FLOAT8 AS "pendienteUsd"
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.id = $1::UUID
+	        AND RE.tarjeta_id = $2::UUID
+	        AND RE.usuario_id = $3::UUID
+       LIMIT 1
+      `,
+      [resumenId, tarjetaId, usuarioId],
+    );
+    return filas[0] ?? null;
+  }
+
+  async cuentaDeOrigen(
+    cuentaId: string,
+    usuarioId: string,
+  ): Promise<CuentaDeOrigen | null> {
+    const filas: CuentaDeOrigen[] = await this.repository.query(
+      `
+       SELECT
+	        CU.tipo,
+	        CU.moneda
+       FROM cuentas AS CU
+       WHERE CU.id = $1::UUID
+	        AND CU.usuario_id = $2::UUID
+	        AND CU.deleted_at IS NULL
+       LIMIT 1
+      `,
+      [cuentaId, usuarioId],
+    );
+    return filas[0] ?? null;
+  }
+
+  async registrarPago(usuarioId: string, datos: DatosPago): Promise<string> {
+    return await this.repository.manager.transaction(async (manager) => {
+      const insertarPata = async (
+        cuentaId: string,
+        importe: number,
+        moneda: string,
+      ): Promise<string> => {
+        const [{ id }]: { id: string }[] = await manager.query(
+          `
+           INSERT INTO movimientos (
+	            usuario_id,
+	            cuenta_id,
+	            categoria_id,
+	            tipo,
+	            estado,
+	            fecha,
+	            concepto,
+	            importe,
+	            moneda
+           )
+           VALUES (
+	            $1::UUID,
+	            $2::UUID,
+	            NULL,
+	            'pago_tarjeta',
+	            1,
+	            $3::DATE,
+	            'Pago de tarjeta',
+	            $4::NUMERIC,
+	            $5
+           )
+           RETURNING id
+          `,
+          [usuarioId, cuentaId, datos.fecha, importe, moneda],
+        );
+        return id;
+      };
+      const movimientoOrigenId = await insertarPata(
+        datos.cuentaOrigenId,
+        datos.importePagado,
+        datos.monedaOrigen,
+      );
+      const movimientoTarjetaId = await insertarPata(
+        datos.tarjetaId,
+        datos.importeAplicado,
+        datos.monedaAplicada,
+      );
+      const [{ id: pagoId }]: { id: string }[] = await manager.query(
+        `
+         INSERT INTO pagos_tarjeta (
+	          usuario_id,
+	          tarjeta_id,
+	          resumen_id,
+	          cuenta_origen_id,
+	          movimiento_origen_id,
+	          movimiento_tarjeta_id,
+	          fecha,
+	          moneda_origen,
+	          importe_pagado,
+	          moneda_aplicada,
+	          importe_aplicado,
+	          tipo_cambio,
+	          fecha_tipo_cambio
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          $4::UUID,
+	          $5::UUID,
+	          $6::UUID,
+	          $7::DATE,
+	          $8::CHAR(3),
+	          $9::NUMERIC,
+	          $10::CHAR(3),
+	          $11::NUMERIC,
+	          $12::NUMERIC,
+	          CASE
+	            WHEN $8::CHAR(3) <> $10::CHAR(3) OR $12::NUMERIC <> 1 THEN $7::DATE
+	          END
+         )
+         RETURNING id
+        `,
+        [
+          usuarioId,
+          datos.tarjetaId,
+          datos.resumenId,
+          datos.cuentaOrigenId,
+          movimientoOrigenId,
+          movimientoTarjetaId,
+          datos.fecha,
+          datos.monedaOrigen,
+          datos.importePagado,
+          datos.monedaAplicada,
+          datos.importeAplicado,
+          datos.tipoCambio,
+        ],
+      );
+      // pagos_ars / pagos_usd suman lo que salió de las cuentas de origen;
+      // el estado sale de lo aplicado a la deuda de cada moneda.
+      await manager.query(
+        `
+         UPDATE resumenes_tarjeta AS RE
+         SET
+	          pagos_ars = RE.pagos_ars + CASE WHEN $2::TEXT = 'ARS' THEN $3::NUMERIC ELSE 0 END,
+	          pagos_usd = RE.pagos_usd + CASE WHEN $2::TEXT = 'USD' THEN $3::NUMERIC ELSE 0 END,
+	          estado = CASE
+	            WHEN RE.estado = 'abierto' THEN RE.estado
+	            WHEN AP.aplicado_ars >= RE.saldo_cierre_ars
+	              AND AP.aplicado_usd >= RE.saldo_cierre_usd THEN 'pagado'
+	            ELSE 'parcial'
+	          END
+         FROM (
+	          SELECT
+	            COALESCE(SUM(PT.importe_aplicado) FILTER (WHERE PT.moneda_aplicada = 'ARS'), 0) AS aplicado_ars,
+	            COALESCE(SUM(PT.importe_aplicado) FILTER (WHERE PT.moneda_aplicada = 'USD'), 0) AS aplicado_usd
+	          FROM pagos_tarjeta AS PT
+	          WHERE PT.resumen_id = $1::UUID
+         ) AS AP
+         WHERE RE.id = $1::UUID
+        `,
+        [datos.resumenId, datos.monedaOrigen, datos.importePagado],
+      );
+      return pagoId;
+    });
+  }
+
+  async generarResumen(
+    usuarioId: string,
+    tarjetaId: string,
+    periodo: string,
+  ): Promise<ResumenGenerado | null> {
+    return await this.repository.manager.transaction(async (manager) => {
+      const existentes: { id: string }[] = await manager.query(
+        `
+       SELECT
+	        RE.id
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+	        AND RE.periodo = $3::DATE
+       LIMIT 1
+      `,
+        [tarjetaId, usuarioId, periodo],
+      );
+      if (existentes[0]) return { id: existentes[0].id, creado: false };
+      const creados: { id: string }[] = await manager.query(
+        `
+       INSERT INTO resumenes_tarjeta (
+	        usuario_id,
+	        tarjeta_id,
+	        periodo,
+	        fecha_cierre,
+	        fecha_vencimiento,
+	        estado,
+	        saldo_anterior,
+	        consumos_ars,
+	        consumos_usd,
+	        suscripciones_ars,
+	        suscripciones_usd,
+	        cuotas_ars,
+	        cuotas_usd,
+	        saldo_cierre_ars,
+	        saldo_cierre_usd
+       )
+       SELECT
+	        CA.usuario_id,
+	        CA.tarjeta_id,
+	        CA.periodo,
+	        CA.fecha_cierre,
+	        CA.fecha_vencimiento,
+	        'cerrado',
+	        AN.saldo,
+	        CU.consumos_ars,
+	        CU.consumos_usd,
+	        SU.suscripciones_ars,
+	        SU.suscripciones_usd,
+	        CU.cuotas_ars,
+	        CU.cuotas_usd,
+	        AN.saldo + CU.consumos_ars + CU.cuotas_ars + SU.suscripciones_ars,
+	        CU.consumos_usd + CU.cuotas_usd + SU.suscripciones_usd
+       FROM tarjetas_calendario AS CA
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(RA.saldo_cierre_ars - RA.pagos_ars), 0) AS saldo
+	        FROM resumenes_tarjeta AS RA
+	        WHERE RA.tarjeta_id = CA.tarjeta_id
+	          AND RA.periodo = (CA.periodo - INTERVAL '1 month')::DATE
+       ) AS AN
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'ARS' AND CT.cantidad_cuotas = 1), 0) AS consumos_ars,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'USD' AND CT.cantidad_cuotas = 1), 0) AS consumos_usd,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'ARS' AND CT.cantidad_cuotas > 1), 0) AS cuotas_ars,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'USD' AND CT.cantidad_cuotas > 1), 0) AS cuotas_usd
+	        FROM cuotas_tarjeta AS QU
+	        INNER JOIN compras_tarjeta AS CT ON CT.id = QU.compra_id
+	        WHERE QU.tarjeta_id = CA.tarjeta_id
+	          AND QU.periodo = CA.periodo
+	          AND QU.estado <> 'anulada'
+       ) AS CU
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(CS.importe) FILTER (WHERE CS.moneda = 'ARS'), 0) AS suscripciones_ars,
+	          COALESCE(SUM(CS.importe) FILTER (WHERE CS.moneda = 'USD'), 0) AS suscripciones_usd
+	        FROM cargos_suscripcion_tarjeta AS CS
+	        WHERE CS.tarjeta_id = CA.tarjeta_id
+	          AND CS.periodo = CA.periodo
+	          AND CS.estado <> 'anulado'
+       ) AS SU
+       WHERE CA.tarjeta_id = $1::UUID
+	        AND CA.usuario_id = $2::UUID
+	        AND CA.periodo = $3::DATE
+       ON CONFLICT (tarjeta_id, periodo) DO NOTHING
+       RETURNING id
+      `,
+        [tarjetaId, usuarioId, periodo],
+      );
+      if (creados[0]) return { id: creados[0].id, creado: true };
+      const [existente]: { id: string }[] = await manager.query(
+        `
+       SELECT
+	        RE.id
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.periodo = $2::DATE
+       LIMIT 1
+      `,
+        [tarjetaId, periodo],
+      );
+      return existente ? { id: existente.id, creado: false } : null;
+    });
+  }
+
+  async resumenesDeTarjeta(
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto[]> {
+    return await this.repository.query(
+      `
+       SELECT
+	        RE.id,
+	        TO_CHAR(RE.periodo, 'YYYY-MM') AS periodo,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre,
+	        TO_CHAR(RE.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+	        RE.saldo_anterior::FLOAT8 AS saldo_anterior,
+	        RE.consumos_ars::FLOAT8 AS consumos_ars,
+	        RE.cuotas_ars::FLOAT8 AS cuotas_ars,
+	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
+	        RE.pagos_ars::FLOAT8 AS pagos_ars,
+	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.saldo_cierre_usd::FLOAT8 AS saldo_cierre_usd,
+	        RE.estado
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+       ORDER BY RE.periodo DESC
+      `,
+      [tarjetaId, usuarioId],
+    );
+  }
+
+  async detalleResumen(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto | null> {
+    const filas: ResumenResponseDto[] = await this.repository.query(
+      `
+       SELECT
+	        RE.id,
+	        TO_CHAR(RE.periodo, 'YYYY-MM') AS periodo,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre,
+	        TO_CHAR(RE.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+	        RE.saldo_anterior::FLOAT8 AS saldo_anterior,
+	        RE.consumos_ars::FLOAT8 AS consumos_ars,
+	        RE.cuotas_ars::FLOAT8 AS cuotas_ars,
+	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
+	        RE.pagos_ars::FLOAT8 AS pagos_ars,
+	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.saldo_cierre_usd::FLOAT8 AS saldo_cierre_usd,
+	        RE.estado
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+	        AND RE.id = $3::UUID
+       LIMIT 1
+      `,
+      [tarjetaId, usuarioId, resumenId],
+    );
+    return filas[0] ?? null;
   }
 
   async cuotasPorTerminar(

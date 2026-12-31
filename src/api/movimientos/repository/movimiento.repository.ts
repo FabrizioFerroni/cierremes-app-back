@@ -82,6 +82,8 @@ export class MovimientoRepository
       )
       .where('m.usuario_id = :usuarioId', { usuarioId })
       .andWhere('m.estado = 1')
+      // El pago de una tarjeta no es ingreso ni egreso del mes.
+      .andWhere("m.tipo <> 'pago_tarjeta'")
       // Las transferencias internas mueven plata entre cuentas propias: no alteran el neto.
       .andWhere(
         "(m.transferencia_tipo IS NULL OR m.transferencia_tipo <> 'interna')",
@@ -137,12 +139,13 @@ export class MovimientoRepository
     take: number,
   ): Promise<[MovimientoEntity[], number]> {
     return await this.mensualQb(usuarioId, desde, hastaExcl, filtros)
-      // Cuenta y categoría son NOT NULL con FK: inner join, e incluye las
-      // archivadas (borrado lógico). Los movimientos borrados siguen fuera.
+      // La cuenta es NOT NULL con FK: inner join. La categoría es NULL solo en
+      // el pago de tarjeta: left join. Incluye las archivadas (borrado lógico).
+      // Los movimientos borrados siguen fuera.
       .withDeleted()
       .andWhere('m.deleted_at IS NULL')
       .innerJoinAndSelect('m.cuenta', 'cuenta')
-      .innerJoinAndSelect('m.categoria', 'categoria')
+      .leftJoinAndSelect('m.categoria', 'categoria')
       .orderBy('m.fecha', 'DESC')
       .addOrderBy('m.id', 'DESC')
       .skip(skip)

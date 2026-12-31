@@ -33,3 +33,33 @@ export interface DatosSuscripcion {
   importe: number;
   fechaInicio: string;
 }
+
+export interface ResumenDelUsuario {
+  estado: string;
+  fechaCierre: string;
+  /** Saldo de cierre en USD aún sin cancelar con pagos. */
+  pendienteUsd: number;
+}
+
+export interface CuentaDeOrigen {
+  tipo: string;
+  moneda: string;
+}
+
+export interface DatosPago {
+  tarjetaId: string;
+  resumenId: string;
+  cuentaOrigenId: string;
+  monedaOrigen: string;
+  importePagado: number;
+  monedaAplicada: MonedaCompra;
+  importeAplicado: number;
+  tipoCambio: number;
+  fecha: string;
+}
+
+export interface ResumenGenerado {
+  id: string;
+  /** false si el período ya tenía resumen (no se duplica). */
+  creado: boolean;
+}

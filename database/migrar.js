@@ -716,6 +716,62 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+	'023_fr15_pagos_tarjeta.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'columna pagos_tarjeta.movimiento_origen_id',
+		EXISTS (
+			SELECT 1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'pagos_tarjeta'
+				AND CO.column_name = 'movimiento_origen_id'
+		)
+	UNION ALL
+	SELECT
+		'columna pagos_tarjeta.movimiento_tarjeta_id',
+		EXISTS (
+			SELECT 1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'pagos_tarjeta'
+				AND CO.column_name = 'movimiento_tarjeta_id'
+		)
+	UNION ALL
+	SELECT
+		'movimientos.tipo varchar(20)',
+		EXISTS (
+			SELECT 1
+			FROM information_schema.columns AS CO
+			WHERE CO.table_schema = 'public'
+				AND CO.table_name = 'movimientos'
+				AND CO.column_name = 'tipo'
+				AND CO.character_maximum_length = 20
+		)
+	UNION ALL
+	SELECT
+		'restricción ck_mov_categoria_segun_tipo',
+		EXISTS (
+			SELECT 1
+			FROM pg_constraint AS CT
+			WHERE CT.conname = 'ck_mov_categoria_segun_tipo'
+				AND CT.conrelid = to_regclass('public.movimientos')
+		)
+	UNION ALL
+	SELECT
+		'trigger trg_movimientos_pago_tarjeta_protegido',
+		EXISTS (
+			SELECT 1
+			FROM pg_trigger AS TR
+			WHERE TR.tgname = 'trg_movimientos_pago_tarjeta_protegido'
+				AND TR.tgrelid = to_regclass('public.movimientos')
+		)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

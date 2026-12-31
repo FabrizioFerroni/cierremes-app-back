@@ -6,13 +6,18 @@ import {
   CargoSuscripcionResponseDto,
   CompraResponseDto,
   CuotasPorTerminarResponseDto,
+  ResumenResponseDto,
   SuscripcionResponseDto,
 } from '../dto/response/tarjeta.response.dto';
 import {
   DatosCalendario,
+  CuentaDeOrigen,
   DatosCompra,
+  DatosPago,
   DatosSuscripcion,
   EstadoCompra,
+  ResumenDelUsuario,
+  ResumenGenerado,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
 
@@ -75,6 +80,41 @@ export abstract class TarjetaInterfaceRepository extends BaseAbstractRepository<
     suscripcionId: string,
     usuarioId: string,
   ): Promise<CargoSuscripcionResponseDto[]>;
+  abstract resumenDelUsuario(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenDelUsuario | null>;
+  /** Cuenta viva del usuario; devuelve su tipo y moneda. */
+  abstract cuentaDeOrigen(
+    cuentaId: string,
+    usuarioId: string,
+  ): Promise<CuentaDeOrigen | null>;
+  /**
+   * Dos movimientos 'pago_tarjeta' (cuenta origen y tarjeta), el registro del
+   * pago y los totales y estado del resumen, en una transacción.
+   */
+  abstract registrarPago(usuarioId: string, datos: DatosPago): Promise<string>;
+  /**
+   * Crea el resumen del período con cierre y vencimiento del calendario y
+   * saldos calculados; null si el período no tiene calendario. Si ya existe
+   * devuelve el existente sin duplicar.
+   */
+  abstract generarResumen(
+    usuarioId: string,
+    tarjetaId: string,
+    periodo: string,
+  ): Promise<ResumenGenerado | null>;
+  /** Resúmenes de la tarjeta, del período más reciente al más antiguo. */
+  abstract resumenesDeTarjeta(
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto[]>;
+  abstract detalleResumen(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto | null>;
   abstract cuotasPorTerminar(
     usuarioId: string,
   ): Promise<CuotasPorTerminarResponseDto[]>;
