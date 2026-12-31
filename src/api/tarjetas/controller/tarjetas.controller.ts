@@ -23,11 +23,13 @@ import { OkResponseDto } from '@/shared/utils/dtos/swagger/okresponse.dto';
 import { CreateResponseDto } from '@/shared/utils/dtos/swagger/createresponse.dto';
 import { CalendarioTarjetaDto } from '../dto/calendario-tarjeta.dto';
 import { CompraTarjetaDto } from '../dto/compra-tarjeta.dto';
+import { CrearResumenTarjetaDto } from '../dto/resumen-tarjeta.dto';
 import { PagoTarjetaDto } from '../dto/pago-tarjeta.dto';
 import { SuscripcionTarjetaDto } from '../dto/suscripcion-tarjeta.dto';
 import { CalendarioTarjetaService } from '../service/calendario-tarjeta.service';
 import { CompraTarjetaService } from '../service/compra-tarjeta.service';
 import { PagoTarjetaService } from '../service/pago-tarjeta.service';
+import { ResumenTarjetaService } from '../service/resumen-tarjeta.service';
 import { SuscripcionTarjetaService } from '../service/suscripcion-tarjeta.service';
 import { PeriodoPipe } from '../validations/periodo.pipe';
 
@@ -41,6 +43,7 @@ export class TarjetasController {
     private readonly calendarioService: CalendarioTarjetaService,
     private readonly suscripcionService: SuscripcionTarjetaService,
     private readonly pagoService: PagoTarjetaService,
+    private readonly resumenService: ResumenTarjetaService,
   ) {}
 
   // Va antes de las rutas con :tarjetaId para que no se lea como un id.
@@ -127,6 +130,43 @@ export class TarjetasController {
       tarjetaId,
       suscripcionId,
     );
+  }
+
+  @Post(':tarjetaId/resumenes')
+  @ApiResponse({ status: HttpStatus.CREATED, type: CreateResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Genera el resumen de un período (AAAA-MM)' })
+  async generarResumen(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Body() dto: CrearResumenTarjetaDto,
+  ) {
+    return await this.resumenService.generar(usuario_id, tarjetaId, dto);
+  }
+
+  @Get(':tarjetaId/resumenes')
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Lista los resúmenes, el más reciente primero' })
+  async listarResumenes(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+  ) {
+    return await this.resumenService.listar(usuario_id, tarjetaId);
+  }
+
+  @Get(':tarjetaId/resumenes/:resumenId')
+  @ApiResponse({ status: HttpStatus.OK, type: OkResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Detalle de un resumen de la tarjeta' })
+  async obtenerResumen(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Param('resumenId', ParseUUIDPipe) resumenId: string,
+  ) {
+    return await this.resumenService.obtener(usuario_id, tarjetaId, resumenId);
   }
 
   @Post(':tarjetaId/resumenes/:resumenId/pagos')

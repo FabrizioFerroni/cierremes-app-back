@@ -8,6 +8,7 @@ import {
   CargoSuscripcionResponseDto,
   CompraResponseDto,
   CuotasPorTerminarResponseDto,
+  ResumenResponseDto,
   SuscripcionResponseDto,
 } from '../dto/response/tarjeta.response.dto';
 import {
@@ -18,6 +19,7 @@ import {
   DatosSuscripcion,
   EstadoCompra,
   ResumenDelUsuario,
+  ResumenGenerado,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
 import { TarjetaInterfaceRepository } from './tarjeta.interface.repository';
@@ -758,6 +760,170 @@ export class TarjetaRepository
       );
       return pagoId;
     });
+  }
+
+  async generarResumen(
+    usuarioId: string,
+    tarjetaId: string,
+    periodo: string,
+  ): Promise<ResumenGenerado | null> {
+    return await this.repository.manager.transaction(async (manager) => {
+      const existentes: { id: string }[] = await manager.query(
+        `
+       SELECT
+	        RE.id
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+	        AND RE.periodo = $3::DATE
+       LIMIT 1
+      `,
+        [tarjetaId, usuarioId, periodo],
+      );
+      if (existentes[0]) return { id: existentes[0].id, creado: false };
+      const creados: { id: string }[] = await manager.query(
+        `
+       INSERT INTO resumenes_tarjeta (
+	        usuario_id,
+	        tarjeta_id,
+	        periodo,
+	        fecha_cierre,
+	        fecha_vencimiento,
+	        estado,
+	        saldo_anterior,
+	        consumos_ars,
+	        consumos_usd,
+	        suscripciones_ars,
+	        suscripciones_usd,
+	        cuotas_ars,
+	        cuotas_usd,
+	        saldo_cierre_ars,
+	        saldo_cierre_usd
+       )
+       SELECT
+	        CA.usuario_id,
+	        CA.tarjeta_id,
+	        CA.periodo,
+	        CA.fecha_cierre,
+	        CA.fecha_vencimiento,
+	        'cerrado',
+	        AN.saldo,
+	        CU.consumos_ars,
+	        CU.consumos_usd,
+	        SU.suscripciones_ars,
+	        SU.suscripciones_usd,
+	        CU.cuotas_ars,
+	        CU.cuotas_usd,
+	        AN.saldo + CU.consumos_ars + CU.cuotas_ars + SU.suscripciones_ars,
+	        CU.consumos_usd + CU.cuotas_usd + SU.suscripciones_usd
+       FROM tarjetas_calendario AS CA
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(RA.saldo_cierre_ars - RA.pagos_ars), 0) AS saldo
+	        FROM resumenes_tarjeta AS RA
+	        WHERE RA.tarjeta_id = CA.tarjeta_id
+	          AND RA.periodo = (CA.periodo - INTERVAL '1 month')::DATE
+       ) AS AN
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'ARS' AND CT.cantidad_cuotas = 1), 0) AS consumos_ars,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'USD' AND CT.cantidad_cuotas = 1), 0) AS consumos_usd,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'ARS' AND CT.cantidad_cuotas > 1), 0) AS cuotas_ars,
+	          COALESCE(SUM(QU.importe) FILTER (WHERE CT.moneda = 'USD' AND CT.cantidad_cuotas > 1), 0) AS cuotas_usd
+	        FROM cuotas_tarjeta AS QU
+	        INNER JOIN compras_tarjeta AS CT ON CT.id = QU.compra_id
+	        WHERE QU.tarjeta_id = CA.tarjeta_id
+	          AND QU.periodo = CA.periodo
+	          AND QU.estado <> 'anulada'
+       ) AS CU
+       CROSS JOIN LATERAL (
+	        SELECT
+	          COALESCE(SUM(CS.importe) FILTER (WHERE CS.moneda = 'ARS'), 0) AS suscripciones_ars,
+	          COALESCE(SUM(CS.importe) FILTER (WHERE CS.moneda = 'USD'), 0) AS suscripciones_usd
+	        FROM cargos_suscripcion_tarjeta AS CS
+	        WHERE CS.tarjeta_id = CA.tarjeta_id
+	          AND CS.periodo = CA.periodo
+	          AND CS.estado <> 'anulado'
+       ) AS SU
+       WHERE CA.tarjeta_id = $1::UUID
+	        AND CA.usuario_id = $2::UUID
+	        AND CA.periodo = $3::DATE
+       ON CONFLICT (tarjeta_id, periodo) DO NOTHING
+       RETURNING id
+      `,
+        [tarjetaId, usuarioId, periodo],
+      );
+      if (creados[0]) return { id: creados[0].id, creado: true };
+      const [existente]: { id: string }[] = await manager.query(
+        `
+       SELECT
+	        RE.id
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.periodo = $2::DATE
+       LIMIT 1
+      `,
+        [tarjetaId, periodo],
+      );
+      return existente ? { id: existente.id, creado: false } : null;
+    });
+  }
+
+  async resumenesDeTarjeta(
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto[]> {
+    return await this.repository.query(
+      `
+       SELECT
+	        RE.id,
+	        TO_CHAR(RE.periodo, 'YYYY-MM') AS periodo,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre,
+	        TO_CHAR(RE.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+	        RE.saldo_anterior::FLOAT8 AS saldo_anterior,
+	        RE.consumos_ars::FLOAT8 AS consumos_ars,
+	        RE.cuotas_ars::FLOAT8 AS cuotas_ars,
+	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
+	        RE.pagos_ars::FLOAT8 AS pagos_ars,
+	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.estado
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+       ORDER BY RE.periodo DESC
+      `,
+      [tarjetaId, usuarioId],
+    );
+  }
+
+  async detalleResumen(
+    resumenId: string,
+    tarjetaId: string,
+    usuarioId: string,
+  ): Promise<ResumenResponseDto | null> {
+    const filas: ResumenResponseDto[] = await this.repository.query(
+      `
+       SELECT
+	        RE.id,
+	        TO_CHAR(RE.periodo, 'YYYY-MM') AS periodo,
+	        TO_CHAR(RE.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre,
+	        TO_CHAR(RE.fecha_vencimiento, 'YYYY-MM-DD') AS fecha_vencimiento,
+	        RE.saldo_anterior::FLOAT8 AS saldo_anterior,
+	        RE.consumos_ars::FLOAT8 AS consumos_ars,
+	        RE.cuotas_ars::FLOAT8 AS cuotas_ars,
+	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
+	        RE.pagos_ars::FLOAT8 AS pagos_ars,
+	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.estado
+       FROM resumenes_tarjeta AS RE
+       WHERE RE.tarjeta_id = $1::UUID
+	        AND RE.usuario_id = $2::UUID
+	        AND RE.id = $3::UUID
+       LIMIT 1
+      `,
+      [tarjetaId, usuarioId, resumenId],
+    );
+    return filas[0] ?? null;
   }
 
   async cuotasPorTerminar(

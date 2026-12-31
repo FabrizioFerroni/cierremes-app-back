@@ -80,3 +80,18 @@ export class CargoSuscripcionResponseDto {
   @ApiProperty({ type: MovimientoCuotaResponseDto })
   movimiento: MovimientoCuotaResponseDto;
 }
+
+export class ResumenResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty({ description: 'AAAA-MM' }) periodo: string;
+  @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_cierre: string;
+  @ApiProperty({ description: 'AAAA-MM-DD' }) fecha_vencimiento: string;
+  @ApiProperty() saldo_anterior: number;
+  @ApiProperty() consumos_ars: number;
+  @ApiProperty() cuotas_ars: number;
+  @ApiProperty() suscripciones_ars: number;
+  @ApiProperty() pagos_ars: number;
+  @ApiProperty() saldo_cierre_ars: number;
+  @ApiProperty({ enum: ['abierto', 'cerrado', 'parcial', 'pagado'] })
+  estado: string;
+}

@@ -3,6 +3,7 @@ export enum TarjetaMensaje {
   SUBSCRIPTION_OK = 'Suscripción con tarjeta registrada con éxito',
   PAYMENT_OK = 'Pago de la tarjeta registrado con éxito',
   PURCHASE_CANCELED = 'Compra anulada con éxito',
+  STATEMENT_CREATED = 'Resumen generado con éxito',
   CALENDAR_SAVED = 'Calendario de la tarjeta guardado con éxito',
 }
 
@@ -26,5 +27,7 @@ export enum TarjetaErrorMensaje {
   PAYMENT_CURRENCY_UNSUPPORTED = 'La cuenta de origen y la moneda del pago no son compatibles',
   PERIOD_INVALID = 'El período debe tener el formato AAAA-MM',
   CLOSING_OUT_OF_PERIOD = 'La fecha de cierre debe estar dentro del mes del período',
+  STATEMENT_EXISTS = 'Ya existe un resumen para ese período',
+  CALENDAR_MISSING = 'El período no tiene calendario de cierre y vencimiento',
   DUE_BEFORE_CLOSING = 'La fecha de vencimiento debe ser posterior a la de cierre',
 }

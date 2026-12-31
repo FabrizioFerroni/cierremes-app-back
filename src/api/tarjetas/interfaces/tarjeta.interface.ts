@@ -57,3 +57,9 @@ export interface DatosPago {
   tipoCambio: number;
   fecha: string;
 }
+
+export interface ResumenGenerado {
+  id: string;
+  /** false si el período ya tenía resumen (no se duplica). */
+  creado: boolean;
+}

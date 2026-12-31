@@ -19,6 +19,7 @@ export type EventoDato =
   | `compra_tarjeta_${'creada' | 'anulada'}`
   | 'suscripcion_tarjeta_creada'
   | 'pago_tarjeta_creado'
+  | 'resumen_tarjeta_creado'
   | 'calendario_tarjeta_guardado'
   | 'transferencia_creada'
   | 'transferencia_borrada'
