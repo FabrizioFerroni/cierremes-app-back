@@ -7,6 +7,7 @@ import {
   ArchivoConciliacionRepositorio,
 } from '../repository/archivo-conciliacion.repository';
 import { DIRECTORIO_CONCILIACION } from '../types/conciliacion.type';
+import { detectarFormatoArchivo } from '../validations/archivo-resumen.validator';
 
 export const RETENCION_ARCHIVO_MS = 24 * 60 * 60 * 1000;
 
@@ -21,7 +22,10 @@ export class ArchivoConciliacionService {
 
   async guardar(buffer: Buffer, _creadaEn: Date): Promise<string> {
     await mkdir(this.directorio, { recursive: true });
-    const ruta = join(this.directorio, randomUUID());
+    // La extensión sale del contenido detectado, nunca del nombre original.
+    const formato = detectarFormatoArchivo(buffer);
+    const nombre = formato ? `${randomUUID()}.${formato}` : randomUUID();
+    const ruta = join(this.directorio, nombre);
     await writeFile(ruta, buffer, { mode: 0o600 });
     return ruta;
   }
