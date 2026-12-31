@@ -92,6 +92,8 @@ export class ResumenResponseDto {
   @ApiProperty() suscripciones_ars: number;
   @ApiProperty() pagos_ars: number;
   @ApiProperty() saldo_cierre_ars: number;
+  @ApiProperty({ description: 'Saldo en USD; 0 si no hay deuda en USD' })
+  saldo_cierre_usd: number;
   @ApiProperty({ enum: ['abierto', 'cerrado', 'parcial', 'pagado'] })
   estado: string;
 }

@@ -260,6 +260,7 @@ describe('Tarjetas FR-15.3: generar resumen por período', () => {
         suscripciones_ars: 0,
         pagos_ars: 0,
         saldo_cierre_ars: 1300,
+        saldo_cierre_usd: 0,
         estado: 'cerrado',
       });
     });
@@ -288,6 +289,37 @@ describe('Tarjetas FR-15.3: generar resumen por período', () => {
       const res = await otro.get(`/tarjetas/${tarjetaId}/resumenes/${enero}`);
 
       expect(res.status).toBe(404);
+    });
+
+    it('GET detalle y lista exponen saldo_cierre_usd de una compra en USD', async () => {
+      const p = await crearPersona(app, db, 0);
+      const tarjetaId = await crearTarjeta(p.cuentaId, 'FR15 usd');
+      await cargarCalendario(
+        p.id,
+        tarjetaId,
+        '2027-01',
+        '2027-01-20',
+        '2027-02-10',
+      );
+      await p.post(`/tarjetas/${tarjetaId}/compras`, {
+        comercio: 'Compra en dólares',
+        fecha: '2027-01-05',
+        categoria_id: p.egresoId,
+        moneda: 'USD',
+        total: 50,
+        cantidad_cuotas: 1,
+      });
+      const creado = await p.post(`/tarjetas/${tarjetaId}/resumenes`, {
+        periodo: '2027-01',
+      });
+      const id = creado.body.data.id;
+
+      const detalle = await p.get(`/tarjetas/${tarjetaId}/resumenes/${id}`);
+      const lista = await p.get(`/tarjetas/${tarjetaId}/resumenes`);
+
+      expect(detalle.body.data.resumen.saldo_cierre_usd).toBe(50);
+      expect(detalle.body.data.resumen.saldo_cierre_ars).toBe(0);
+      expect(lista.body.data.resumenes[0].saldo_cierre_usd).toBe(50);
     });
 
     it('GET lista los resúmenes más recientes primero', async () => {

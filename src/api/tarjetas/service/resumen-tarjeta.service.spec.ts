@@ -13,7 +13,7 @@ describe('ResumenTarjetaService lectura (unit)', () => {
   const servicio = new ResumenTarjetaService(
     repo as unknown as TarjetaInterfaceRepository,
   );
-  const resumen = { id: 'r1', periodo: '2027-01' };
+  const resumen = { id: 'r1', periodo: '2027-01', saldo_cierre_usd: 50 };
 
   beforeEach(() => jest.resetAllMocks());
 

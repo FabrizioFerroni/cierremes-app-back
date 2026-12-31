@@ -886,6 +886,7 @@ export class TarjetaRepository
 	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
 	        RE.pagos_ars::FLOAT8 AS pagos_ars,
 	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.saldo_cierre_usd::FLOAT8 AS saldo_cierre_usd,
 	        RE.estado
        FROM resumenes_tarjeta AS RE
        WHERE RE.tarjeta_id = $1::UUID
@@ -914,6 +915,7 @@ export class TarjetaRepository
 	        RE.suscripciones_ars::FLOAT8 AS suscripciones_ars,
 	        RE.pagos_ars::FLOAT8 AS pagos_ars,
 	        RE.saldo_cierre_ars::FLOAT8 AS saldo_cierre_ars,
+	        RE.saldo_cierre_usd::FLOAT8 AS saldo_cierre_usd,
 	        RE.estado
        FROM resumenes_tarjeta AS RE
        WHERE RE.tarjeta_id = $1::UUID
