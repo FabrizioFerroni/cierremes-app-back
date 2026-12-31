@@ -8,9 +8,14 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  BadRequestException,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -31,6 +36,9 @@ import { CompraTarjetaService } from '../service/compra-tarjeta.service';
 import { PagoTarjetaService } from '../service/pago-tarjeta.service';
 import { ResumenTarjetaService } from '../service/resumen-tarjeta.service';
 import { SuscripcionTarjetaService } from '../service/suscripcion-tarjeta.service';
+import { ConciliacionService } from '../conciliacion/service/conciliacion.service';
+import { ConciliacionErrorMensaje } from '../conciliacion/messages/conciliacion.messages';
+import { LIMITE_TAMANO_ARCHIVO_BYTES } from '../conciliacion/validations/archivo-resumen.validator';
 import { PeriodoPipe } from '../validations/periodo.pipe';
 
 @Controller('tarjetas')
@@ -44,6 +52,7 @@ export class TarjetasController {
     private readonly suscripcionService: SuscripcionTarjetaService,
     private readonly pagoService: PagoTarjetaService,
     private readonly resumenService: ResumenTarjetaService,
+    private readonly conciliacionService: ConciliacionService,
   ) {}
 
   // Va antes de las rutas con :tarjetaId para que no se lea como un id.
@@ -167,6 +176,36 @@ export class TarjetasController {
     @Param('resumenId', ParseUUIDPipe) resumenId: string,
   ) {
     return await this.resumenService.obtener(usuario_id, tarjetaId, resumenId);
+  }
+
+  @Post(':tarjetaId/resumenes/:resumenId/conciliacion')
+  @UseInterceptors(
+    FileInterceptor('archivo', {
+      limits: { fileSize: LIMITE_TAMANO_ARCHIVO_BYTES + 1 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: HttpStatus.CREATED, type: CreateResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
+  @ApiResponse({ status: HttpStatus.PAYLOAD_TOO_LARGE, type: ErrorResponseDto })
+  @ApiOperation({ summary: 'Concilia el resumen con un archivo (CSV)' })
+  async conciliarResumen(
+    @User() { id: usuario_id }: UsuarioEntity,
+    @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
+    @Param('resumenId', ParseUUIDPipe) resumenId: string,
+    @UploadedFile() archivo?: { originalname: string; buffer: Buffer },
+  ) {
+    if (!archivo) {
+      throw new BadRequestException(ConciliacionErrorMensaje.FILE_REQUIRED);
+    }
+    return await this.conciliacionService.conciliar(
+      usuario_id,
+      tarjetaId,
+      resumenId,
+      { nombre: archivo.originalname, buffer: archivo.buffer },
+    );
   }
 
   @Post(':tarjetaId/resumenes/:resumenId/pagos')
