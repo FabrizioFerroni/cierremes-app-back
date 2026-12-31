@@ -13,6 +13,7 @@ import { compararLineas } from '../domain/comparar-lineas';
 import { ArchivoSubido } from '../interfaces/conciliacion.interface';
 import { ConciliacionErrorMensaje } from '../messages/conciliacion.messages';
 import { parsearCsvResumen } from '../parsers/csv-resumen.parser';
+import { parsearXlsxResumen } from '../parsers/xlsx-resumen.parser';
 import { ConciliacionInterfaceRepository } from '../repository/conciliacion.interface.repository';
 import { validarArchivoResumen } from '../validations/archivo-resumen.validator';
 import { ArchivoConciliacionService } from './archivo-conciliacion.service';
@@ -57,12 +58,15 @@ export class ConciliacionService {
     }
 
     const formato = validarArchivoResumen(archivo);
-    if (formato !== 'csv') {
+    if (formato === 'pdf') {
       throw new BadRequestException(
         ConciliacionErrorMensaje.FORMAT_UNSUPPORTED,
       );
     }
-    const lineasResumen = parsearCsvResumen(archivo.buffer);
+    const lineasResumen =
+      formato === 'xlsx'
+        ? await parsearXlsxResumen(archivo.buffer)
+        : parsearCsvResumen(archivo.buffer);
     const lineasSistema = await this.repository.lineasDelSistema(
       usuarioId,
       tarjetaId,

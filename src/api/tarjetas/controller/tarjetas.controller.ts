@@ -190,7 +190,7 @@ export class TarjetasController {
   @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ErrorResponseDto })
   @ApiResponse({ status: HttpStatus.CONFLICT, type: ErrorResponseDto })
   @ApiResponse({ status: HttpStatus.PAYLOAD_TOO_LARGE, type: ErrorResponseDto })
-  @ApiOperation({ summary: 'Concilia el resumen con un archivo (CSV)' })
+  @ApiOperation({ summary: 'Concilia el resumen con un archivo (CSV o XLSX)' })
   async conciliarResumen(
     @User() { id: usuario_id }: UsuarioEntity,
     @Param('tarjetaId', ParseUUIDPipe) tarjetaId: string,
