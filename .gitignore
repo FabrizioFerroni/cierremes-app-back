@@ -173,3 +173,6 @@ dist
 
 # Colección Postman y casos de FR-10 (solo local)
 test/postman/
+
+# Archivos subidos (conciliacion de resumenes)
+uploads/
