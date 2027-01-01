@@ -1,5 +1,4 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { crearXlsxValido } from '../../../../../test/support/archivos-conciliacion';
 import * as ExcelJS from 'exceljs';
 import { parsearXlsxResumen } from './xlsx-resumen.parser';
 import { ArchivoResumenInvalidoError } from '../errors/archivo-resumen.errors';
@@ -23,9 +22,7 @@ async function libro(
 
 describe('FR-15.4 parser XLSX del resumen', () => {
   it('lee el archivo de ejemplo de la hoja 1', async () => {
-    const buffer = readFileSync(
-      join(process.cwd(), 'test/fixtures/conciliacion/resumen-valido.xlsx'),
-    );
+    const buffer = await crearXlsxValido();
 
     await expect(parsearXlsxResumen(buffer)).resolves.toEqual([
       { fecha: '2027-01-05', comercio: 'Super Norte', monto: 1000 },

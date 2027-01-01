@@ -1,10 +1,18 @@
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import {
+  borrarDirectorioArchivos,
+  crearDirectorioArchivos,
+} from '../../../../../test/support/archivos-conciliacion';
 import { ArchivoConciliacionRepositorio } from '../repository/archivo-conciliacion.repository';
 import { ArchivoConciliacionService } from './archivo-conciliacion.service';
 
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/conciliacion');
+let FIXTURES: string;
+beforeAll(async () => {
+  FIXTURES = await crearDirectorioArchivos();
+});
+afterAll(() => borrarDirectorioArchivos(FIXTURES));
 
 describe('ArchivoConciliacionService - extensión del archivo guardado', () => {
   let directorio: string;

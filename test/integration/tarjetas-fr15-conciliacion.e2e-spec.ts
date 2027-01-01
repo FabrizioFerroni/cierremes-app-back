@@ -6,6 +6,10 @@ import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ArchivoConciliacionService } from '../../src/api/tarjetas/conciliacion/service/archivo-conciliacion.service';
 import { crearApp, crearCuenta, crearPersona } from '../support/app';
+import {
+  borrarDirectorioArchivos,
+  crearDirectorioArchivos,
+} from '../support/archivos-conciliacion';
 
 type Persona = Awaited<ReturnType<typeof crearPersona>>;
 
@@ -30,15 +34,21 @@ type Persona = Awaited<ReturnType<typeof crearPersona>>;
 // implementado en esta rama. Las compras se crean por API.
 const TIPO_TARJETA = 'Tarjeta de crédito';
 const LIMITE = 5 * 1024 * 1024;
-const FIXTURES = join(process.cwd(), 'test/fixtures/conciliacion');
+let FIXTURES: string;
 const csv = (nombre: string) => readFileSync(join(FIXTURES, nombre));
 
 describe('Tarjetas FR-15.4: conciliación del resumen con archivo', () => {
   let app: INestApplication;
   let db: DataSource;
 
-  beforeAll(async () => ({ app, db } = await crearApp()));
-  afterAll(() => app.close());
+  beforeAll(async () => {
+    ({ app, db } = await crearApp());
+    FIXTURES = await crearDirectorioArchivos();
+  });
+  afterAll(async () => {
+    borrarDirectorioArchivos(FIXTURES);
+    await app.close();
+  });
 
   async function crearTarjeta(p: Persona, nombre: string) {
     await db.query(

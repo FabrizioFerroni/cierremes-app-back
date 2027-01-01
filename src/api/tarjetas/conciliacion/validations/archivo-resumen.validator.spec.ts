@@ -1,5 +1,4 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { crearXlsxValido } from '../../../../../test/support/archivos-conciliacion';
 import {
   detectarFormatoArchivo,
   LIMITE_TAMANO_ARCHIVO_BYTES,
@@ -24,9 +23,10 @@ const ZIP_SIN_ESTRUCTURA = Buffer.concat([
   Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   Buffer.alloc(64, 0xff),
 ]);
-const XLSX_VALIDO = readFileSync(
-  join(process.cwd(), 'test/fixtures/conciliacion/resumen-valido.xlsx'),
-);
+let XLSX_VALIDO: Buffer;
+beforeAll(async () => {
+  XLSX_VALIDO = await crearXlsxValido();
+});
 
 describe('FR-15.4 validación del archivo de resumen', () => {
   it('el límite de tamaño es 5 MiB', () => {
