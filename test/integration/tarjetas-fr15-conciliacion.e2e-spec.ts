@@ -377,6 +377,14 @@ describe('Tarjetas FR-15.4: conciliación del resumen con archivo', () => {
         'resumen-coincide.csv',
       );
       expect(propio.status).toBe(201);
+      const contar = async () => {
+        const filas = await db.query(
+          `SELECT id FROM conciliaciones_resumen WHERE resumen_id = $1`,
+          [dueno.resumenId],
+        );
+        return filas as { id: string }[];
+      };
+      const antes = await contar();
 
       const res = await subir(
         otro,
@@ -386,12 +394,11 @@ describe('Tarjetas FR-15.4: conciliación del resumen con archivo', () => {
       );
 
       expect(res.status).toBe(404);
-      // Solo existe la conciliación del dueño (control positivo): la del otro usuario no crea ninguna.
-      const [{ cantidad }] = await db.query(
-        `SELECT COUNT(*)::int AS cantidad FROM conciliaciones_resumen WHERE resumen_id = $1`,
-        [dueno.resumenId],
-      );
-      expect(cantidad).toBe(1);
+      // El intento del otro usuario no cambia nada y la única fila sigue siendo la del dueño.
+      const despues = await contar();
+      expect(despues.length).toBe(antes.length);
+      expect(despues).toHaveLength(1);
+      expect(despues[0].id).toBe(propio.body.data.id);
     });
 
     it('reconciliar el mismo resumen dos veces responde 409 con el id existente y no duplica', async () => {
