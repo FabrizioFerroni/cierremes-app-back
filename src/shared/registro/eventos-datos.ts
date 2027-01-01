@@ -20,6 +20,7 @@ export type EventoDato =
   | 'suscripcion_tarjeta_creada'
   | 'pago_tarjeta_creado'
   | 'resumen_tarjeta_creado'
+  | 'conciliacion_resumen_creada'
   | 'calendario_tarjeta_guardado'
   | 'transferencia_creada'
   | 'transferencia_borrada'

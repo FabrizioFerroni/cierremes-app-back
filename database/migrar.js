@@ -772,6 +772,25 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+	'024_fr15_conciliaciones_resumen.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'tabla conciliaciones_resumen',
+		to_regclass('public.conciliaciones_resumen') IS NOT NULL
+	UNION ALL
+	SELECT
+		'tabla diferencias_conciliacion_resumen',
+		to_regclass('public.diferencias_conciliacion_resumen') IS NOT NULL
+	UNION ALL
+	SELECT
+		'índice ix_conciliaciones_resumen_purga',
+		to_regclass('public.ix_conciliaciones_resumen_purga') IS NOT NULL
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
