@@ -111,6 +111,21 @@ describe('FR-02 Categorías', () => {
     }
   });
 
+  it('FR-15.5: "Nota de crédito" se puede elegir en un movimiento manual', async () => {
+    const p = await crearPersona(app, db);
+    await db.query('SELECT crear_categorias_sistema($1)', [p.id]);
+    const [cat] = await db.query(
+      `SELECT id FROM categorias
+        WHERE usuario_id = $1 AND clave_sistema = 'nota_credito'`,
+      [p.id],
+    );
+    await db.query(
+      `INSERT INTO movimientos (usuario_id, cuenta_id, categoria_id, tipo, importe, fecha, concepto)
+       VALUES ($1, $2, $3, 'Ingreso', 10, CURRENT_DATE, 'Devolución')`,
+      [p.id, p.cuentaId, cat.id],
+    );
+  });
+
   it('AC-02.2: duplicado del mismo tipo da 409, en el otro tipo se permite', async () => {
     const p = await crearPersona(app, db);
     await crear(p, { nombre: 'Mercado' });

@@ -818,16 +818,19 @@ SELECT
 	END AS faltan
 FROM objetos`,
 	'026_fr15_categoria_nota_credito.sql': `SELECT
-	COALESCE(
-		(
-			SELECT pg_get_constraintdef(C.oid) LIKE '%nota_credito%'
-			FROM pg_constraint AS C
-			WHERE C.conname = 'ck_categorias_clave_sistema'
-				AND C.conrelid = 'public.categorias'::regclass
-		),
-		false
-	) AS aplicada,
-	NULL::text[] AS faltan`,
+	EXISTS (
+		SELECT 1
+		FROM pg_constraint AS CO
+		WHERE CO.conname = 'ck_categorias_clave_sistema'
+			AND CO.conrelid = to_regclass('public.categorias')
+			AND pg_get_constraintdef(CO.oid) LIKE '%nota_credito%'
+	) AND EXISTS (
+		SELECT 1
+		FROM pg_proc AS PO
+		WHERE PO.pronamespace = 'public'::REGNAMESPACE
+			AND PO.proname = 'crear_categorias_sistema'
+			AND PO.prosrc LIKE '%nota_credito%'
+	) AS aplicada`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */
