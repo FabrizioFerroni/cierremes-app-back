@@ -125,7 +125,9 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
     expect(Number(enero.body.data.resumen.pendientes)).toBe(-5000);
   });
 
-  it('AC-15.8: anular una compra con 3 cuotas pendientes elimina las 3 cuotas', async () => {
+  // FR-15.5: anulación lógica. Nada se borra: la compra y sus cuotas quedan
+  // como 'anulada'. Ver tarjetas-fr15-anulacion-nota.e2e-spec.ts.
+  it('AC-15.8: anular una compra con 3 cuotas pendientes las deja anuladas sin borrarlas', async () => {
     const p = await crearPersona(app, db, 500);
     const tarjetaId = await crearTarjeta(p);
     await p
@@ -143,8 +145,13 @@ describe('Tarjetas FR-15: calendario, cuotas, anulación y previsualización', (
     await p
       .post(`/tarjetas/${tarjetaId}/compras/${compraId}/anular`)
       .expect(200);
-    for (const c of cuotas) {
-      await p.get(`/movimientos/${c.movimiento.id}`).expect(404);
+    const filas: { estado: string }[] = await db.query(
+      'SELECT estado FROM cuotas_tarjeta WHERE compra_id = $1',
+      [compraId],
+    );
+    expect(filas).toHaveLength(cuotas.length);
+    for (const f of filas) {
+      expect(f.estado).toBe('anulada');
     }
   });
 

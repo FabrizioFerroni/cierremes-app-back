@@ -144,6 +144,8 @@ export class PerfilRepository
       );
       const borrados: Array<[string, string]> = [
         ['ajustes_saldo', 'usuario_id'],
+        // La nota referencia a compras_tarjeta y a movimientos: va antes.
+        ['notas_credito_tarjeta', 'usuario_id'],
         ['movimientos', 'usuario_id'],
         ['recurrentes', 'usuario_id'],
         ['presupuestos', 'usuario_id'],

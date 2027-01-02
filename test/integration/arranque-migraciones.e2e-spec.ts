@@ -41,7 +41,7 @@ describe('Arranque: verificación de migraciones', () => {
 
   it('con la base sin migrar no arranca y lista los archivos pendientes', async () => {
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 21 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql, 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql, 012_fr06_vista_vigentes\.sql, 013_fr07_presupuestos\.sql, 014_fr10_multimoneda\.sql, 015_fr11_perfil_preferencias\.sql, 016_fr11_borrado_cuenta_categorias_sistema\.sql, 017_fr12_configuracion_inicial\.sql, 018_fr12_bloqueo_login\.sql, 019_fr16_ajustes_saldo\.sql, 020_fr16_triggers_por_sentencia\.sql, 021_fr15_tarjetas\.sql, 022_fr15_tarjetas_vistas\.sql, 023_fr15_pagos_tarjeta\.sql, 024_fr15_conciliaciones_resumen\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 23 migraciones pendientes: 001_init\.sql, 004_cuentas_fr01\.sql, 005_cuentas_borrado_carrera\.sql, 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql, 012_fr06_vista_vigentes\.sql, 013_fr07_presupuestos\.sql, 014_fr10_multimoneda\.sql, 015_fr11_perfil_preferencias\.sql, 016_fr11_borrado_cuenta_categorias_sistema\.sql, 017_fr12_configuracion_inicial\.sql, 018_fr12_bloqueo_login\.sql, 019_fr16_ajustes_saldo\.sql, 020_fr16_triggers_por_sentencia\.sql, 021_fr15_tarjetas\.sql, 022_fr15_tarjetas_vistas\.sql, 023_fr15_pagos_tarjeta\.sql, 024_fr15_conciliaciones_resumen\.sql, 025_fr15_notas_credito\.sql, 026_fr15_categoria_nota_credito\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -64,7 +64,7 @@ describe('Arranque: verificación de migraciones', () => {
     );
     await migrar(client, { dir, log: () => undefined });
     await expect(arrancarApp()).rejects.toThrow(
-      /Hay 18 migraciones pendientes: 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql, 012_fr06_vista_vigentes\.sql, 013_fr07_presupuestos\.sql, 014_fr10_multimoneda\.sql, 015_fr11_perfil_preferencias\.sql, 016_fr11_borrado_cuenta_categorias_sistema\.sql, 017_fr12_configuracion_inicial\.sql, 018_fr12_bloqueo_login\.sql, 019_fr16_ajustes_saldo\.sql, 020_fr16_triggers_por_sentencia\.sql, 021_fr15_tarjetas\.sql, 022_fr15_tarjetas_vistas\.sql, 023_fr15_pagos_tarjeta\.sql, 024_fr15_conciliaciones_resumen\.sql\. Ejecutá npm run db:migrate/,
+      /Hay 20 migraciones pendientes: 006_categorias_fr02\.sql, 008_movimientos_fr03\.sql, 009_movimientos_transferencias\.sql, 010_fr05_transferencias\.sql, 011_fr06_recurrentes\.sql, 012_fr06_vista_vigentes\.sql, 013_fr07_presupuestos\.sql, 014_fr10_multimoneda\.sql, 015_fr11_perfil_preferencias\.sql, 016_fr11_borrado_cuenta_categorias_sistema\.sql, 017_fr12_configuracion_inicial\.sql, 018_fr12_bloqueo_login\.sql, 019_fr16_ajustes_saldo\.sql, 020_fr16_triggers_por_sentencia\.sql, 021_fr15_tarjetas\.sql, 022_fr15_tarjetas_vistas\.sql, 023_fr15_pagos_tarjeta\.sql, 024_fr15_conciliaciones_resumen\.sql, 025_fr15_notas_credito\.sql, 026_fr15_categoria_nota_credito\.sql\. Ejecutá npm run db:migrate/,
     );
   });
 
@@ -93,7 +93,7 @@ describe('Arranque: verificación de migraciones', () => {
     delete process.env.ENCRYPTION_ENABLED; // en prod el cifrado es obligatorio
     try {
       await expect(arrancarApp()).rejects.toThrow(
-        /Hay 21 migraciones pendientes/,
+        /Hay 23 migraciones pendientes/,
       );
       expect(await existe('schema_migrations')).toBe(false);
     } finally {
@@ -121,7 +121,7 @@ describe('Arranque: verificación de migraciones', () => {
         salida = `${error.stdout}${error.stderr}`;
       }
       expect(codigo).toBe(1);
-      expect(salida).toMatch(/Hay 21 migraciones pendientes/);
+      expect(salida).toMatch(/Hay 23 migraciones pendientes/);
     },
   );
 });

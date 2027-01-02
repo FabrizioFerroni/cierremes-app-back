@@ -47,8 +47,16 @@ export abstract class TarjetaInterfaceRepository extends BaseAbstractRepository<
     tarjetaId: string,
     usuarioId: string,
   ): Promise<EstadoCompra | null>;
-  /** Anula la compra y borra sus cuotas pendientes con sus movimientos. */
+  /** Anula la compra y sus cuotas pendientes (lógico, sin DELETE). */
   abstract anularCompra(compraId: string, usuarioId: string): Promise<void>;
+  /**
+   * En una transacción: anula la compra y sus cuotas pendientes, e inserta el
+   * Ingreso y la nota de crédito por la suma de las cuotas pagadas.
+   */
+  abstract anularCompraConNotaCredito(
+    compraId: string,
+    usuarioId: string,
+  ): Promise<void>;
   abstract listarCalendario(
     tarjetaId: string,
     usuarioId: string,
