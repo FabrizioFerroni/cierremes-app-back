@@ -70,7 +70,7 @@ describe('FR-02 Categorías', () => {
     await db.query(sql('006_categorias_fr02.sql'));
   });
 
-  it('AC-02.1: un usuario registrado tiene las 13 categorías por defecto (10 comunes + 3 de sistema)', async () => {
+  it('AC-02.1: un usuario registrado tiene las 14 categorías por defecto (10 comunes + 4 de sistema)', async () => {
     jest
       .spyOn(MailService.prototype, 'sendMail')
       .mockResolvedValue({ ok: true } as never);
@@ -109,6 +109,21 @@ describe('FR-02 Categorías', () => {
         nombres,
       );
     }
+  });
+
+  it('FR-15.5: "Nota de crédito" se puede elegir en un movimiento manual', async () => {
+    const p = await crearPersona(app, db);
+    await db.query('SELECT crear_categorias_sistema($1)', [p.id]);
+    const [cat] = await db.query(
+      `SELECT id FROM categorias
+        WHERE usuario_id = $1 AND clave_sistema = 'nota_credito'`,
+      [p.id],
+    );
+    await db.query(
+      `INSERT INTO movimientos (usuario_id, cuenta_id, categoria_id, tipo, importe, fecha, concepto)
+       VALUES ($1, $2, $3, 'Ingreso', 10, CURRENT_DATE, 'Devolución')`,
+      [p.id, p.cuentaId, cat.id],
+    );
   });
 
   it('AC-02.2: duplicado del mismo tipo da 409, en el otro tipo se permite', async () => {

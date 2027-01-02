@@ -791,6 +791,46 @@ SELECT
 		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
 	END AS faltan
 FROM objetos`,
+	'025_fr15_notas_credito.sql': `WITH objetos (nombre, existe) AS (
+	SELECT
+		'tabla notas_credito_tarjeta',
+		to_regclass('public.notas_credito_tarjeta') IS NOT NULL
+	UNION ALL
+	SELECT
+		'trigger ' || X.nombre,
+		EXISTS (
+			SELECT 1
+			FROM pg_trigger AS TG
+			WHERE TG.tgname = X.nombre
+				AND TG.tgenabled <> 'D'
+		)
+	FROM (VALUES
+		('trg_notas_credito_tarjeta_coherencia'),
+		('trg_compras_tarjeta_exige_nota'),
+		('trg_cuotas_tarjeta_sin_borrado'),
+		('trg_movimientos_nota_credito_protegido')
+	) AS X(nombre)
+)
+SELECT
+	bool_and(existe) AS aplicada,
+	CASE
+		WHEN bool_or(existe) THEN array_agg(nombre) FILTER (WHERE NOT existe)
+	END AS faltan
+FROM objetos`,
+	'026_fr15_categoria_nota_credito.sql': `SELECT
+	EXISTS (
+		SELECT 1
+		FROM pg_constraint AS CO
+		WHERE CO.conname = 'ck_categorias_clave_sistema'
+			AND CO.conrelid = to_regclass('public.categorias')
+			AND pg_get_constraintdef(CO.oid) LIKE '%nota_credito%'
+	) AND EXISTS (
+		SELECT 1
+		FROM pg_proc AS PO
+		WHERE PO.pronamespace = 'public'::REGNAMESPACE
+			AND PO.proname = 'crear_categorias_sistema'
+			AND PO.prosrc LIKE '%nota_credito%'
+	) AS aplicada`,
 };
 
 /** SHA-256 del contenido; CRLF y LF dan el mismo valor (Windows/Linux). */

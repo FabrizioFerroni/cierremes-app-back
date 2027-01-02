@@ -70,6 +70,10 @@ export class CompraTarjetaService {
       );
     }
     if (estado.cuotasPagadas > 0) {
+      // La nota queda persistida en la misma llamada; la respuesta es 409.
+      await this.repository.anularCompraConNotaCredito(compraId, usuarioId);
+      await this.invalidarCache(usuarioId);
+      registrarDato('compra_tarjeta_anulada', usuarioId, compraId);
       throw new ConflictException(
         TarjetaErrorMensaje.PURCHASE_HAS_PAID_INSTALLMENTS,
       );

@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { BaseAbstractRepository } from '@/config/database/repository/typeorm/base.repository';
 import { CompraTarjetaEntity } from '../entity/compra-tarjeta.entity';
 import {
@@ -22,6 +26,7 @@ import {
   ResumenGenerado,
   TarjetaDelUsuario,
 } from '../interfaces/tarjeta.interface';
+import { TarjetaErrorMensaje } from '../messages/tarjetas.messages';
 import { TarjetaInterfaceRepository } from './tarjeta.interface.repository';
 
 @Injectable()
@@ -304,8 +309,121 @@ export class TarjetaRepository
 
   async anularCompra(compraId: string, usuarioId: string): Promise<void> {
     await this.repository.manager.transaction(async (manager) => {
+      await this.anularCompraYCuotas(manager, compraId, usuarioId);
+    });
+  }
+
+  async anularCompraConNotaCredito(
+    compraId: string,
+    usuarioId: string,
+  ): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      // Orden exigido por la base (validaciones diferidas): compra, cuotas
+      // pendientes, movimiento de Ingreso y nota de crédito.
+      const compra = await this.anularCompraYCuotas(
+        manager,
+        compraId,
+        usuarioId,
+      );
+      const [categoria]: { id: string }[] = await manager.query(
+        `
+         SELECT
+	          CA.id
+         FROM categorias AS CA
+         WHERE CA.usuario_id = $1::UUID
+	          AND CA.tipo = 'Ingreso'
+	          AND CA.archivada_en IS NULL
+	          AND CA.deleted_at IS NULL
+         ORDER BY CA.created_at, CA.id
+         LIMIT 1
+        `,
+        [usuarioId],
+      );
+      if (!categoria) {
+        throw new BadRequestException(
+          TarjetaErrorMensaje.INCOME_CATEGORY_REQUIRED,
+        );
+      }
+      const [movimiento]: { id: string; importe: string }[] =
+        await manager.query(
+          `
+           INSERT INTO movimientos (
+	            usuario_id,
+	            cuenta_id,
+	            categoria_id,
+	            tipo,
+	            estado,
+	            fecha,
+	            concepto,
+	            importe,
+	            moneda
+           )
+           SELECT
+	            CO.usuario_id,
+	            CO.tarjeta_id,
+	            $3::UUID,
+	            'Ingreso',
+	            1,
+	            $2::DATE,
+	            'Nota de crédito: ' || CO.comercio,
+	            ROUND(SUM(CU.importe), 2),
+	            CO.moneda
+           FROM compras_tarjeta AS CO
+           INNER JOIN cuotas_tarjeta AS CU
+	            ON CU.compra_id = CO.id
+	            AND CU.estado = 'pagada'
+           WHERE CO.id = $1::UUID
+           GROUP BY CO.usuario_id, CO.tarjeta_id, CO.comercio, CO.moneda
+           RETURNING id, importe::TEXT AS importe
+          `,
+          [compraId, compra.fecha, categoria.id],
+        );
       await manager.query(
         `
+         INSERT INTO notas_credito_tarjeta (
+	          usuario_id,
+	          tarjeta_id,
+	          compra_id,
+	          movimiento_id,
+	          moneda,
+	          monto,
+	          fecha
+         )
+         VALUES (
+	          $1::UUID,
+	          $2::UUID,
+	          $3::UUID,
+	          $4::UUID,
+	          $5::CHAR(3),
+	          $6::NUMERIC,
+	          $7::DATE
+         )
+        `,
+        [
+          usuarioId,
+          compra.tarjetaId,
+          compraId,
+          movimiento.id,
+          compra.moneda,
+          movimiento.importe,
+          compra.fecha,
+        ],
+      );
+    });
+  }
+
+  /** Anula la compra activa y sus cuotas pendientes; nunca borra filas. */
+  private async anularCompraYCuotas(
+    manager: EntityManager,
+    compraId: string,
+    usuarioId: string,
+  ): Promise<{ tarjetaId: string; moneda: string; fecha: string }> {
+    // En UPDATE ... RETURNING el driver devuelve [filas, cantidad].
+    const [filas]: [
+      { tarjetaId: string; moneda: string; fecha: string }[],
+      number,
+    ] = await manager.query(
+      `
          UPDATE compras_tarjeta AS CO
          SET
 	          estado = 'anulada',
@@ -313,20 +431,33 @@ export class TarjetaRepository
 	          updated_at = NOW()
          WHERE CO.id = $1::UUID
 	          AND CO.usuario_id = $2::UUID
+	          AND CO.estado = 'activa'
+         RETURNING
+	          CO.tarjeta_id AS "tarjetaId",
+	          CO.moneda,
+	          CO.anulada_en::DATE::TEXT AS fecha
         `,
-        [compraId, usuarioId],
+      [compraId, usuarioId],
+    );
+    const compra = filas[0];
+    if (!compra) {
+      throw new ConflictException(
+        TarjetaErrorMensaje.PURCHASE_ALREADY_CANCELED,
       );
-      // La base da de baja el movimiento de cada cuota pendiente al borrarla.
-      await manager.query(
-        `
-         DELETE FROM cuotas_tarjeta AS CU
-         WHERE CU.compra_id = $1::UUID
-	          AND CU.usuario_id = $2::UUID
-	          AND CU.estado = 'pendiente'
-        `,
-        [compraId, usuarioId],
-      );
-    });
+    }
+    await manager.query(
+      `
+       UPDATE cuotas_tarjeta AS CU
+       SET
+	        estado = 'anulada',
+	        anulada_en = NOW()
+       WHERE CU.compra_id = $1::UUID
+	        AND CU.usuario_id = $2::UUID
+	        AND CU.estado = 'pendiente'
+      `,
+      [compraId, usuarioId],
+    );
+    return compra;
   }
 
   async crearSuscripcion(

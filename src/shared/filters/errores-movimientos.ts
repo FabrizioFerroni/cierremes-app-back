@@ -100,6 +100,7 @@ export function errorDeMovimiento(error: unknown): HttpException | undefined {
     case 'CM027':
     case 'CM028':
     case 'CM032':
+    case 'CM035':
       return new ConflictException(message);
     case 'CM008':
     case 'CM009':
